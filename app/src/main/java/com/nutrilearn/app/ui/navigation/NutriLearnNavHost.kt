@@ -101,6 +101,7 @@ fun NutriLearnAppShell(appContainer: AppContainer) {
                 val vm: TodayViewModel = viewModel(
                     factory = TodayViewModel.Factory(
                         appContainer.mealLogRepository,
+                        appContainer.foodRepository,
                         appContainer.selectedDayStore
                     )
                 )
