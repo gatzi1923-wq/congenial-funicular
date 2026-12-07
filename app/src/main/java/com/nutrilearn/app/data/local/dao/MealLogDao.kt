@@ -1,0 +1,23 @@
+package com.nutrilearn.app.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import com.nutrilearn.app.data.local.entity.MealLogEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface MealLogDao {
+    @Query("SELECT * FROM meal_logs WHERE epochDay = :epochDay ORDER BY loggedAtMillis DESC")
+    fun observeForDay(epochDay: Long): Flow<List<MealLogEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entity: MealLogEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<MealLogEntity>)
+
+    @Query("DELETE FROM meal_logs WHERE id = :id")
+    suspend fun deleteById(id: Long)
+}

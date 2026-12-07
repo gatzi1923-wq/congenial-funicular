@@ -1,0 +1,84 @@
+package com.nutrilearn.app.ui.components
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+
+@Composable
+fun MacroProgressBar(
+    label: String,
+    consumedGrams: Double,
+    targetGrams: Double,
+    barColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val safeTarget = targetGrams.coerceAtLeast(1.0)
+    val percent = ((consumedGrams / safeTarget) * 100.0).roundToInt()
+    val animatedFill by animateFloatAsState(
+        targetValue = (consumedGrams / safeTarget).toFloat().coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
+        label = "macro_bar_$label"
+    )
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "${consumedGrams.roundToInt()}g / ${targetGrams.roundToInt()}g ($percent%)",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(9.dp)
+        ) {
+            val radius = CornerRadius(size.height / 2f, size.height / 2f)
+            drawRoundRect(
+                color = trackColor,
+                size = size,
+                cornerRadius = radius
+            )
+            if (animatedFill > 0.005f) {
+                drawRoundRect(
+                    color = barColor,
+                    size = Size(width = size.width * animatedFill, height = size.height),
+                    cornerRadius = radius
+                )
+            }
+        }
+    }
+}

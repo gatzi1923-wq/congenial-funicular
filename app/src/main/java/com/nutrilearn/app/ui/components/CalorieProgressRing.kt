@@ -1,0 +1,109 @@
+package com.nutrilearn.app.ui.components
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.nutrilearn.app.ui.theme.StatusHighColor
+import kotlin.math.roundToInt
+
+@Composable
+fun CalorieProgressRing(
+    consumedKcal: Double,
+    targetKcal: Double,
+    modifier: Modifier = Modifier,
+    size: Dp = 152.dp,
+    strokeWidth: Dp = 14.dp
+) {
+    val safeTarget = targetKcal.coerceAtLeast(1.0)
+    val rawRatio = (consumedKcal / safeTarget).toFloat()
+    val animatedProgress by animateFloatAsState(
+        targetValue = rawRatio.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        label = "calorie_ring_progress"
+    )
+
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val primaryColor = if (rawRatio > 1.08f) StatusHighColor else MaterialTheme.colorScheme.primary
+    val accentColor = if (rawRatio > 1.08f) StatusHighColor.copy(alpha = 0.75f) else MaterialTheme.colorScheme.tertiary
+    val remaining = (targetKcal - consumedKcal).roundToInt()
+
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(size)) {
+            val strokePx = strokeWidth.toPx()
+            val inset = strokePx / 2f
+            val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
+            val topLeft = Offset(inset, inset)
+
+            // Background track
+            drawArc(
+                color = trackColor,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+
+            // Foreground progress sweep
+            if (animatedProgress > 0.001f) {
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        colors = listOf(primaryColor, accentColor, primaryColor)
+                    ),
+                    startAngle = -90f,
+                    sweepAngle = animatedProgress * 360f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+            }
+        }
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = "${consumedKcal.roundToInt()}",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "/ ${targetKcal.roundToInt()} kcal",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = if (remaining >= 0) "$remaining left" else "${-remaining} over",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (remaining >= 0) MaterialTheme.colorScheme.primary else StatusHighColor
+            )
+        }
+    }
+}

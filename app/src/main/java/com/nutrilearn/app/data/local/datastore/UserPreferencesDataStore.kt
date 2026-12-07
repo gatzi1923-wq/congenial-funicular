@@ -1,0 +1,93 @@
+package com.nutrilearn.app.data.local.datastore
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.nutrilearn.app.domain.model.ActivityLevel
+import com.nutrilearn.app.domain.model.BiologicalSex
+import com.nutrilearn.app.domain.model.NutritionGoal
+import com.nutrilearn.app.domain.model.ThemeMode
+import com.nutrilearn.app.domain.model.UserProfile
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.userPrefsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "nutrilearn_user_prefs"
+)
+
+class UserPreferencesDataStore(context: Context) {
+    private val dataStore = context.applicationContext.userPrefsDataStore
+
+    private object Keys {
+        val NAME = stringPreferencesKey("name")
+        val AGE = intPreferencesKey("age")
+        val SEX = stringPreferencesKey("biological_sex")
+        val WEIGHT_KG = doublePreferencesKey("weight_kg")
+        val HEIGHT_CM = doublePreferencesKey("height_cm")
+        val ACTIVITY = stringPreferencesKey("activity_level")
+        val GOAL = stringPreferencesKey("nutrition_goal")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
+        val FORCE_DEMO_VISION = booleanPreferencesKey("force_demo_vision")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+    }
+
+    val userProfileFlow: Flow<UserProfile> = dataStore.data.map { prefs ->
+        UserProfile(
+            name = prefs[Keys.NAME] ?: "Explorer",
+            age = prefs[Keys.AGE] ?: 26,
+            biologicalSex = prefs[Keys.SEX]
+                ?.let { runCatching { BiologicalSex.valueOf(it) }.getOrNull() }
+                ?: BiologicalSex.MALE,
+            weightKg = prefs[Keys.WEIGHT_KG] ?: 75.0,
+            heightCm = prefs[Keys.HEIGHT_CM] ?: 178.0,
+            activityLevel = prefs[Keys.ACTIVITY]
+                ?.let { runCatching { ActivityLevel.valueOf(it) }.getOrNull() }
+                ?: ActivityLevel.MODERATE,
+            goal = prefs[Keys.GOAL]
+                ?.let { runCatching { NutritionGoal.valueOf(it) }.getOrNull() }
+                ?: NutritionGoal.MAINTAIN,
+            themeMode = prefs[Keys.THEME_MODE]
+                ?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
+                ?: ThemeMode.SYSTEM,
+            useDynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: true,
+            forceDemoVision = prefs[Keys.FORCE_DEMO_VISION] ?: false,
+            onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false
+        )
+    }
+
+    suspend fun saveProfile(profile: UserProfile) {
+        dataStore.edit { prefs ->
+            prefs[Keys.NAME] = profile.name
+            prefs[Keys.AGE] = profile.age
+            prefs[Keys.SEX] = profile.biologicalSex.name
+            prefs[Keys.WEIGHT_KG] = profile.weightKg
+            prefs[Keys.HEIGHT_CM] = profile.heightCm
+            prefs[Keys.ACTIVITY] = profile.activityLevel.name
+            prefs[Keys.GOAL] = profile.goal.name
+            prefs[Keys.THEME_MODE] = profile.themeMode.name
+            prefs[Keys.DYNAMIC_COLOR] = profile.useDynamicColor
+            prefs[Keys.FORCE_DEMO_VISION] = profile.forceDemoVision
+            prefs[Keys.ONBOARDING_COMPLETED] = profile.onboardingCompleted
+        }
+    }
+
+    suspend fun updateTheme(themeMode: ThemeMode, useDynamicColor: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.THEME_MODE] = themeMode.name
+            prefs[Keys.DYNAMIC_COLOR] = useDynamicColor
+        }
+    }
+
+    suspend fun updateForceDemoVision(forceDemo: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.FORCE_DEMO_VISION] = forceDemo
+        }
+    }
+}

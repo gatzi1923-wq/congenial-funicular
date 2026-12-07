@@ -1,0 +1,187 @@
+package com.nutrilearn.app.data.remote.gemini
+
+import com.nutrilearn.app.domain.model.DetectedMealItem
+import com.nutrilearn.app.domain.model.MealVisionAnalysis
+import com.nutrilearn.app.domain.model.NutrientProfile
+import com.nutrilearn.app.domain.model.NutrientType
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.util.UUID
+import kotlin.math.max
+
+@Serializable
+data class CreateInteractionRequest(
+    val model: String,
+    val store: Boolean = false,
+    @SerialName("system_instruction") val systemInstruction: String,
+    val input: List<InteractionContentBlock>,
+    @SerialName("response_format") val responseFormat: TextResponseFormat
+)
+
+@Serializable
+data class InteractionContentBlock(
+    val type: String,
+    val text: String? = null,
+    val data: String? = null,
+    @SerialName("mime_type") val mimeType: String? = null
+)
+
+@Serializable
+data class TextResponseFormat(
+    val type: String = "text",
+    @SerialName("mime_type") val mimeType: String = "application/json",
+    val schema: JsonObject
+)
+
+@Serializable
+data class InteractionResponse(
+    val id: String? = null,
+    val status: String? = null,
+    val model: String? = null,
+    val steps: List<InteractionStep> = emptyList()
+)
+
+@Serializable
+data class InteractionStep(
+    val type: String = "",
+    val content: List<InteractionContentBlock> = emptyList()
+)
+
+@Serializable
+data class MealVisionResponseDto(
+    @SerialName("meal_title") val mealTitle: String,
+    val items: List<MealVisionItemDto> = emptyList()
+)
+
+@Serializable
+data class MealVisionItemDto(
+    val name: String,
+    @SerialName("estimated_grams") val estimatedGrams: Double,
+    val confidence: Double = 0.85,
+    val kcal: Double = 0.0,
+    @SerialName("protein_g") val proteinG: Double = 0.0,
+    @SerialName("carbs_g") val carbsG: Double = 0.0,
+    @SerialName("fat_g") val fatG: Double = 0.0,
+    @SerialName("fiber_g") val fiberG: Double = 0.0,
+    @SerialName("key_micronutrients") val keyMicronutrients: Map<String, Double> = emptyMap()
+)
+
+object GeminiVisionParser {
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+    }
+
+    val mealVisionJsonSchema: JsonObject = buildJsonObject {
+        put("type", "object")
+        put("properties", buildJsonObject {
+            put("meal_title", buildJsonObject { put("type", "string") })
+            put("items", buildJsonObject {
+                put("type", "array")
+                put("items", buildJsonObject {
+                    put("type", "object")
+                    put("properties", buildJsonObject {
+                        put("name", buildJsonObject { put("type", "string") })
+                        put("estimated_grams", buildJsonObject { put("type", "number") })
+                        put("confidence", buildJsonObject { put("type", "number") })
+                        put("kcal", buildJsonObject { put("type", "number") })
+                        put("protein_g", buildJsonObject { put("type", "number") })
+                        put("carbs_g", buildJsonObject { put("type", "number") })
+                        put("fat_g", buildJsonObject { put("type", "number") })
+                        put("fiber_g", buildJsonObject { put("type", "number") })
+                        put("key_micronutrients", buildJsonObject {
+                            put("type", "object")
+                            put("additionalProperties", buildJsonObject { put("type", "number") })
+                        })
+                    })
+                    put("required", buildJsonArray {
+                        add(kotlinx.serialization.json.JsonPrimitive("name"))
+                        add(kotlinx.serialization.json.JsonPrimitive("estimated_grams"))
+                        add(kotlinx.serialization.json.JsonPrimitive("confidence"))
+                        add(kotlinx.serialization.json.JsonPrimitive("kcal"))
+                        add(kotlinx.serialization.json.JsonPrimitive("protein_g"))
+                        add(kotlinx.serialization.json.JsonPrimitive("carbs_g"))
+                        add(kotlinx.serialization.json.JsonPrimitive("fat_g"))
+                        add(kotlinx.serialization.json.JsonPrimitive("key_micronutrients"))
+                    })
+                })
+            })
+        })
+        put("required", buildJsonArray {
+            add(kotlinx.serialization.json.JsonPrimitive("meal_title"))
+            add(kotlinx.serialization.json.JsonPrimitive("items"))
+        })
+    }
+
+    const val SYSTEM_PROMPT = """You are a clinical nutritionist and food-vision analyst.
+Inspect the meal photo carefully and return ONLY valid JSON matching the schema.
+Break the meal down into individual recognizable ingredients with realistic cooked or raw gram estimates, confidence scores (0.0 to 1.0), macros (kcal, protein_g, carbs_g, fat_g, fiber_g), and key_micronutrients using canonical keys such as:
+vitamin_a_mcg, vitamin_b1_mg, vitamin_b2_mg, vitamin_b3_mg, vitamin_b5_mg, vitamin_b6_mg, vitamin_b7_mcg, vitamin_b9_mcg, vitamin_b12_mcg, vitamin_c_mg, vitamin_d_mcg, vitamin_e_mg, vitamin_k_mcg, calcium_mg, phosphorus_mg, potassium_mg, sodium_mg, magnesium_mg, iron_mg, zinc_mg, iodine_mcg, selenium_mcg, copper_mg, manganese_mg.
+Do not wrap the JSON in markdown fences or include prose."""
+
+    fun extractModelOutputText(response: InteractionResponse): String? {
+        val outputStep = response.steps.lastOrNull { it.type == "model_output" } ?: return null
+        val text = outputStep.content
+            .filter { it.type == "text" && !it.text.isNullOrBlank() }
+            .joinToString(separator = "") { it.text.orEmpty() }
+            .trim()
+        return text.ifBlank { null }
+    }
+
+    fun parseMealVisionJson(
+        rawJson: String,
+        photoUri: String?,
+        modelUsed: String,
+        isDemo: Boolean = false
+    ): MealVisionAnalysis {
+        val cleaned = rawJson.trim()
+            .removePrefix("```json")
+            .removePrefix("```")
+            .removeSuffix("```")
+            .trim()
+
+        val dto = json.decodeFromString<MealVisionResponseDto>(cleaned)
+        val items = dto.items.mapIndexed { idx, item ->
+            val mappedMicros = buildMap<NutrientType, Double> {
+                item.keyMicronutrients.forEach { (key, value) ->
+                    if (value > 0.0) {
+                        NutrientType.fromAlias(key)?.let { type ->
+                            put(type, (get(type) ?: 0.0) + value)
+                        }
+                    }
+                }
+            }
+            val grams = max(1.0, item.estimatedGrams)
+            DetectedMealItem(
+                id = "${idx}_${UUID.randomUUID()}",
+                name = item.name.trim(),
+                estimatedGrams = grams,
+                confidence = item.confidence.toFloat().coerceIn(0f, 1f),
+                nutrientsPerEstimatedPortion = NutrientProfile(
+                    kcal = max(0.0, item.kcal),
+                    proteinG = max(0.0, item.proteinG),
+                    carbsG = max(0.0, item.carbsG),
+                    fatG = max(0.0, item.fatG),
+                    fiberG = max(0.0, item.fiberG),
+                    micronutrients = mappedMicros
+                ),
+                editedGrams = grams,
+                included = true
+            )
+        }
+
+        return MealVisionAnalysis(
+            mealTitle = dto.mealTitle.ifBlank { "Analyzed Meal" },
+            items = items,
+            photoUri = photoUri,
+            isDemoResult = isDemo,
+            modelUsed = modelUsed
+        )
+    }
+}

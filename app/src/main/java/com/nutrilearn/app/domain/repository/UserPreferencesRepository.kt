@@ -1,0 +1,13 @@
+package com.nutrilearn.app.domain.repository
+
+import com.nutrilearn.app.domain.model.ThemeMode
+import com.nutrilearn.app.domain.model.UserProfile
+import kotlinx.coroutines.flow.Flow
+
+interface UserPreferencesRepository {
+    fun observeUserProfile(): Flow<UserProfile>
+    suspend fun updateUserProfile(profile: UserProfile)
+    suspend fun completeOnboarding(profile: UserProfile)
+    suspend fun updateTheme(themeMode: ThemeMode, useDynamicColor: Boolean)
+    suspend fun updateForceDemoVision(forceDemo: Boolean)
+}

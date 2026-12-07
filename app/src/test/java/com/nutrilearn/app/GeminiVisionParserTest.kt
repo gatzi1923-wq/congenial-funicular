@@ -1,0 +1,65 @@
+package com.nutrilearn.app
+
+import com.nutrilearn.app.data.remote.gemini.GeminiVisionParser
+import com.nutrilearn.app.data.remote.gemini.InteractionResponse
+import com.nutrilearn.app.domain.model.NutrientType
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Test
+
+class GeminiVisionParserTest {
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
+
+    @Test
+    fun extractsAndParsesInteractionsApiStructuredJsonOutput() {
+        val interactionsEnvelope = """
+            {
+              "id": "v1_test_123",
+              "status": "completed",
+              "model": "gemini-4-hydrogen",
+              "steps": [
+                {
+                  "type": "model_output",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "{\"meal_title\":\"Pan-Seared Chicken Thighs with Potatoes & Broccoli\",\"items\":[{\"name\":\"Chicken Thigh (skin-on, cooked)\",\"estimated_grams\":220,\"confidence\":0.91,\"kcal\":506,\"protein_g\":52.8,\"carbs_g\":0.0,\"fat_g\":31.9,\"key_micronutrients\":{\"zinc_mg\":4.2,\"vitamin_b6_mg\":0.9,\"iron_mg\":2.4}}]}"
+                    }
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val response = json.decodeFromString<InteractionResponse>(interactionsEnvelope)
+        val rawText = GeminiVisionParser.extractModelOutputText(response)
+        assertNotNull(rawText)
+
+        val analysis = GeminiVisionParser.parseMealVisionJson(
+            rawJson = rawText!!,
+            photoUri = "file:///tmp/meal.jpg",
+            modelUsed = "gemini-4-hydrogen",
+            isDemo = false
+        )
+
+        assertEquals("Pan-Seared Chicken Thighs with Potatoes & Broccoli", analysis.mealTitle)
+        assertEquals(1, analysis.items.size)
+        val chicken = analysis.items.first()
+        assertEquals(220.0, chicken.estimatedGrams, 0.01)
+        assertEquals(0.91f, chicken.confidence, 0.001f)
+        assertEquals(506.0, chicken.currentNutrients.kcal, 0.01)
+        assertEquals(4.2, chicken.currentNutrients.amountOf(NutrientType.ZINC), 0.01)
+        assertEquals(0.9, chicken.currentNutrients.amountOf(NutrientType.VITAMIN_B6), 0.01)
+        assertEquals(2.4, chicken.currentNutrients.amountOf(NutrientType.IRON), 0.01)
+
+        // Verify live scaling when user edits grams from 220g -> 110g (50%)
+        val halved = chicken.copy(editedGrams = 110.0)
+        assertEquals(253.0, halved.currentNutrients.kcal, 0.01)
+        assertEquals(2.1, halved.currentNutrients.amountOf(NutrientType.ZINC), 0.01)
+    }
+}

@@ -1,0 +1,5 @@
+# Copy this file to local.properties (never commit your real API key)
+# sdk.dir is populated automatically by Android Studio.
+# Optional: Add your Google Gemini API key to enable live AI Meal Vision.
+# If omitted or left empty, NutriLearn runs Meal Vision in realistic Demo Mode.
+GEMINI_API_KEY=

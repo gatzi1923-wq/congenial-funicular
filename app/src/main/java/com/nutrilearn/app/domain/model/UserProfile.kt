@@ -1,0 +1,59 @@
+package com.nutrilearn.app.domain.model
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class BiologicalSex(val label: String) {
+    MALE("Male"),
+    FEMALE("Female")
+}
+
+@Serializable
+enum class ActivityLevel(val label: String, val multiplier: Double) {
+    SEDENTARY("Sedentary", 1.2),
+    LIGHT("Light (1–3x/wk)", 1.375),
+    MODERATE("Moderate (3–5x/wk)", 1.55),
+    ACTIVE("Active (6–7x/wk)", 1.725),
+    ATHLETE("Athlete (2x/day)", 1.9)
+}
+
+@Serializable
+enum class NutritionGoal(val label: String, val calorieDelta: Double) {
+    LOSE("Fat Loss (-400 kcal)", -400.0),
+    MAINTAIN("Maintain Weight", 0.0),
+    GAIN("Lean Gain (+300 kcal)", 300.0)
+}
+
+@Serializable
+enum class ThemeMode(val label: String) {
+    SYSTEM("System"),
+    LIGHT("Light"),
+    DARK("Dark")
+}
+
+data class UserProfile(
+    val name: String = "Explorer",
+    val age: Int = 26,
+    val biologicalSex: BiologicalSex = BiologicalSex.MALE,
+    val weightKg: Double = 75.0,
+    val heightCm: Double = 178.0,
+    val activityLevel: ActivityLevel = ActivityLevel.MODERATE,
+    val goal: NutritionGoal = NutritionGoal.MAINTAIN,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val useDynamicColor: Boolean = true,
+    val forceDemoVision: Boolean = false,
+    val onboardingCompleted: Boolean = false
+)
+
+@Serializable
+data class DailyTargets(
+    val kcal: Double = 2400.0,
+    val proteinG: Double = 150.0,
+    val carbsG: Double = 270.0,
+    val fatG: Double = 75.0,
+    val fiberG: Double = 32.0,
+    val micronutrientRdas: Map<NutrientType, Double> = NutrientType.entries.associateWith { it.defaultMaleRda }
+) {
+    fun rdaFor(type: NutrientType): Double =
+        micronutrientRdas[type] ?: type.defaultMaleRda
+}

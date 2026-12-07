@@ -1,0 +1,108 @@
+package com.nutrilearn.app.di
+
+import android.content.Context
+import com.nutrilearn.app.data.local.NutriLearnDatabase
+import com.nutrilearn.app.data.local.datastore.UserPreferencesDataStore
+import com.nutrilearn.app.data.remote.gemini.GeminiInteractionsApi
+import com.nutrilearn.app.data.remote.gemini.ImageCompressor
+import com.nutrilearn.app.data.remote.openfoodfacts.OpenFoodFactsApi
+import com.nutrilearn.app.data.repository.BarcodeRepositoryImpl
+import com.nutrilearn.app.data.repository.FoodRepositoryImpl
+import com.nutrilearn.app.data.repository.LearningRepositoryImpl
+import com.nutrilearn.app.data.repository.MealLogRepositoryImpl
+import com.nutrilearn.app.data.repository.MealVisionRepositoryImpl
+import com.nutrilearn.app.data.repository.UserPreferencesRepositoryImpl
+import com.nutrilearn.app.domain.repository.BarcodeRepository
+import com.nutrilearn.app.domain.repository.FoodRepository
+import com.nutrilearn.app.domain.repository.LearningRepository
+import com.nutrilearn.app.domain.repository.MealLogRepository
+import com.nutrilearn.app.domain.repository.MealVisionRepository
+import com.nutrilearn.app.domain.repository.UserPreferencesRepository
+import com.nutrilearn.app.ui.state.SelectedDayStore
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import java.util.concurrent.TimeUnit
+
+class AppContainer(context: Context) {
+    private val appContext = context.applicationContext
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+        encodeDefaults = true
+    }
+
+    private val okHttpClient: OkHttpClient by lazy {
+        val logger = HttpLoggingInterceptor().apply {
+            level = HttpLoggingInterceptor.Level.BASIC
+        }
+        OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .addInterceptor(logger)
+            .build()
+    }
+
+    private val contentType = "application/json".toMediaType()
+
+    private val openFoodFactsApi: OpenFoodFactsApi by lazy {
+        Retrofit.Builder()
+            .baseUrl("https://world.openfoodfacts.org/")
+            .client(okHttpClient)
+            .addConverterFactory(json.asConverterFactory(contentType))
+            .build()
+            .create(OpenFoodFactsApi::class.java)
+    }
+
+    private val geminiApi: GeminiInteractionsApi by lazy {
+        Retrofit.Builder()
+            .baseUrl("https://generativelanguage.googleapis.com/")
+            .client(okHttpClient)
+            .addConverterFactory(json.asConverterFactory(contentType))
+            .build()
+            .create(GeminiInteractionsApi::class.java)
+    }
+
+    private val database: NutriLearnDatabase by lazy {
+        NutriLearnDatabase.build(appContext)
+    }
+
+    private val userPreferencesDataStore: UserPreferencesDataStore by lazy {
+        UserPreferencesDataStore(appContext)
+    }
+
+    val selectedDayStore: SelectedDayStore = SelectedDayStore()
+
+    val foodRepository: FoodRepository by lazy {
+        FoodRepositoryImpl(database.foodDao())
+    }
+
+    val mealLogRepository: MealLogRepository by lazy {
+        MealLogRepositoryImpl(database.mealLogDao(), database.dailyTargetDao())
+    }
+
+    val barcodeRepository: BarcodeRepository by lazy {
+        BarcodeRepositoryImpl(openFoodFactsApi, database.scannedProductDao(), database.foodDao())
+    }
+
+    val mealVisionRepository: MealVisionRepository by lazy {
+        MealVisionRepositoryImpl(
+            geminiApi = geminiApi,
+            imageCompressor = ImageCompressor(appContext)
+        )
+    }
+
+    val learningRepository: LearningRepository by lazy {
+        LearningRepositoryImpl(database.learningProgressDao())
+    }
+
+    val userPreferencesRepository: UserPreferencesRepository by lazy {
+        UserPreferencesRepositoryImpl(userPreferencesDataStore, mealLogRepository)
+    }
+}

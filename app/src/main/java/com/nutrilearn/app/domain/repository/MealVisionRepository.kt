@@ -1,0 +1,10 @@
+package com.nutrilearn.app.domain.repository
+
+import android.net.Uri
+import com.nutrilearn.app.domain.model.MealVisionAnalysis
+
+interface MealVisionRepository {
+    fun isLiveApiConfigured(): Boolean
+    suspend fun analyzeMealPhoto(imageUri: Uri, forceDemo: Boolean = false): Result<MealVisionAnalysis>
+    suspend fun runInstantDemo(sampleIndex: Int = 0): MealVisionAnalysis
+}

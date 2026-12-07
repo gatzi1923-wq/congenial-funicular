@@ -1,0 +1,35 @@
+package com.nutrilearn.app.data.repository
+
+import com.nutrilearn.app.data.local.datastore.UserPreferencesDataStore
+import com.nutrilearn.app.domain.calculator.NutritionCalculator
+import com.nutrilearn.app.domain.model.ThemeMode
+import com.nutrilearn.app.domain.model.UserProfile
+import com.nutrilearn.app.domain.repository.MealLogRepository
+import com.nutrilearn.app.domain.repository.UserPreferencesRepository
+import kotlinx.coroutines.flow.Flow
+
+class UserPreferencesRepositoryImpl(
+    private val dataStore: UserPreferencesDataStore,
+    private val mealLogRepository: MealLogRepository
+) : UserPreferencesRepository {
+
+    override fun observeUserProfile(): Flow<UserProfile> = dataStore.userProfileFlow
+
+    override suspend fun updateUserProfile(profile: UserProfile) {
+        dataStore.saveProfile(profile)
+    }
+
+    override suspend fun completeOnboarding(profile: UserProfile) {
+        val completed = profile.copy(onboardingCompleted = true)
+        dataStore.saveProfile(completed)
+        mealLogRepository.saveDailyTargets(NutritionCalculator.calculateDailyTargets(completed))
+    }
+
+    override suspend fun updateTheme(themeMode: ThemeMode, useDynamicColor: Boolean) {
+        dataStore.updateTheme(themeMode, useDynamicColor)
+    }
+
+    override suspend fun updateForceDemoVision(forceDemo: Boolean) {
+        dataStore.updateForceDemoVision(forceDemo)
+    }
+}
