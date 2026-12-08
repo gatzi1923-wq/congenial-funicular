@@ -1,6 +1,7 @@
 package com.nutrilearn.app.domain.repository
 
 import com.nutrilearn.app.domain.model.AiSpeedMode
+import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.ThemeMode
 import com.nutrilearn.app.domain.model.UserProfile
 import kotlinx.coroutines.flow.Flow
@@ -13,4 +14,5 @@ interface UserPreferencesRepository {
     suspend fun updateForceDemoVision(forceDemo: Boolean)
     suspend fun updateGeminiApiKey(apiKey: String)
     suspend fun updateAiSpeedMode(mode: AiSpeedMode)
+    suspend fun updateLanguage(language: AppLanguage)
 }

@@ -25,6 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nutrilearn.app.domain.model.AppLanguage
+import com.nutrilearn.app.ui.i18n.LocalAppLanguage
+import com.nutrilearn.app.ui.i18n.tr
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -48,7 +51,12 @@ fun DateStripSelector(
         }
     }
 
-    val headerFormatter = remember { DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.getDefault()) }
+    val lang = LocalAppLanguage.current
+    val locale = if (lang == AppLanguage.GERMAN) Locale.GERMAN else Locale.ENGLISH
+    val headerFormatter = remember(lang) {
+        val pattern = if (lang == AppLanguage.GERMAN) "EEEE, d. MMM" else "EEEE, MMM d"
+        DateTimeFormatter.ofPattern(pattern, locale)
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -59,14 +67,14 @@ fun DateStripSelector(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (selectedDate == today) "Today • ${selectedDate.format(headerFormatter)}"
+                text = if (selectedDate == today) "${tr("Today", "Heute")} • ${selectedDate.format(headerFormatter)}"
                 else selectedDate.format(headerFormatter),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
             if (selectedDate != today) {
                 TextButton(onClick = { onSelectEpochDay(today.toEpochDay()) }) {
-                    Text("Jump to Today")
+                    Text(tr("Jump to Today", "Zu Heute"))
                 }
             }
         }
@@ -100,7 +108,7 @@ fun DateStripSelector(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                            text = date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale),
                             style = MaterialTheme.typography.labelSmall,
                             color = if (isSelected) MaterialTheme.colorScheme.onPrimary
                             else MaterialTheme.colorScheme.onSurfaceVariant

@@ -52,10 +52,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nutrilearn.app.data.local.seed.NutrientEncyclopediaData
+import com.nutrilearn.app.domain.i18n.FoodGermanCatalog
+import com.nutrilearn.app.domain.i18n.localizedContextNote
+import com.nutrilearn.app.domain.i18n.localizedLabel
+import com.nutrilearn.app.domain.i18n.localizedName
+import com.nutrilearn.app.domain.i18n.localizedShortNote
+import com.nutrilearn.app.domain.i18n.localizedSummaryReason
 import com.nutrilearn.app.domain.model.FoodItem
 import com.nutrilearn.app.ui.components.NutrientFormatters
 import com.nutrilearn.app.ui.components.NutrientTrendSparkline
 import com.nutrilearn.app.ui.components.color
+import com.nutrilearn.app.ui.i18n.LocalAppLanguage
+import com.nutrilearn.app.ui.i18n.tr
 import com.nutrilearn.app.ui.logfood.PortionLogSheet
 import com.nutrilearn.app.ui.theme.StatusLowColor
 import com.nutrilearn.app.ui.theme.StatusOptimalColor
@@ -68,7 +77,8 @@ fun NutrientDetailScreen(
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val article = state.article
+    val lang = LocalAppLanguage.current
+    val article = NutrientEncyclopediaData.get(state.article.type, lang)
     var selectedQuizIndex by remember { mutableIntStateOf(-1) }
     var foodToLog by remember { mutableStateOf<FoodItem?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -84,10 +94,10 @@ fun NutrientDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(article.type.displayName, fontWeight = FontWeight.Bold) },
+                title = { Text(article.type.localizedName(lang), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back", "Zurück"))
                     }
                 }
             )
@@ -121,7 +131,7 @@ fun NutrientDetailScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = article.type.category.label.uppercase(),
+                                text = article.type.category.localizedLabel(lang).uppercase(),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold
@@ -138,7 +148,7 @@ fun NutrientDetailScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
-                                        "Mastered",
+                                        tr("Mastered", "Gemeistert"),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = StatusOptimalColor,
                                         fontWeight = FontWeight.Bold
@@ -165,9 +175,9 @@ fun NutrientDetailScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text("Selected Day Intake", style = MaterialTheme.typography.labelLarge)
+                                        Text(tr("Selected Day Intake", "Tageszufuhr"), style = MaterialTheme.typography.labelLarge)
                                         Text(
-                                            text = "${intake.status.label} (${intake.percentOfRda.roundToInt()}% RDA)",
+                                            text = "${intake.status.localizedLabel(lang)} (${intake.percentOfRda.roundToInt()}% ${tr("RDA", "Bedarf")})",
                                             style = MaterialTheme.typography.labelLarge,
                                             color = statusColor,
                                             fontWeight = FontWeight.Bold
@@ -177,7 +187,7 @@ fun NutrientDetailScreen(
                                         text = "${NutrientFormatters.formatNumber(intake.consumed)} / " +
                                             "${NutrientFormatters.formatNumber(intake.targetRda)} ${article.type.unit.symbol}" +
                                             (article.type.upperLimit?.let {
-                                                "  •  Upper Limit: ${NutrientFormatters.formatNumber(it)} ${article.type.unit.symbol}"
+                                                "  •  ${tr("Upper Limit", "Obergrenze")}: ${NutrientFormatters.formatNumber(it)} ${article.type.unit.symbol}"
                                             } ?: ""),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -219,7 +229,7 @@ fun NutrientDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "14-Day Personal Trend",
+                                    text = tr("14-Day Personal Trend", "Persönlicher 14-Tage-Trend"),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -229,9 +239,9 @@ fun NutrientDetailScreen(
                                 ) {
                                     Text(
                                         text = if (trend.qualifiedDaysCount > 0) {
-                                            "${trend.adjustedAveragePercent.roundToInt()}% avg • ${trend.riskLevel.label}"
+                                            "${trend.adjustedAveragePercent.roundToInt()}% ${tr("avg", "Ø")} • ${trend.riskLevel.localizedLabel(lang)}"
                                         } else {
-                                            trend.riskLevel.label
+                                            trend.riskLevel.localizedLabel(lang)
                                         },
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
@@ -245,16 +255,16 @@ fun NutrientDetailScreen(
                                 height = 40.dp
                             )
                             Text(
-                                text = trend.summaryReason,
+                                text = trend.localizedSummaryReason(lang),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "${trend.storageProfile.label}: ${trend.storageProfile.shortNote}",
+                                text = "${trend.storageProfile.localizedLabel(lang)}: ${trend.storageProfile.localizedShortNote(lang)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            trend.contextNote?.let { note ->
+                            trend.localizedContextNote(lang)?.let { note ->
                                 Text(
                                     text = note,
                                     style = MaterialTheme.typography.bodySmall,
@@ -270,7 +280,7 @@ fun NutrientDetailScreen(
             item(key = "science") {
                 SectionCard(
                     icon = Icons.Filled.Science,
-                    title = "What It Does in the Body",
+                    title = tr("What It Does in the Body", "Wirkung im Körper"),
                     body = article.whatItDoes
                 )
             }
@@ -278,7 +288,7 @@ fun NutrientDetailScreen(
             item(key = "why") {
                 SectionCard(
                     icon = Icons.Filled.Lightbulb,
-                    title = "Why It Matters",
+                    title = tr("Why It Matters", "Warum es wichtig ist"),
                     body = article.whyItMatters
                 )
             }
@@ -292,14 +302,14 @@ fun NutrientDetailScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("How to Optimize Absorption", style = MaterialTheme.typography.titleMedium)
+                        Text(tr("How to Optimize Absorption", "Aufnahme optimal steigern"), style = MaterialTheme.typography.titleMedium)
 
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = StatusOptimalColor.copy(alpha = 0.12f)
                         ) {
                             Text(
-                                text = "Pro Tip: ${article.absorptionTip}",
+                                text = "${tr("Pro Tip", "Praxis-Tipp")}: ${article.absorptionTip}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(12.dp)
@@ -307,7 +317,7 @@ fun NutrientDetailScreen(
                         }
 
                         Text(
-                            "Synergies & Boosters",
+                            tr("Synergies & Boosters", "Synergien & Förderer"),
                             style = MaterialTheme.typography.titleSmall,
                             color = StatusOptimalColor
                         )
@@ -316,7 +326,7 @@ fun NutrientDetailScreen(
                         }
 
                         Text(
-                            "Inhibitors & Watch-Outs",
+                            tr("Inhibitors & Watch-Outs", "Hemmer & Stolperfallen"),
                             style = MaterialTheme.typography.titleSmall,
                             color = StatusLowColor
                         )
@@ -341,14 +351,14 @@ fun NutrientDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = StatusLowColor)
-                            Text("Deficiency Signs & Upper Limits", style = MaterialTheme.typography.titleMedium)
+                            Text(tr("Deficiency Signs & Upper Limits", "Mangelzeichen & Obergrenzen"), style = MaterialTheme.typography.titleMedium)
                         }
                         article.deficiencySigns.forEach { sign ->
                             Text("• $sign", style = MaterialTheme.typography.bodySmall)
                         }
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Safety note: ${article.excessNote}",
+                            text = "${tr("Safety note", "Sicherheitshinweis")}: ${article.excessNote}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -360,7 +370,7 @@ fun NutrientDetailScreen(
             if (state.topFoods.isNotEmpty()) {
                 item(key = "top_foods_title") {
                     Text(
-                        text = "Top Food Sources (per 100g/ml)",
+                        text = tr("Top Food Sources (per 100g/ml)", "Top-Lebensmittelquellen (pro 100 g/ml)"),
                         style = MaterialTheme.typography.titleMedium
                     )
                 }
@@ -379,9 +389,9 @@ fun NutrientDetailScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(food.name, style = MaterialTheme.typography.titleSmall)
+                                Text(FoodGermanCatalog.localizeFoodName(food.name, lang), style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    text = "${NutrientFormatters.formatNutrientAmount(amount, article.type)} per 100${food.per100Unit}",
+                                    text = "${NutrientFormatters.formatNutrientAmount(amount, article.type)} ${tr("per", "pro")} 100${food.per100Unit}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.SemiBold
@@ -393,7 +403,7 @@ fun NutrientDetailScreen(
                             ) {
                                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Log")
+                                Text(tr("Log", "Erfassen"))
                             }
                         }
                     }
@@ -414,7 +424,7 @@ fun NutrientDetailScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Quick Mastery Check", style = MaterialTheme.typography.titleMedium)
+                        Text(tr("Quick Mastery Check", "Kurzer Wissens-Check"), style = MaterialTheme.typography.titleMedium)
                         Text(article.quizQuestion, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
 
                         article.quizOptions.forEachIndexed { idx, option ->
@@ -459,7 +469,7 @@ fun NutrientDetailScreen(
                                     .padding(12.dp)
                             ) {
                                 Text(
-                                    text = (if (correct) "Correct! Marked as Mastered. " else "Not quite — ") +
+                                    text = (if (correct) tr("Correct! Marked as Mastered. ", "Richtig! Als gemeistert markiert. ") else tr("Not quite — ", "Nicht ganz – ")) +
                                         article.quizExplanation,
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Medium

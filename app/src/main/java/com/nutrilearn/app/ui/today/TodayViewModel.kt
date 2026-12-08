@@ -107,7 +107,8 @@ class TodayViewModel(
             summary = summary,
             availableFoods = allFoods,
             maxResults = 4,
-            chronicDeficitNutrients = chronicShortfalls.map { it.type }.toSet()
+            chronicDeficitNutrients = chronicShortfalls.map { it.type }.toSet(),
+            language = profile.language
         )
         val hasGemini = profile.geminiApiKey.isNotBlank() || mealVisionRepository.isBuildApiConfigured()
         TodayUiState(

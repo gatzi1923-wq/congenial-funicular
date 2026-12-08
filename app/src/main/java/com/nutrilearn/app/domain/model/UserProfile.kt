@@ -25,6 +25,12 @@ enum class NutritionGoal(val label: String, val calorieDelta: Double) {
 }
 
 @Serializable
+enum class AppLanguage(val nativeLabel: String, val code: String) {
+    ENGLISH("English", "en"),
+    GERMAN("Deutsch", "de")
+}
+
+@Serializable
 enum class ThemeMode(val label: String) {
     SYSTEM("System"),
     LIGHT("Light"),
@@ -62,6 +68,7 @@ data class UserProfile(
     val forceDemoVision: Boolean = false,
     val geminiApiKey: String = "",
     val aiSpeedMode: AiSpeedMode = AiSpeedMode.BALANCED,
+    val language: AppLanguage = AppLanguage.ENGLISH,
     val onboardingCompleted: Boolean = false
 )
 

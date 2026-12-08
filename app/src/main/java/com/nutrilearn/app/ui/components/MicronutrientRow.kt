@@ -32,8 +32,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nutrilearn.app.domain.i18n.localizedLabel
+import com.nutrilearn.app.domain.i18n.localizedName
 import com.nutrilearn.app.domain.model.MicronutrientIntake
 import com.nutrilearn.app.domain.model.NutrientStatus
+import com.nutrilearn.app.ui.i18n.LocalAppLanguage
+import com.nutrilearn.app.ui.i18n.tr
 import com.nutrilearn.app.ui.theme.StatusHighColor
 import com.nutrilearn.app.ui.theme.StatusLowColor
 import com.nutrilearn.app.ui.theme.StatusOptimalColor
@@ -51,6 +55,8 @@ fun MicronutrientRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val lang = LocalAppLanguage.current
+    val nutrientName = intake.type.localizedName(lang)
     val statusColor = intake.status.color()
     val animatedFill by animateFloatAsState(
         targetValue = (intake.percentOfRda / 100f).coerceIn(0f, 1f),
@@ -79,14 +85,14 @@ fun MicronutrientRow(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = intake.type.displayName,
+                        text = nutrientName,
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = "${NutrientFormatters.formatNumber(intake.consumed)} / " +
                             "${NutrientFormatters.formatNumber(intake.targetRda)} ${intake.type.unit.symbol} " +
-                            "(${intake.percentOfRda.roundToInt()}% RDA)",
+                            "(${intake.percentOfRda.roundToInt()}% ${tr("RDA", "Bedarf")})",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -99,7 +105,7 @@ fun MicronutrientRow(
                         .padding(horizontal = 9.dp, vertical = 3.dp)
                 ) {
                     Text(
-                        text = intake.status.label,
+                        text = intake.status.localizedLabel(lang),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = statusColor
@@ -109,7 +115,7 @@ fun MicronutrientRow(
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = "Learn about ${intake.type.displayName}",
+                    contentDescription = nutrientName,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )

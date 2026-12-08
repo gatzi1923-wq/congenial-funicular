@@ -46,9 +46,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nutrilearn.app.domain.i18n.FoodGermanCatalog
+import com.nutrilearn.app.domain.i18n.localizedLabel
+import com.nutrilearn.app.domain.i18n.localizedName
 import com.nutrilearn.app.domain.model.CompleteMealSuggestion
 import com.nutrilearn.app.domain.model.MealSlot
 import com.nutrilearn.app.domain.model.MealSuggestionResult
+import com.nutrilearn.app.ui.i18n.LocalAppLanguage
+import com.nutrilearn.app.ui.i18n.tr
 import com.nutrilearn.app.ui.theme.StatusHighColor
 import com.nutrilearn.app.ui.theme.StatusLowColor
 import com.nutrilearn.app.ui.theme.StatusOptimalColor
@@ -66,6 +71,7 @@ fun MealSuggestionsSheet(
     onLogCompleteMeal: (CompleteMealSuggestion, MealSlot) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val lang = LocalAppLanguage.current
     var selectedSlot by remember { mutableStateOf(MealSlot.DINNER) }
     var userNote by remember { mutableStateOf("") }
 
@@ -90,11 +96,14 @@ fun MealSuggestionsSheet(
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary
                 )
-                Text("Smart Complete Meals", style = MaterialTheme.typography.headlineSmall)
+                Text(tr("Smart Complete Meals", "Smarte Mahlzeiten"), style = MaterialTheme.typography.headlineSmall)
             }
 
             Text(
-                text = "Balanced meals tailored to fill your missing micronutrients while avoiding already high or near-limit nutrients.",
+                text = tr(
+                    "Balanced meals tailored to fill your missing micronutrients while avoiding already high or near-limit nutrients.",
+                    "Ausgewogene Mahlzeiten, die fehlende Mikronährstoffe schließen und bereits hohe Nährstoffe zuverlässig meiden."
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -103,7 +112,7 @@ fun MealSuggestionsSheet(
             if (result.missingNutrients.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Missing Today (${result.missingNutrients.size})",
+                        text = tr("Missing Today (${result.missingNutrients.size})", "Heute fehlend (${result.missingNutrients.size})"),
                         style = MaterialTheme.typography.labelLarge,
                         color = StatusLowColor
                     )
@@ -119,7 +128,7 @@ fun MealSuggestionsSheet(
                         }
                         if (result.missingNutrients.size > 10) {
                             NutrientTagPill(
-                                text = "+${result.missingNutrients.size - 10} more",
+                                text = tr("+${result.missingNutrients.size - 10} more", "+${result.missingNutrients.size - 10} weitere"),
                                 color = StatusLowColor
                             )
                         }
@@ -150,7 +159,7 @@ fun MealSuggestionsSheet(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "Protected (Not Adding High Nutrients)",
+                                text = tr("Protected (Not Adding High Nutrients)", "Geschützt (Hohe Nährstoffe vermieden)"),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = StatusHighColor
                             )
@@ -161,7 +170,7 @@ fun MealSuggestionsSheet(
                         ) {
                             result.avoidedHighNutrients.forEach { type ->
                                 NutrientTagPill(
-                                    text = "Avoid ${type.displayName}",
+                                    text = tr("Avoid ${type.displayName}", "Meide ${type.localizedName(lang)}"),
                                     color = StatusHighColor
                                 )
                             }
@@ -172,13 +181,13 @@ fun MealSuggestionsSheet(
 
             // Target meal slot
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Log Suggestion Into:", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Log Suggestion Into:", "Vorschlag speichern unter:"), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MealSlot.entries.forEach { slot ->
                         FilterChip(
                             selected = selectedSlot == slot,
                             onClick = { selectedSlot = slot },
-                            label = { Text(slot.label) }
+                            label = { Text(slot.localizedLabel(lang)) }
                         )
                     }
                 }
@@ -208,7 +217,7 @@ fun MealSuggestionsSheet(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "Gemini 4 Hydrogen AI Chef",
+                            text = tr("Gemini AI Chef", "Gemini KI-Koch"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -216,14 +225,24 @@ fun MealSuggestionsSheet(
 
                     if (isGeminiConfigured) {
                         Text(
-                            text = "Generate custom real-world recipes tuned to your exact micronutrient gaps, remaining macros, and what you have in the fridge.",
+                            text = tr(
+                                "Generate custom real-world recipes tuned to your exact micronutrient gaps, remaining macros, and what you have in the fridge.",
+                                "Erstelle individuelle Rezepte auf Deutsch – abgestimmt auf deine Mikronährstofflücken, übrigen Makros und Vorräte."
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         OutlinedTextField(
                             value = userNote,
                             onValueChange = { userNote = it },
-                            placeholder = { Text("Optional: e.g. quick 10-min dinner, vegetarian, eggs...") },
+                            placeholder = {
+                                Text(
+                                    tr(
+                                        "Optional: e.g. quick 10-min dinner, vegetarian, eggs...",
+                                        "Optional: z. B. schnelles 10-Min-Abendessen, vegetarisch, Eier..."
+                                    )
+                                )
+                            },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -241,16 +260,24 @@ fun MealSuggestionsSheet(
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Crafting Gemini Meals...")
+                                Text(tr("Crafting Gemini Meals...", "Erstelle Gemini-Rezepte..."))
                             } else {
                                 Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Generate Custom AI Meals (${selectedSlot.label})")
+                                Text(
+                                    tr(
+                                        "Generate Custom AI Meals (${selectedSlot.label})",
+                                        "KI-Rezepte erstellen (${selectedSlot.localizedLabel(lang)})"
+                                    )
+                                )
                             }
                         }
                     } else {
                         Text(
-                            text = "Add your free Gemini API key in Profile to unlock custom AI Chef meal ideas tailored to your fridge and missing micronutrients.",
+                            text = tr(
+                                "Add your free Gemini API key in Profile to unlock custom AI Chef meal ideas tailored to your fridge and missing micronutrients.",
+                                "Füge deinen kostenlosen Gemini API-Schlüssel im Profil hinzu, um individuelle KI-Rezepte freizuschalten."
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -261,7 +288,7 @@ fun MealSuggestionsSheet(
                         ) {
                             Icon(Icons.Filled.Key, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Add Free Gemini Key in Profile")
+                            Text(tr("Add Free Gemini Key in Profile", "Kostenlosen Gemini-Schlüssel im Profil hinzufügen"))
                         }
                     }
 
@@ -278,7 +305,7 @@ fun MealSuggestionsSheet(
             // AI-generated meals (shown at top when generated)
             if (aiMealState.meals.isNotEmpty()) {
                 Text(
-                    text = "Gemini AI Chef Recommendations",
+                    text = tr("Gemini AI Chef Recommendations", "Gemini KI-Koch Empfehlungen"),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -294,7 +321,7 @@ fun MealSuggestionsSheet(
             HorizontalDivider()
 
             Text(
-                text = "Instant Offline Complete Meals",
+                text = tr("Instant Offline Complete Meals", "Sofortige Offline-Mahlzeiten"),
                 style = MaterialTheme.typography.titleMedium
             )
 
@@ -304,7 +331,10 @@ fun MealSuggestionsSheet(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                 ) {
                     Text(
-                        text = "No safe offline complete meals match your current nutrient constraints right now.",
+                        text = tr(
+                            "No safe offline complete meals match your current nutrient constraints right now.",
+                            "Derzeit passen keine Offline-Mahlzeiten zu deinen aktuellen Nährstoffgrenzen."
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(16.dp)
                     )
@@ -329,6 +359,7 @@ private fun CompleteMealSuggestionCard(
     targetSlot: MealSlot,
     onLogClick: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val totals = suggestion.totalNutrients
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -347,7 +378,7 @@ private fun CompleteMealSuggestionCard(
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (suggestion.isAiGenerated) {
                     NutrientTagPill(
-                        text = "Gemini AI Chef",
+                        text = tr("Gemini AI Chef", "Gemini KI-Koch"),
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -366,8 +397,8 @@ private fun CompleteMealSuggestionCard(
             // Macro bar summary
             Text(
                 text = "${totals.kcal.roundToInt()} kcal  •  " +
-                    "P ${totals.proteinG.roundToInt()}g  •  " +
-                    "C ${totals.carbsG.roundToInt()}g  •  " +
+                    "${tr("P", "E")} ${totals.proteinG.roundToInt()}g  •  " +
+                    "${tr("C", "KH")} ${totals.carbsG.roundToInt()}g  •  " +
                     "F ${totals.fatG.roundToInt()}g",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary
@@ -390,7 +421,7 @@ private fun CompleteMealSuggestionCard(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "• ${ing.food.name}",
+                                text = "• ${FoodGermanCatalog.localizeFoodName(ing.food.name, lang)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.weight(1f)
                             )
@@ -407,7 +438,7 @@ private fun CompleteMealSuggestionCard(
 
             if (!suggestion.prepTip.isNullOrBlank()) {
                 Text(
-                    text = "Prep: ${suggestion.prepTip}",
+                    text = "${tr("Prep", "Zubereitung")}: ${suggestion.prepTip}",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium
                 )
@@ -417,7 +448,7 @@ private fun CompleteMealSuggestionCard(
             if (suggestion.coveredMissingNutrients.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(
-                        text = "Covers Missing Nutrients:",
+                        text = tr("Covers Missing Nutrients:", "Deckt fehlende Nährstoffe:"),
                         style = MaterialTheme.typography.labelMedium,
                         color = StatusOptimalColor
                     )
@@ -448,7 +479,10 @@ private fun CompleteMealSuggestionCard(
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
-                        text = "Keeps avoided nutrients minimal (≤ ${suggestion.maxAvoidedRdaPercentAdded}% RDA added)",
+                        text = tr(
+                            "Keeps avoided nutrients minimal (≤ ${suggestion.maxAvoidedRdaPercentAdded}% RDA added)",
+                            "Hält geschützte Nährstoffe minimal (≤ ${suggestion.maxAvoidedRdaPercentAdded} % Tagesbedarf)"
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = StatusOptimalColor,
                         fontWeight = FontWeight.SemiBold
@@ -457,7 +491,7 @@ private fun CompleteMealSuggestionCard(
             }
 
             Text(
-                text = "Synergy: ${suggestion.absorptionSynergyNote}",
+                text = "${tr("Synergy", "Synergie")}: ${suggestion.absorptionSynergyNote}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -471,7 +505,12 @@ private fun CompleteMealSuggestionCard(
             ) {
                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Log Complete Meal to ${targetSlot.label}")
+                Text(
+                    tr(
+                        "Log Complete Meal to ${targetSlot.label}",
+                        "Mahlzeit zu ${targetSlot.localizedLabel(lang)} hinzufügen"
+                    )
+                )
             }
         }
     }

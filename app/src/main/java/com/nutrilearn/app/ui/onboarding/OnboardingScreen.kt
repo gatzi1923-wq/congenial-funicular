@@ -38,7 +38,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.nutrilearn.app.domain.calculator.NutritionCalculator
+import com.nutrilearn.app.domain.i18n.localizedLabel
+import com.nutrilearn.app.domain.i18n.t
 import com.nutrilearn.app.domain.model.ActivityLevel
+import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.BiologicalSex
 import com.nutrilearn.app.domain.model.NutritionGoal
 import com.nutrilearn.app.domain.model.UserProfile
@@ -50,6 +53,7 @@ fun OnboardingScreen(
     initialProfile: UserProfile,
     onComplete: (UserProfile) -> Unit
 ) {
+    var language by remember { mutableStateOf(initialProfile.language) }
     var name by remember { mutableStateOf(if (initialProfile.name == "Explorer") "" else initialProfile.name) }
     var ageText by remember { mutableStateOf(initialProfile.age.toString()) }
     var weightText by remember { mutableStateOf(initialProfile.weightKg.roundToInt().toString()) }
@@ -58,8 +62,9 @@ fun OnboardingScreen(
     var activity by remember { mutableStateOf(initialProfile.activityLevel) }
     var goal by remember { mutableStateOf(initialProfile.goal) }
 
-    val draftProfile = remember(name, ageText, weightText, heightText, sex, activity, goal) {
+    val draftProfile = remember(language, name, ageText, weightText, heightText, sex, activity, goal) {
         initialProfile.copy(
+            language = language,
             name = name.trim().ifBlank { "Explorer" },
             age = ageText.toIntOrNull()?.coerceIn(14, 100) ?: 26,
             weightKg = weightText.replace(',', '.').toDoubleOrNull()?.coerceIn(30.0, 250.0) ?: 75.0,
@@ -100,12 +105,25 @@ fun OnboardingScreen(
                     Text("NutriLearn", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 }
                 TextButton(onClick = { onComplete(draftProfile) }) {
-                    Text("Skip")
+                    Text(language.t("Skip", "Überspringen"))
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppLanguage.entries.forEach { option ->
+                    FilterChip(
+                        selected = language == option,
+                        onClick = { language = option },
+                        label = { Text(option.nativeLabel) }
+                    )
                 }
             }
 
             Text(
-                text = "Track all 24 essential micronutrients, scan barcodes, snap meals with AI Vision, and learn how to optimize nutrient absorption.",
+                text = language.t(
+                    "Track all 24 essential micronutrients, scan barcodes, snap meals with AI Vision, and learn how to optimize nutrient absorption.",
+                    "Verfolge alle 24 essenziellen Mikronährstoffe, scanne Barcodes, fotografiere Mahlzeiten mit KI und lerne, wie du die Nährstoffaufnahme optimierst."
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -113,7 +131,7 @@ fun OnboardingScreen(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Your Name") },
+                label = { Text(language.t("Your Name", "Dein Name")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -121,53 +139,53 @@ fun OnboardingScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = ageText, onValueChange = { ageText = it },
-                    label = { Text("Age") },
+                    label = { Text(language.t("Age", "Alter")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true, modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
                     value = weightText, onValueChange = { weightText = it },
-                    label = { Text("Weight (kg)") },
+                    label = { Text(language.t("Weight (kg)", "Gewicht (kg)")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true, modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
                     value = heightText, onValueChange = { heightText = it },
-                    label = { Text("Height (cm)") },
+                    label = { Text(language.t("Height (cm)", "Größe (cm)")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true, modifier = Modifier.weight(1f)
                 )
             }
 
-            Text("Biological Sex (for tailored RDAs)", style = MaterialTheme.typography.labelLarge)
+            Text(language.t("Biological Sex (for tailored RDAs)", "Biologisches Geschlecht (für exakten Tagesbedarf)"), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BiologicalSex.entries.forEach { option ->
                     FilterChip(
                         selected = sex == option,
                         onClick = { sex = option },
-                        label = { Text(option.label) }
+                        label = { Text(option.localizedLabel(language)) }
                     )
                 }
             }
 
-            Text("Activity Level", style = MaterialTheme.typography.labelLarge)
+            Text(language.t("Activity Level", "Aktivitätslevel"), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ActivityLevel.entries.forEach { level ->
                     FilterChip(
                         selected = activity == level,
                         onClick = { activity = level },
-                        label = { Text(level.label) }
+                        label = { Text(level.localizedLabel(language)) }
                     )
                 }
             }
 
-            Text("Goal", style = MaterialTheme.typography.labelLarge)
+            Text(language.t("Goal", "Ziel"), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 NutritionGoal.entries.forEach { option ->
                     FilterChip(
                         selected = goal == option,
                         onClick = { goal = option },
-                        label = { Text(option.label) }
+                        label = { Text(option.localizedLabel(language)) }
                     )
                 }
             }
@@ -184,18 +202,21 @@ fun OnboardingScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("Your Personalized Daily Targets", style = MaterialTheme.typography.titleSmall)
+                    Text(language.t("Your Personalized Daily Targets", "Deine persönlichen Tagesziele"), style = MaterialTheme.typography.titleSmall)
                     Text(
                         text = "${previewTargets.kcal.roundToInt()} kcal  •  " +
-                            "P ${previewTargets.proteinG.roundToInt()}g  •  " +
-                            "C ${previewTargets.carbsG.roundToInt()}g  •  " +
+                            "${language.t("P", "E")} ${previewTargets.proteinG.roundToInt()}g  •  " +
+                            "${language.t("C", "KH")} ${previewTargets.carbsG.roundToInt()}g  •  " +
                             "F ${previewTargets.fatG.roundToInt()}g",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "Includes customized RDAs for all 13 vitamins, 5 minerals & electrolytes, and 6 trace elements.",
+                        text = language.t(
+                            "Includes customized RDAs for all 13 vitamins, 5 minerals & electrolytes, and 6 trace elements.",
+                            "Enthält individuelle Tageswerte für alle 13 Vitamine, 5 Mineralstoffe & Elektrolyte und 6 Spurenelemente."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -211,7 +232,7 @@ fun OnboardingScreen(
                     .height(52.dp),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Text("Start Tracking & Learning")
+                Text(language.t("Start Tracking & Learning", "Jetzt starten"))
             }
         }
     }

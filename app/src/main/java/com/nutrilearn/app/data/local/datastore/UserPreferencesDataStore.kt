@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.nutrilearn.app.domain.model.ActivityLevel
 import com.nutrilearn.app.domain.model.AiSpeedMode
+import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.BiologicalSex
 import com.nutrilearn.app.domain.model.NutritionGoal
 import com.nutrilearn.app.domain.model.ThemeMode
@@ -38,6 +39,7 @@ class UserPreferencesDataStore(context: Context) {
         val FORCE_DEMO_VISION = booleanPreferencesKey("force_demo_vision")
         val GEMINI_API_KEY = stringPreferencesKey("gemini_api_key")
         val AI_SPEED_MODE = stringPreferencesKey("ai_speed_mode")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
@@ -65,6 +67,9 @@ class UserPreferencesDataStore(context: Context) {
             aiSpeedMode = prefs[Keys.AI_SPEED_MODE]
                 ?.let { runCatching { AiSpeedMode.valueOf(it) }.getOrNull() }
                 ?: AiSpeedMode.BALANCED,
+            language = prefs[Keys.APP_LANGUAGE]
+                ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
+                ?: AppLanguage.ENGLISH,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false
         )
     }
@@ -83,6 +88,7 @@ class UserPreferencesDataStore(context: Context) {
             prefs[Keys.FORCE_DEMO_VISION] = profile.forceDemoVision
             prefs[Keys.GEMINI_API_KEY] = profile.geminiApiKey
             prefs[Keys.AI_SPEED_MODE] = profile.aiSpeedMode.name
+            prefs[Keys.APP_LANGUAGE] = profile.language.name
             prefs[Keys.ONBOARDING_COMPLETED] = profile.onboardingCompleted
         }
     }
@@ -109,6 +115,12 @@ class UserPreferencesDataStore(context: Context) {
     suspend fun updateAiSpeedMode(mode: AiSpeedMode) {
         dataStore.edit { prefs ->
             prefs[Keys.AI_SPEED_MODE] = mode.name
+        }
+    }
+
+    suspend fun updateLanguage(language: AppLanguage) {
+        dataStore.edit { prefs ->
+            prefs[Keys.APP_LANGUAGE] = language.name
         }
     }
 }

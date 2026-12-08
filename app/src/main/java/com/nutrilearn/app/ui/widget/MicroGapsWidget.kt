@@ -33,6 +33,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.nutrilearn.app.R
+import com.nutrilearn.app.domain.i18n.t
 import com.nutrilearn.app.domain.model.MicronutrientIntake
 import kotlin.math.roundToInt
 
@@ -60,6 +61,7 @@ private fun MicroGapsContent(
     context: Context,
     snapshot: WidgetDashboardSnapshot
 ) {
+    val lang = snapshot.language
     WidgetCardContainer(context = context, route = WidgetIntents.ROUTE_TODAY, contentPadding = 16.dp) {
         Column(modifier = GlanceModifier.fillMaxSize()) {
             // Top header: Score + optional High tag + Big Fill Gaps button
@@ -90,7 +92,7 @@ private fun MicroGapsContent(
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
                         ) {
                             Text(
-                                text = "$firstHigh High",
+                                text = "$firstHigh ${lang.t("High", "Hoch")}",
                                 style = TextStyle(
                                     color = WidgetSemanticColors.statusHigh,
                                     fontSize = 12.sp,
@@ -130,13 +132,13 @@ private fun MicroGapsContent(
                 ) {
                     Image(
                         provider = ImageProvider(R.drawable.ic_widget_sparkle),
-                        contentDescription = "Fill Gaps",
+                        contentDescription = lang.t("Fill Gaps", "Lücken füllen"),
                         modifier = GlanceModifier.size(18.dp),
                         colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer)
                     )
                     Spacer(GlanceModifier.width(6.dp))
                     Text(
-                        text = "Fill Gaps",
+                        text = lang.t("Fill Gaps", "Lücken"),
                         style = TextStyle(
                             color = GlanceTheme.colors.onPrimaryContainer,
                             fontSize = 14.sp,
@@ -162,7 +164,7 @@ private fun MicroGapsContent(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "All 24 Optimal!",
+                        text = lang.t("All 24 Optimal!", "Alle 24 optimal!"),
                         style = TextStyle(
                             color = WidgetSemanticColors.statusOptimal,
                             fontSize = 18.sp,

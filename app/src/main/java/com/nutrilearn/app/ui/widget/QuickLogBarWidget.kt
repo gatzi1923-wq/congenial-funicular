@@ -14,12 +14,15 @@ import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.width
 import com.nutrilearn.app.R
+import com.nutrilearn.app.domain.i18n.t
+import com.nutrilearn.app.domain.model.AppLanguage
 
 class QuickLogBarWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val language = WidgetDataLoader.loadLanguage(context)
         provideContent {
             NutriLearnWidgetTheme {
-                QuickLogBarContent(context = context)
+                QuickLogBarContent(context = context, language = language)
             }
         }
     }
@@ -30,7 +33,7 @@ class QuickLogBarWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun QuickLogBarContent(context: Context) {
+private fun QuickLogBarContent(context: Context, language: AppLanguage) {
     WidgetCardContainer(
         context = context,
         route = WidgetIntents.ROUTE_LOG_FOOD,
@@ -43,7 +46,7 @@ private fun QuickLogBarContent(context: Context) {
             WidgetBigActionTile(
                 context = context,
                 iconRes = R.drawable.ic_widget_search,
-                label = "Search",
+                label = language.t("Search", "Suchen"),
                 route = WidgetIntents.ROUTE_LOG_FOOD,
                 modifier = GlanceModifier.defaultWeight()
             )
@@ -51,7 +54,7 @@ private fun QuickLogBarContent(context: Context) {
             WidgetBigActionTile(
                 context = context,
                 iconRes = R.drawable.ic_widget_barcode,
-                label = "Scan",
+                label = language.t("Scan", "Scannen"),
                 route = WidgetIntents.ROUTE_BARCODE_SCANNER,
                 modifier = GlanceModifier.defaultWeight()
             )
@@ -59,7 +62,7 @@ private fun QuickLogBarContent(context: Context) {
             WidgetBigActionTile(
                 context = context,
                 iconRes = R.drawable.ic_widget_camera,
-                label = "Photo",
+                label = language.t("Photo", "Foto"),
                 route = WidgetIntents.ROUTE_MEAL_VISION,
                 modifier = GlanceModifier.defaultWeight(),
                 emphasize = true

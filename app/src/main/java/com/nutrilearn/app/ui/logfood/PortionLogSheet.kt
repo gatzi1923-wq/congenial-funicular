@@ -36,9 +36,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.nutrilearn.app.domain.calculator.NutritionCalculator
+import com.nutrilearn.app.domain.i18n.FoodGermanCatalog
+import com.nutrilearn.app.domain.i18n.localizedLabel
 import com.nutrilearn.app.domain.model.FoodItem
 import com.nutrilearn.app.domain.model.MealSlot
 import com.nutrilearn.app.ui.components.NutrientFormatters
+import com.nutrilearn.app.ui.i18n.LocalAppLanguage
+import com.nutrilearn.app.ui.i18n.tr
 import kotlin.math.roundToInt
 
 private enum class PortionInputMode(val label: String) {
@@ -55,6 +59,8 @@ fun PortionLogSheet(
     onLogCustomMix: (totalVolumeMl: Double, ratioPercent: Double, addedSaltGrams: Double, mealSlot: MealSlot) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val lang = LocalAppLanguage.current
+    val localizedFoodName = FoodGermanCatalog.localizeFoodName(food.name, lang)
     var mode by remember { mutableStateOf(PortionInputMode.STANDARD) }
     var mealSlot by remember { mutableStateOf(MealSlot.LUNCH) }
 
@@ -102,10 +108,10 @@ fun PortionLogSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column {
-                Text(food.name, style = MaterialTheme.typography.headlineSmall)
+                Text(localizedFoodName, style = MaterialTheme.typography.headlineSmall)
                 val subtitle = buildString {
                     if (!food.brand.isNullOrBlank()) append("${food.brand} • ")
-                    append("${food.nutrientsPer100.kcal.roundToInt()} kcal per 100 ${food.per100Unit}")
+                    append("${food.nutrientsPer100.kcal.roundToInt()} kcal ${tr("per", "pro")} 100 ${food.per100Unit}")
                 }
                 Text(
                     text = subtitle,
@@ -117,23 +123,27 @@ fun PortionLogSheet(
             // Mode toggle: Standard vs Custom Mix / Dilution
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PortionInputMode.entries.forEach { option ->
+                    val optionLabel = when (option) {
+                        PortionInputMode.STANDARD -> tr("Standard Portion", "Standardportion")
+                        PortionInputMode.CUSTOM_MIX -> tr("Custom Mix / Dilution", "Mix / Verdünnung")
+                    }
                     FilterChip(
                         selected = mode == option,
                         onClick = { mode = option },
-                        label = { Text(option.label) }
+                        label = { Text(optionLabel) }
                     )
                 }
             }
 
             // Meal slot selector
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Meal Slot", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Meal Slot", "Mahlzeit"), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MealSlot.entries.forEach { slot ->
                         FilterChip(
                             selected = mealSlot == slot,
                             onClick = { mealSlot = slot },
-                            label = { Text(slot.label) }
+                            label = { Text(slot.localizedLabel(lang)) }
                         )
                     }
                 }
@@ -143,7 +153,7 @@ fun PortionLogSheet(
                 OutlinedTextField(
                     value = gramsText,
                     onValueChange = { gramsText = it },
-                    label = { Text("Amount (${food.per100Unit})") },
+                    label = { Text(tr("Amount (${food.per100Unit})", "Menge (${food.per100Unit})")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -180,12 +190,15 @@ fun PortionLogSheet(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Smart Ratio & Dilution Helper",
+                            text = tr("Smart Ratio & Dilution Helper", "Misch- & Verdünnungs-Rechner"),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Text(
-                            text = "Ideal for diluted drinks (e.g., 1000 ml Ayran = 60% Yogurt + 40% Water + Salt) or shakes.",
+                            text = tr(
+                                "Ideal for diluted drinks (e.g., 1000 ml Ayran = 60% Yogurt + 40% Water + Salt) or shakes.",
+                                "Ideal für verdünnte Getränke (z. B. 1000 ml Ayran = 60 % Joghurt + 40 % Wasser + Salz) oder Shakes."
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -194,7 +207,7 @@ fun PortionLogSheet(
                             OutlinedTextField(
                                 value = totalVolumeText,
                                 onValueChange = { totalVolumeText = it },
-                                label = { Text("Total Volume (ml)") },
+                                label = { Text(tr("Total Volume (ml)", "Gesamtmenge (ml)")) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
@@ -202,7 +215,7 @@ fun PortionLogSheet(
                             OutlinedTextField(
                                 value = saltGramsText,
                                 onValueChange = { saltGramsText = it },
-                                label = { Text("Added Salt (g)") },
+                                label = { Text(tr("Added Salt (g)", "Salzzugabe (g)")) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
@@ -215,7 +228,7 @@ fun PortionLogSheet(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    "${food.name} Ratio",
+                                    tr("$localizedFoodName Ratio", "$localizedFoodName Anteil"),
                                     style = MaterialTheme.typography.labelLarge
                                 )
                                 Text(
@@ -231,9 +244,9 @@ fun PortionLogSheet(
                                 steps = 17
                             )
                             Text(
-                                text = "Breakdown: ${previewMix.baseIngredientGrams.roundToInt()} ${food.per100Unit} ${food.name} + " +
-                                    "${previewMix.waterMl.roundToInt()} ml water" +
-                                    if (parsedSalt > 0.0) " + ${NutrientFormatters.formatNumber(parsedSalt)}g salt" else "",
+                                text = "${tr("Breakdown", "Aufteilung")}: ${previewMix.baseIngredientGrams.roundToInt()} ${food.per100Unit} $localizedFoodName + " +
+                                    "${previewMix.waterMl.roundToInt()} ml ${tr("water", "Wasser")}" +
+                                    if (parsedSalt > 0.0) " + ${NutrientFormatters.formatNumber(parsedSalt)}g ${tr("salt", "Salz")}" else "",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium
                             )
@@ -260,7 +273,7 @@ fun PortionLogSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Live Preview", style = MaterialTheme.typography.titleSmall)
+                        Text(tr("Live Preview", "Live-Vorschau"), style = MaterialTheme.typography.titleSmall)
                         Text(
                             "${previewProfile.kcal.roundToInt()} kcal",
                             style = MaterialTheme.typography.titleMedium,
@@ -272,13 +285,13 @@ fun PortionLogSheet(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Protein: ${NutrientFormatters.formatNumber(previewProfile.proteinG)}g", style = MaterialTheme.typography.bodySmall)
-                        Text("Carbs: ${NutrientFormatters.formatNumber(previewProfile.carbsG)}g", style = MaterialTheme.typography.bodySmall)
-                        Text("Fat: ${NutrientFormatters.formatNumber(previewProfile.fatG)}g", style = MaterialTheme.typography.bodySmall)
+                        Text("${tr("Protein", "Eiweiß")}: ${NutrientFormatters.formatNumber(previewProfile.proteinG)}g", style = MaterialTheme.typography.bodySmall)
+                        Text("${tr("Carbs", "Kohlenh.")}: ${NutrientFormatters.formatNumber(previewProfile.carbsG)}g", style = MaterialTheme.typography.bodySmall)
+                        Text("${tr("Fat", "Fett")}: ${NutrientFormatters.formatNumber(previewProfile.fatG)}g", style = MaterialTheme.typography.bodySmall)
                     }
                     if (topMicros.isNotEmpty()) {
                         Text(
-                            text = "Top Micronutrients: " + topMicros.joinToString(" • ") { (type, amt) ->
+                            text = "${tr("Top Micronutrients", "Top-Mikronährstoffe")}: " + topMicros.joinToString(" • ") { (type, amt) ->
                                 "${type.shortCode} ${NutrientFormatters.formatNutrientAmount(amt, type)}"
                             },
                             style = MaterialTheme.typography.bodySmall,
@@ -303,7 +316,7 @@ fun PortionLogSheet(
                     .height(50.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text("Add to ${mealSlot.label}")
+                Text(tr("Add to ${mealSlot.label}", "Zu ${mealSlot.localizedLabel(lang)} hinzufügen"))
             }
             Spacer(modifier = Modifier.height(6.dp))
         }

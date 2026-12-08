@@ -3,7 +3,10 @@ package com.nutrilearn.app.ui.learn
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.nutrilearn.app.data.local.seed.NutrientEncyclopediaData
 import com.nutrilearn.app.domain.calculator.NutritionCalculator
+import com.nutrilearn.app.domain.i18n.localizedName
+import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.MicronutrientIntake
 import com.nutrilearn.app.domain.model.NutrientArticle
 import com.nutrilearn.app.domain.model.NutrientCategory
@@ -76,10 +79,14 @@ class LearnViewModel(
         }
         val masteredCount = combined.count { it.progress.isMastered }
         val filtered = combined.filter { item ->
+            val deArticle = NutrientEncyclopediaData.get(item.article.type, AppLanguage.GERMAN)
             val matchesQuery = q.isBlank() ||
                 item.article.type.displayName.contains(q, ignoreCase = true) ||
+                item.article.type.localizedName(AppLanguage.GERMAN).contains(q, ignoreCase = true) ||
                 item.article.tagline.contains(q, ignoreCase = true) ||
-                item.article.absorptionTip.contains(q, ignoreCase = true)
+                deArticle.tagline.contains(q, ignoreCase = true) ||
+                item.article.absorptionTip.contains(q, ignoreCase = true) ||
+                deArticle.absorptionTip.contains(q, ignoreCase = true)
             val matchesFilter = when (activeFilter) {
                 LearnFilter.ALL -> true
                 LearnFilter.LOW_TODAY -> item.todayIntake?.status == NutrientStatus.LOW

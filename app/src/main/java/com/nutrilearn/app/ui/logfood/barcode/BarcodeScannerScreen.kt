@@ -87,7 +87,10 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import com.nutrilearn.app.domain.i18n.FoodGermanCatalog
 import com.nutrilearn.app.domain.model.FoodItem
+import com.nutrilearn.app.ui.i18n.LocalAppLanguage
+import com.nutrilearn.app.ui.i18n.tr
 import com.nutrilearn.app.ui.logfood.CreateCustomFoodSheet
 import com.nutrilearn.app.ui.logfood.PortionLogSheet
 import java.util.concurrent.Executors
@@ -167,12 +170,12 @@ fun BarcodeScannerScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Scan Barcode", color = Color.White) },
+                title = { Text(tr("Scan Barcode", "Barcode scannen"), color = Color.White) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = tr("Back", "Zurück"),
                             tint = Color.White
                         )
                     }
@@ -181,7 +184,7 @@ fun BarcodeScannerScreen(
                     IconButton(onClick = { showManualDialog = true }) {
                         Icon(
                             imageVector = Icons.Filled.Keyboard,
-                            contentDescription = "Enter barcode manually",
+                            contentDescription = tr("Enter barcode manually", "Barcode manuell eingeben"),
                             tint = Color.White
                         )
                     }
@@ -193,7 +196,7 @@ fun BarcodeScannerScreen(
                     ) {
                         Icon(
                             imageVector = if (torchEnabled) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
-                            contentDescription = "Toggle flashlight",
+                            contentDescription = tr("Toggle flashlight", "Taschenlampe"),
                             tint = if (torchEnabled) Color(0xFFFBBF24) else Color.White
                         )
                     }
@@ -297,15 +300,18 @@ fun BarcodeScannerScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Camera permission is needed to scan EAN / UPC barcodes.",
+                        text = tr(
+                            "Camera permission is needed to scan EAN / UPC barcodes.",
+                            "Kamerazugriff wird benötigt, um EAN-/UPC-Barcodes zu scannen."
+                        ),
                         color = Color.White,
                         style = MaterialTheme.typography.bodyLarge
                     )
                     Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
-                        Text("Grant Camera Permission")
+                        Text(tr("Grant Camera Permission", "Kamerazugriff erlauben"))
                     }
                     OutlinedButton(onClick = { showManualDialog = true }) {
-                        Text("Enter Barcode Manually", color = Color.White)
+                        Text(tr("Enter Barcode Manually", "Barcode manuell eingeben"), color = Color.White)
                     }
                 }
             }
@@ -325,9 +331,12 @@ fun BarcodeScannerScreen(
                             modifier = Modifier.padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text("Align EAN-13 / EAN-8 / UPC inside the frame", style = MaterialTheme.typography.titleSmall)
+                            Text(tr("Align EAN-13 / EAN-8 / UPC inside the frame", "EAN-13 / EAN-8 / UPC im Rahmen ausrichten"), style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Scanned products are cached locally in Room so repeat scans work offline.",
+                                tr(
+                                    "Scanned products are cached locally in Room so repeat scans work offline.",
+                                    "Gescannte Produkte werden lokal gespeichert und funktionieren beim nächsten Mal auch offline."
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -342,9 +351,12 @@ fun BarcodeScannerScreen(
                         ) {
                             CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
                             Column {
-                                Text("Looking up ${state.barcode}...", style = MaterialTheme.typography.titleSmall)
+                                Text(tr("Looking up ${state.barcode}...", "Suche ${state.barcode}..."), style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    "Checking offline Room cache & OpenFoodFacts",
+                                    tr(
+                                        "Checking offline Room cache & OpenFoodFacts",
+                                        "Prüfe Offline-Cache & OpenFoodFacts"
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -377,16 +389,16 @@ fun BarcodeScannerScreen(
                                 if (state.fromCache) {
                                     Icon(
                                         imageVector = Icons.Filled.OfflinePin,
-                                        contentDescription = "Offline cache hit",
+                                        contentDescription = tr("Offline cache hit", "Offline gespeichert"),
                                         tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
                             Text(
-                                text = "P ${food.nutrientsPer100.proteinG.roundToInt()}g  •  " +
-                                    "C ${food.nutrientsPer100.carbsG.roundToInt()}g  •  " +
+                                text = "${tr("P", "E")} ${food.nutrientsPer100.proteinG.roundToInt()}g  •  " +
+                                    "${tr("C", "KH")} ${food.nutrientsPer100.carbsG.roundToInt()}g  •  " +
                                     "F ${food.nutrientsPer100.fatG.roundToInt()}g  •  " +
-                                    "${food.nutrientsPer100.micronutrients.size} micros",
+                                    "${food.nutrientsPer100.micronutrients.size} ${tr("micros", "Mikros")}",
                                 style = MaterialTheme.typography.bodySmall
                             )
                             val provenance = food.nutrientsPer100.micronutrientNote
@@ -412,8 +424,8 @@ fun BarcodeScannerScreen(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     if (food.nutrientsPer100.micronutrients.size >= 5)
-                                        "Change Base Food Match"
-                                    else "Match Base Food for Micronutrients"
+                                        tr("Change Base Food Match", "Basis-Lebensmittel ändern")
+                                    else tr("Match Base Food for Micronutrients", "Basis-Lebensmittel für Mikronährstoffe zuordnen")
                                 )
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -421,13 +433,13 @@ fun BarcodeScannerScreen(
                                     onClick = viewModel::resumeScanning,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Scan Again")
+                                    Text(tr("Scan Again", "Neu scannen"))
                                 }
                                 Button(
                                     onClick = { foodToLog = food },
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Log Portion")
+                                    Text(tr("Log Portion", "Portion erfassen"))
                                 }
                             }
                         }
@@ -438,9 +450,12 @@ fun BarcodeScannerScreen(
                             modifier = Modifier.padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("Barcode ${state.barcode} not found", style = MaterialTheme.typography.titleMedium)
+                            Text(tr("Barcode ${state.barcode} not found", "Barcode ${state.barcode} nicht gefunden"), style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "This barcode isn't in OpenFoodFacts yet. Create a custom food once and NutriLearn will remember it offline.",
+                                tr(
+                                    "This barcode isn't in OpenFoodFacts yet. Create a custom food once and NutriLearn will remember it offline.",
+                                    "Dieser Barcode ist noch nicht in OpenFoodFacts. Lege einmalig ein eigenes Lebensmittel an – NutriLearn merkt es sich offline."
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -449,13 +464,13 @@ fun BarcodeScannerScreen(
                                     onClick = viewModel::resumeScanning,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Retry")
+                                    Text(tr("Retry", "Erneut"))
                                 }
                                 Button(
                                     onClick = { customBarcodeToCreate = state.barcode },
                                     modifier = Modifier.weight(1.4f)
                                 ) {
-                                    Text("Create Custom Food")
+                                    Text(tr("Create Custom Food", "Eigenes erstellen"))
                                 }
                             }
                         }
@@ -466,7 +481,7 @@ fun BarcodeScannerScreen(
                             modifier = Modifier.padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("Could not reach OpenFoodFacts", style = MaterialTheme.typography.titleMedium)
+                            Text(tr("Could not reach OpenFoodFacts", "OpenFoodFacts nicht erreichbar"), style = MaterialTheme.typography.titleMedium)
                             Text(
                                 state.message,
                                 style = MaterialTheme.typography.bodySmall,
@@ -477,13 +492,13 @@ fun BarcodeScannerScreen(
                                     onClick = { viewModel.lookup(state.barcode) },
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Retry")
+                                    Text(tr("Retry", "Erneut"))
                                 }
                                 Button(
                                     onClick = { customBarcodeToCreate = state.barcode },
                                     modifier = Modifier.weight(1.3f)
                                 ) {
-                                    Text("Create Custom Food")
+                                    Text(tr("Create Custom Food", "Eigenes erstellen"))
                                 }
                             }
                         }
@@ -496,13 +511,13 @@ fun BarcodeScannerScreen(
     if (showManualDialog) {
         AlertDialog(
             onDismissRequest = { showManualDialog = false },
-            title = { Text("Enter Barcode") },
+            title = { Text(tr("Enter Barcode", "Barcode eingeben")) },
             text = {
                 OutlinedTextField(
                     value = manualCode,
                     onValueChange = { manualCode = it },
                     label = { Text("EAN-13 / EAN-8 / UPC") },
-                    placeholder = { Text("e.g. 3017620422003") },
+                    placeholder = { Text(tr("e.g. 3017620422003", "z. B. 3017620422003")) },
                     singleLine = true
                 )
             },
@@ -514,11 +529,11 @@ fun BarcodeScannerScreen(
                     },
                     enabled = manualCode.isNotBlank()
                 ) {
-                    Text("Look Up")
+                    Text(tr("Look Up", "Suchen"))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showManualDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showManualDialog = false }) { Text(tr("Cancel", "Abbrechen")) }
             }
         )
     }
@@ -571,13 +586,12 @@ private fun BaseFoodMatcherSheet(
     onSelectBaseFood: (FoodItem) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val lang = LocalAppLanguage.current
     var search by remember { mutableStateOf("") }
     val filtered = remember(search, referenceFoods) {
         val q = search.trim()
         if (q.isEmpty()) referenceFoods
-        else referenceFoods.filter {
-            it.name.contains(q, ignoreCase = true) || it.category.contains(q, ignoreCase = true)
-        }
+        else referenceFoods.filter { FoodGermanCatalog.matchesQuery(it, q) }
     }
 
     ModalBottomSheet(
@@ -591,16 +605,19 @@ private fun BaseFoodMatcherSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Match Base Food", style = MaterialTheme.typography.headlineSmall)
+            Text(tr("Match Base Food", "Basis-Lebensmittel zuordnen"), style = MaterialTheme.typography.headlineSmall)
             Text(
-                text = "Pick the closest whole food for \"$scannedProductName\". Its exact label calories, macros, and sodium stay untouched—missing micronutrients are filled and cached offline.",
+                text = tr(
+                    "Pick the closest whole food for \"$scannedProductName\". Its exact label calories, macros, and sodium stay untouched—missing micronutrients are filled and cached offline.",
+                    "Wähle das ähnlichste Grundlebensmittel für \"$scannedProductName\". Kalorien, Makros und Natrium vom Etikett bleiben exakt erhalten – fehlende Mikronährstoffe werden ergänzt und offline gespeichert."
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
-                placeholder = { Text("Search yogurt, oats, salmon, bread...") },
+                placeholder = { Text(tr("Search yogurt, oats, salmon, bread...", "Suche Joghurt, Hafer, Lachs, Brot...")) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
@@ -628,15 +645,15 @@ private fun BaseFoodMatcherSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(ref.name, style = MaterialTheme.typography.titleSmall)
+                                Text(FoodGermanCatalog.localizeFoodName(ref.name, lang), style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    text = "${ref.category} • ${ref.nutrientsPer100.micronutrients.size} micronutrients",
+                                    text = "${FoodGermanCatalog.localizeCategory(ref.category, lang)} • ${ref.nutrientsPer100.micronutrients.size} ${tr("micronutrients", "Mikronährstoffe")}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Text(
-                                text = "Apply",
+                                text = tr("Apply", "Übernehmen"),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary
                             )

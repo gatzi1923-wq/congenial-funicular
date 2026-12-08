@@ -24,6 +24,8 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import com.nutrilearn.app.domain.i18n.localizedLabel
+import com.nutrilearn.app.domain.i18n.localizedName
 import kotlin.math.roundToInt
 
 class DailyTipWidget : GlanceAppWidget() {
@@ -50,6 +52,7 @@ private fun DailyTipContent(
     context: Context,
     snapshot: WidgetDashboardSnapshot
 ) {
+    val lang = snapshot.language
     val article = snapshot.dailyTipArticle
     val intake = snapshot.dailyTipIntake
     val route = WidgetIntents.routeNutrientDetail(article.type)
@@ -62,7 +65,7 @@ private fun DailyTipContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = article.type.displayName,
+                    text = article.type.localizedName(lang),
                     style = TextStyle(
                         color = GlanceTheme.colors.primary,
                         fontSize = 18.sp,
@@ -81,7 +84,7 @@ private fun DailyTipContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "${intake.percentOfRda.roundToInt()}% ${intake.status.label}",
+                            text = "${intake.percentOfRda.roundToInt()}% ${intake.status.localizedLabel(lang)}",
                             style = TextStyle(
                                 color = WidgetSemanticColors.forStatus(intake.status),
                                 fontSize = 12.sp,

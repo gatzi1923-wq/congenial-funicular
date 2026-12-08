@@ -33,6 +33,8 @@ import androidx.glance.material3.ColorProviders
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import com.nutrilearn.app.domain.i18n.t
+import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.NutrientStatus
 import com.nutrilearn.app.ui.theme.AmberOnTertiary
 import com.nutrilearn.app.ui.theme.AmberOnTertiaryContainer
@@ -260,10 +262,13 @@ fun formatWholeNumber(value: Int): String {
     return NumberFormat.getIntegerInstance(Locale.US).format(value)
 }
 
-fun formatRemainingKcalLabel(remainingKcal: Int): String {
+fun formatRemainingKcalLabel(
+    remainingKcal: Int,
+    language: AppLanguage = AppLanguage.ENGLISH
+): String {
     return if (remainingKcal >= 0) {
-        "${formatWholeNumber(remainingKcal)} left"
+        "${formatWholeNumber(remainingKcal)} ${language.t("left", "übrig")}"
     } else {
-        "+${formatWholeNumber(-remainingKcal)} over"
+        "+${formatWholeNumber(-remainingKcal)} ${language.t("over", "drüber")}"
     }
 }

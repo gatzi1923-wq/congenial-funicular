@@ -10,6 +10,7 @@ import com.nutrilearn.app.data.remote.gemini.InteractionContentBlock
 import com.nutrilearn.app.data.remote.gemini.InteractionGenerationConfig
 import com.nutrilearn.app.data.remote.gemini.InteractionStep
 import com.nutrilearn.app.data.remote.gemini.TextResponseFormat
+import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.MealVisionAnalysis
 import com.nutrilearn.app.domain.repository.MealVisionRepository
 import com.nutrilearn.app.domain.repository.UserPreferencesRepository
@@ -49,12 +50,18 @@ class MealVisionRepositoryImpl(
             delay(850)
             return@runCatching buildDemoAnalysis(
                 sampleIndex = (compressed.base64Jpeg.hashCode().ushr(1)) % DEMO_JSON_SAMPLES.size,
-                photoUri = compressed.savedFileUri
+                photoUri = compressed.savedFileUri,
+                language = profile.language
             )
         }
 
         val speedMode = profile.aiSpeedMode
         val activeModel = speedMode.modelId
+        val visionPrompt = if (profile.language == AppLanguage.GERMAN) {
+            "Identify each food item in this meal photo with grams, macros, and top 5-8 key micronutrients. Write meal_title and every item name in natural German (Deutsch), while keeping all JSON property names and key_micronutrients keys in their exact English schema format."
+        } else {
+            "Identify each food item in this meal photo with grams, macros, and top 5-8 key micronutrients."
+        }
 
         val request = CreateInteractionRequest(
             model = activeModel,
@@ -66,7 +73,7 @@ class MealVisionRepositoryImpl(
                     content = listOf(
                         InteractionContentBlock(
                             type = "text",
-                            text = "Identify each food item in this meal photo with grams, macros, and top 5-8 key micronutrients."
+                            text = visionPrompt
                         ),
                         InteractionContentBlock(
                             type = "image",
@@ -100,20 +107,54 @@ class MealVisionRepositoryImpl(
 
     override suspend fun runInstantDemo(sampleIndex: Int): MealVisionAnalysis {
         delay(650)
-        return buildDemoAnalysis(sampleIndex = sampleIndex, photoUri = null)
+        val lang = userPreferencesRepository.observeUserProfile().first().language
+        return buildDemoAnalysis(sampleIndex = sampleIndex, photoUri = null, language = lang)
     }
 
-    private fun buildDemoAnalysis(sampleIndex: Int, photoUri: String?): MealVisionAnalysis {
+    private fun buildDemoAnalysis(
+        sampleIndex: Int,
+        photoUri: String?,
+        language: AppLanguage = AppLanguage.ENGLISH
+    ): MealVisionAnalysis {
         val safeIdx = ((sampleIndex % DEMO_JSON_SAMPLES.size) + DEMO_JSON_SAMPLES.size) % DEMO_JSON_SAMPLES.size
-        return GeminiVisionParser.parseMealVisionJson(
+        val parsed = GeminiVisionParser.parseMealVisionJson(
             rawJson = DEMO_JSON_SAMPLES[safeIdx],
             photoUri = photoUri,
-            modelUsed = "Demo Mode (add GEMINI_API_KEY for $modelName)",
+            modelUsed = if (language == AppLanguage.GERMAN) {
+                "Demo-Modus (Gemini API-Schlüssel im Profil hinzufügen)"
+            } else {
+                "Demo Mode (add GEMINI_API_KEY for $modelName)"
+            },
             isDemo = true
+        )
+        if (language != AppLanguage.GERMAN) return parsed
+        return parsed.copy(
+            mealTitle = DEMO_TITLES_DE[parsed.mealTitle] ?: parsed.mealTitle,
+            items = parsed.items.map { item ->
+                item.copy(name = DEMO_ITEM_NAMES_DE[item.name] ?: item.name)
+            }
         )
     }
 
     companion object {
+        private val DEMO_TITLES_DE = mapOf(
+            "Pan-Seared Chicken Thighs with Potatoes & Broccoli" to "Gebratene Hähnchenschenkel mit Kartoffeln & Brokkoli",
+            "Baked Salmon Bowl with Sweet Potato & Spinach" to "Gebackene Lachs-Bowl mit Süßkartoffel & Spinat",
+            "Whole Milk Yogurt Bowl with Oats, Banana & Almonds" to "Vollmilchjoghurt-Bowl mit Haferflocken, Banane & Mandeln"
+        )
+        private val DEMO_ITEM_NAMES_DE = mapOf(
+            "Chicken Thigh (skin-on, cooked)" to "Hähnchenschenkel (mit Haut, gegart)",
+            "Roasted Potatoes (with skin)" to "Ofenkartoffeln (mit Schale)",
+            "Steamed Broccoli Florets" to "Gedämpfte Brokkoliröschen",
+            "Atlantic Salmon Fillet (baked)" to "Atlantisches Lachsfilet (gebacken)",
+            "Baked Sweet Potato" to "Gebackene Süßkartoffel",
+            "Sautéed Baby Spinach (with Olive Oil)" to "Gedünsteter Babyspinat (mit Olivenöl)",
+            "Whole Milk Yogurt 3.5%" to "Vollmilchjoghurt 3,5 %",
+            "Rolled Oats" to "Haferflocken",
+            "Sliced Banana" to "Banane (geschnitten)",
+            "Raw Almonds" to "Mandeln (naturbelassen)"
+        )
+
         val DEMO_JSON_SAMPLES: List<String> = listOf(
             """
             {

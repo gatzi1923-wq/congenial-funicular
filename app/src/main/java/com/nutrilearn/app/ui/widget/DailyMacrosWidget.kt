@@ -27,6 +27,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import com.nutrilearn.app.domain.i18n.t
 
 class DailyMacrosWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -92,7 +93,7 @@ private fun DailyMacrosContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = formatRemainingKcalLabel(snapshot.remainingKcal),
+                        text = formatRemainingKcalLabel(snapshot.remainingKcal, snapshot.language),
                         style = TextStyle(
                             color = GlanceTheme.colors.onPrimaryContainer,
                             fontSize = 13.sp,
@@ -118,6 +119,7 @@ private fun DailyMacrosContent(
             Spacer(GlanceModifier.height(12.dp))
 
             // 3 Spacious Side-by-Side Macro Tiles
+            val lang = snapshot.language
             Row(
                 modifier = GlanceModifier
                     .fillMaxWidth()
@@ -125,7 +127,7 @@ private fun DailyMacrosContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 MacroBigTile(
-                    label = "Protein",
+                    label = lang.t("Protein", "Eiweiß"),
                     grams = snapshot.proteinG,
                     progress = snapshot.proteinProgress,
                     accent = WidgetSemanticColors.protein,
@@ -133,7 +135,7 @@ private fun DailyMacrosContent(
                 )
                 Spacer(GlanceModifier.width(8.dp))
                 MacroBigTile(
-                    label = "Carbs",
+                    label = lang.t("Carbs", "Kohlenh."),
                     grams = snapshot.carbsG,
                     progress = snapshot.carbsProgress,
                     accent = WidgetSemanticColors.carbs,
@@ -141,7 +143,7 @@ private fun DailyMacrosContent(
                 )
                 Spacer(GlanceModifier.width(8.dp))
                 MacroBigTile(
-                    label = "Fat",
+                    label = lang.t("Fat", "Fett"),
                     grams = snapshot.fatG,
                     progress = snapshot.fatProgress,
                     accent = WidgetSemanticColors.fat,

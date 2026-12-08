@@ -1,5 +1,6 @@
 package com.nutrilearn.app.ui.widget
 
+import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.DailyNutritionSummary
 import com.nutrilearn.app.domain.model.MicronutrientIntake
 import com.nutrilearn.app.domain.model.NutrientArticle
@@ -35,7 +36,8 @@ data class WidgetDashboardSnapshot(
     val dailyTipArticle: NutrientArticle,
     val dailyTipIntake: MicronutrientIntake?,
     val masteredCount: Int,
-    val mealsLoggedCount: Int
+    val mealsLoggedCount: Int,
+    val language: AppLanguage = AppLanguage.ENGLISH
 )
 
 object WidgetSnapshotBuilder {
@@ -49,7 +51,8 @@ object WidgetSnapshotBuilder {
         summary: DailyNutritionSummary,
         progressMap: Map<NutrientType, NutrientProgress>,
         articles: List<NutrientArticle>,
-        epochDay: Long = summary.epochDay
+        epochDay: Long = summary.epochDay,
+        language: AppLanguage = AppLanguage.ENGLISH
     ): WidgetDashboardSnapshot {
         val consumedKcal = summary.totals.kcal.roundToInt()
         val targetKcal = max(1, summary.targets.kcal.roundToInt())
@@ -128,7 +131,8 @@ object WidgetSnapshotBuilder {
             dailyTipArticle = dailyTipArticle,
             dailyTipIntake = dailyTipIntake,
             masteredCount = masteredCount,
-            mealsLoggedCount = summary.entries.size
+            mealsLoggedCount = summary.entries.size,
+            language = language
         )
     }
 }

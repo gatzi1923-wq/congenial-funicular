@@ -1,5 +1,6 @@
 package com.nutrilearn.app.data.remote.gemini
 
+import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.CompleteMealSuggestion
 import com.nutrilearn.app.domain.model.DailyNutritionSummary
 import com.nutrilearn.app.domain.model.FoodItem
@@ -123,7 +124,8 @@ vitamin_a_mcg, vitamin_b1_mg, vitamin_b2_mg, vitamin_b3_mg, vitamin_b5_mg, vitam
         avoidedHighNutrients: List<NutrientType>,
         preferredSlot: MealSlot,
         userNote: String,
-        chronicDeficitNutrients: List<NutrientType> = emptyList()
+        chronicDeficitNutrients: List<NutrientType> = emptyList(),
+        language: AppLanguage = AppLanguage.ENGLISH
     ): String = buildString {
         val remKcal = (summary.targets.kcal - summary.totals.kcal).coerceAtLeast(250.0).roundToInt()
         val remP = (summary.targets.proteinG - summary.totals.proteinG).coerceAtLeast(15.0).roundToInt()
@@ -177,6 +179,9 @@ vitamin_a_mcg, vitamin_b1_mg, vitamin_b2_mg, vitamin_b3_mg, vitamin_b5_mg, vitam
             }
         }
         appendLine()
+        if (language == AppLanguage.GERMAN) {
+            appendLine("OUTPUT LANGUAGE REQUIREMENT: Write ALL human-readable values (title, subtitle, prep_tip, absorption_synergy_note, and every ingredient name) in natural, idiomatic German (Deutsch). Keep ALL JSON property names and key_micronutrients keys in their exact English schema names.")
+        }
         append("Return 3 distinct complete ${preferredSlot.label} meal ideas in strict JSON.")
     }
 

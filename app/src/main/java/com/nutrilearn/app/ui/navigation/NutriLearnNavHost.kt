@@ -30,7 +30,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.nutrilearn.app.di.AppContainer
+import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.NutrientType
+import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.learn.LearnScreen
 import com.nutrilearn.app.ui.learn.LearnViewModel
 import com.nutrilearn.app.ui.learn.NutrientDetailScreen
@@ -52,14 +54,18 @@ import java.time.LocalDate
 
 private enum class BottomTab(
     val route: String,
-    val label: String,
+    val labelEn: String,
+    val labelDe: String,
     val icon: ImageVector
 ) {
-    TODAY("today", "Today", Icons.Filled.Today),
-    LOG_FOOD("log_food", "Log", Icons.Filled.AddCircle),
-    TRENDS("trends", "Trends", Icons.Filled.ShowChart),
-    LEARN("learn", "Learn", Icons.Filled.MenuBook),
-    PROFILE("profile", "Profile", Icons.Filled.Person)
+    TODAY("today", "Today", "Heute", Icons.Filled.Today),
+    LOG_FOOD("log_food", "Log", "Erfassen", Icons.Filled.AddCircle),
+    TRENDS("trends", "Trends", "Trends", Icons.Filled.ShowChart),
+    LEARN("learn", "Learn", "Lernen", Icons.Filled.MenuBook),
+    PROFILE("profile", "Profile", "Profil", Icons.Filled.Person);
+
+    fun label(language: AppLanguage): String =
+        if (language == AppLanguage.GERMAN) labelDe else labelEn
 }
 
 object Routes {
@@ -131,10 +137,12 @@ fun NutriLearnAppShell(
     Scaffold(
         bottomBar = {
             if (showBottomBar) {
+                val lang = LocalAppLanguage.current
                 NavigationBar {
                     val currentDestination = backStackEntry?.destination
                     BottomTab.entries.forEach { tab ->
                         val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                        val tabLabel = tab.label(lang)
                         NavigationBarItem(
                             selected = selected,
                             onClick = {
@@ -146,8 +154,8 @@ fun NutriLearnAppShell(
                                     restoreState = true
                                 }
                             },
-                            icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = { Text(tab.label) }
+                            icon = { Icon(tab.icon, contentDescription = tabLabel) },
+                            label = { Text(tabLabel) }
                         )
                     }
                 }

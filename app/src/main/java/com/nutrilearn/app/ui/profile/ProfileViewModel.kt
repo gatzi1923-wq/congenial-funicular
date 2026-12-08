@@ -4,7 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.nutrilearn.app.domain.calculator.NutritionCalculator
+import com.nutrilearn.app.domain.i18n.localizedLabel
+import com.nutrilearn.app.domain.i18n.t
 import com.nutrilearn.app.domain.model.AiSpeedMode
+import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.DailyTargets
 import com.nutrilearn.app.domain.model.ThemeMode
 import com.nutrilearn.app.domain.model.UserProfile
@@ -64,13 +67,17 @@ class ProfileViewModel(
             userPreferencesRepository.updateUserProfile(profile)
             val recalculated = NutritionCalculator.calculateDailyTargets(profile)
             mealLogRepository.saveDailyTargets(recalculated)
-            snackbar.value = "Updated profile & recalculated daily targets"
+            snackbar.value = profile.language.t(
+                "Updated profile & recalculated daily targets",
+                "Profil aktualisiert & Tagesziele neu berechnet"
+            )
         }
     }
 
     fun saveCustomMacroTargets(kcal: Double, proteinG: Double, carbsG: Double, fatG: Double) {
         viewModelScope.launch {
             val current = uiState.value.targets
+            val lang = uiState.value.profile.language
             mealLogRepository.saveDailyTargets(
                 current.copy(
                     kcal = kcal.coerceAtLeast(1000.0),
@@ -79,13 +86,26 @@ class ProfileViewModel(
                     fatG = fatG.coerceAtLeast(20.0)
                 )
             )
-            snackbar.value = "Saved custom daily macro targets"
+            snackbar.value = lang.t(
+                "Saved custom daily macro targets",
+                "Eigene Makro-Tagesziele gespeichert"
+            )
         }
     }
 
     fun updateTheme(themeMode: ThemeMode, useDynamicColor: Boolean) {
         viewModelScope.launch {
             userPreferencesRepository.updateTheme(themeMode, useDynamicColor)
+        }
+    }
+
+    fun updateLanguage(language: AppLanguage) {
+        viewModelScope.launch {
+            userPreferencesRepository.updateLanguage(language)
+            snackbar.value = language.t(
+                "Language set to English",
+                "Sprache auf Deutsch umgestellt"
+            )
         }
     }
 
@@ -98,19 +118,30 @@ class ProfileViewModel(
     fun saveGeminiApiKey(apiKey: String) {
         viewModelScope.launch {
             val cleaned = apiKey.trim()
+            val lang = uiState.value.profile.language
             userPreferencesRepository.updateGeminiApiKey(cleaned)
             snackbar.value = if (cleaned.isNotBlank()) {
-                "Saved Gemini API Key — Meal Vision & AI Meal Suggestions are now live!"
+                lang.t(
+                    "Saved Gemini API Key — Meal Vision & AI Meal Suggestions are now live!",
+                    "Gemini API-Schlüssel gespeichert — Foto-Analyse & KI-Rezepte sind aktiv!"
+                )
             } else {
-                "Cleared in-app Gemini API Key"
+                lang.t(
+                    "Cleared in-app Gemini API Key",
+                    "Gemini API-Schlüssel entfernt"
+                )
             }
         }
     }
 
     fun updateAiSpeedMode(mode: AiSpeedMode) {
         viewModelScope.launch {
+            val lang = uiState.value.profile.language
             userPreferencesRepository.updateAiSpeedMode(mode)
-            snackbar.value = "AI model set to ${mode.label}"
+            snackbar.value = lang.t(
+                "AI model set to ${mode.localizedLabel(lang)}",
+                "KI-Modell geändert auf ${mode.localizedLabel(lang)}"
+            )
         }
     }
 

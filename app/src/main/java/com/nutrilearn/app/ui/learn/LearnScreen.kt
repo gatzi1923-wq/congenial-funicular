@@ -43,8 +43,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nutrilearn.app.data.local.seed.NutrientEncyclopediaData
+import com.nutrilearn.app.domain.i18n.localizedLabel
+import com.nutrilearn.app.domain.i18n.localizedName
 import com.nutrilearn.app.domain.model.NutrientType
 import com.nutrilearn.app.ui.components.color
+import com.nutrilearn.app.ui.i18n.LocalAppLanguage
+import com.nutrilearn.app.ui.i18n.tr
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,7 +63,7 @@ fun LearnScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Learning Hub", fontWeight = FontWeight.Bold) }
+                title = { Text(tr("Learning Hub", "Wissens-Hub"), fontWeight = FontWeight.Bold) }
             )
         }
     ) { innerPadding ->
@@ -93,7 +98,7 @@ fun LearnScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Filled.School, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text("Micronutrient Mastery", style = MaterialTheme.typography.titleMedium)
+                            Text(tr("Micronutrient Mastery", "Mikronährstoff-Wissen"), style = MaterialTheme.typography.titleMedium)
                         }
                         Text(
                             text = "${state.masteredCount} / ${state.totalCount}",
@@ -113,7 +118,10 @@ fun LearnScreen(
                             .clip(RoundedCornerShape(999.dp))
                     )
                     Text(
-                        text = "Explore what each vitamin, mineral, and trace element does—and unlock synergy tips to maximize absorption.",
+                        text = tr(
+                            "Explore what each vitamin, mineral, and trace element does—and unlock synergy tips to maximize absorption.",
+                            "Entdecke, wie jedes Vitamin, Mineral und Spurenelement wirkt – und nutze Synergie-Tipps für optimale Aufnahme."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -125,12 +133,12 @@ fun LearnScreen(
             OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = viewModel::onQueryChange,
-                placeholder = { Text("Search vitamin, mineral, or synergy...") },
+                placeholder = { Text(tr("Search vitamin, mineral, or synergy...", "Vitamin, Mineral oder Tipp suchen...")) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
                     if (state.searchQuery.isNotEmpty()) {
                         IconButton(onClick = { viewModel.onQueryChange("") }) {
-                            Icon(Icons.Filled.Close, contentDescription = "Clear")
+                            Icon(Icons.Filled.Close, contentDescription = tr("Clear", "Leeren"))
                         }
                     }
                 },
@@ -146,10 +154,18 @@ fun LearnScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(LearnFilter.entries) { filter ->
+                    val filterLabel = when (filter) {
+                        LearnFilter.ALL -> tr("All", "Alle")
+                        LearnFilter.LOW_TODAY -> tr("Low Today", "Heute niedrig")
+                        LearnFilter.VITAMINS -> tr("Vitamins", "Vitamine")
+                        LearnFilter.MINERALS -> tr("Minerals", "Mineralstoffe")
+                        LearnFilter.TRACE -> tr("Trace Elements", "Spurenelemente")
+                        LearnFilter.UNLEARNED -> tr("Unlearned", "Offen")
+                    }
                     FilterChip(
                         selected = state.selectedFilter == filter,
                         onClick = { viewModel.onFilterSelect(filter) },
-                        label = { Text(filter.label) }
+                        label = { Text(filterLabel) }
                     )
                 }
             }
@@ -175,6 +191,8 @@ private fun LearnArticleCard(
     item: LearnCardItem,
     onClick: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
+    val localizedArticle = NutrientEncyclopediaData.get(item.article.type, lang)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -215,11 +233,11 @@ private fun LearnArticleCard(
                     }
                     Column {
                         Text(
-                            text = item.article.type.displayName,
+                            text = item.article.type.localizedName(lang),
                             style = MaterialTheme.typography.titleSmall
                         )
                         Text(
-                            text = item.article.type.category.label,
+                            text = item.article.type.category.localizedLabel(lang),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -249,7 +267,7 @@ private fun LearnArticleCard(
                     if (item.progress.isMastered) {
                         Icon(
                             imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = "Mastered",
+                            contentDescription = tr("Mastered", "Gemeistert"),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
@@ -258,7 +276,7 @@ private fun LearnArticleCard(
             }
 
             Text(
-                text = item.article.tagline,
+                text = localizedArticle.tagline,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

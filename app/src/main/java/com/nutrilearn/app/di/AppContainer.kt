@@ -125,6 +125,10 @@ class AppContainer(context: Context) {
     }
 
     val userPreferencesRepository: UserPreferencesRepository by lazy {
-        UserPreferencesRepositoryImpl(userPreferencesDataStore, mealLogRepository)
+        UserPreferencesRepositoryImpl(
+            dataStore = userPreferencesDataStore,
+            mealLogRepository = mealLogRepository,
+            onLanguageChanged = { NutriLearnWidgetUpdater.updateAll(appContext) }
+        )
     }
 }

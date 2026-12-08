@@ -50,7 +50,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nutrilearn.app.domain.model.DeficiencyRiskLevel
+import com.nutrilearn.app.data.local.seed.NutrientEncyclopediaData
+import com.nutrilearn.app.domain.i18n.localizedContextNote
+import com.nutrilearn.app.domain.i18n.localizedLabel
+import com.nutrilearn.app.domain.i18n.localizedName
+import com.nutrilearn.app.domain.i18n.localizedShortNote
+import com.nutrilearn.app.domain.i18n.localizedSummaryReason
 import com.nutrilearn.app.domain.model.LongTermNutritionReport
 import com.nutrilearn.app.domain.model.NutrientTrendReport
 import com.nutrilearn.app.domain.model.NutrientType
@@ -58,6 +63,8 @@ import com.nutrilearn.app.domain.model.TrendWindow
 import com.nutrilearn.app.ui.components.NutrientFormatters
 import com.nutrilearn.app.ui.components.NutrientTrendSparkline
 import com.nutrilearn.app.ui.components.color
+import com.nutrilearn.app.ui.i18n.LocalAppLanguage
+import com.nutrilearn.app.ui.i18n.tr
 import com.nutrilearn.app.ui.theme.StatusHighColor
 import com.nutrilearn.app.ui.theme.StatusLowColor
 import com.nutrilearn.app.ui.theme.StatusOptimalColor
@@ -71,6 +78,7 @@ fun TrendsScreen(
     onOpenSmartMeals: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val lang = LocalAppLanguage.current
     val report = state.report
     val filteredReports = remember(report.nutrientReports, state.selectedFilter) {
         report.nutrientReports.filter { filterMatches(state.selectedFilter, it.riskLevel) }
@@ -88,7 +96,7 @@ fun TrendsScreen(
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Long-Term Trends", fontWeight = FontWeight.Bold)
+                        Text(tr("Long-Term Trends", "Langzeit-Trends"), fontWeight = FontWeight.Bold)
                     }
                 }
             )
@@ -111,7 +119,7 @@ fun TrendsScreen(
                         FilterChip(
                             selected = state.selectedWindow == window,
                             onClick = { viewModel.selectWindow(window) },
-                            label = { Text(window.label) },
+                            label = { Text(window.localizedLabel(lang)) },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -138,10 +146,16 @@ fun TrendsScreen(
                                 TrendRiskFilter.WATCH -> report.watchCount
                                 TrendRiskFilter.HEALTHY -> report.healthyCount
                             }
+                            val label = when (filter) {
+                                TrendRiskFilter.ALL -> tr("All", "Alle")
+                                TrendRiskFilter.AT_RISK -> tr("At Risk", "Defizit")
+                                TrendRiskFilter.WATCH -> tr("Watch", "Beobachten")
+                                TrendRiskFilter.HEALTHY -> tr("Healthy", "Gesund")
+                            }
                             FilterChip(
                                 selected = state.selectedFilter == filter,
                                 onClick = { viewModel.selectFilter(filter) },
-                                label = { Text("${filter.label} ($count)") }
+                                label = { Text("$label ($count)") }
                             )
                         }
                     }
@@ -151,7 +165,10 @@ fun TrendsScreen(
             // Legend for sparkline bars
             item(key = "sparkline_legend") {
                 Text(
-                    text = "Dashed line = 70% RDA adequacy • Muted dots = skipped/incomplete days",
+                    text = tr(
+                        "Dashed line = 70% RDA adequacy • Muted dots = skipped/incomplete days",
+                        "Gestrichelte Linie = 70 % Tagesbedarf • Graue Punkte = übersprungene/unvollständige Tage"
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -166,7 +183,10 @@ fun TrendsScreen(
                         )
                     ) {
                         Text(
-                            text = "No micronutrients in this category for the past ${report.window.label.lowercase()}.",
+                            text = tr(
+                                "No micronutrients in this category for the past ${report.window.label.lowercase()}.",
+                                "Keine Mikronährstoffe in dieser Kategorie in den letzten ${report.window.localizedLabel(lang)}."
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(16.dp)
@@ -176,9 +196,10 @@ fun TrendsScreen(
             } else {
                 items(filteredReports, key = { "trend_${it.type.name}" }) { item ->
                     val isExpanded = item.type in expandedTypes
+                    val localizedSigns = NutrientEncyclopediaData.get(item.type, lang).deficiencySigns
                     NutrientTrendCard(
                         trend = item,
-                        deficiencySigns = state.deficiencySignsByType[item.type].orEmpty(),
+                        deficiencySigns = localizedSigns,
                         isExpanded = isExpanded,
                         onToggleExpand = {
                             expandedTypes = if (isExpanded) {
@@ -215,7 +236,10 @@ fun TrendsScreen(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = "Dietary Pattern Insight (Not a Medical Diagnosis): Trends track logged food intake across full days and adjust for water-soluble vs. stored reserves. Factors like sunlight (Vitamin D), supplements, and individual absorption affect true blood levels—consult a doctor for lab testing if a deficit persists.",
+                            text = tr(
+                                "Dietary Pattern Insight (Not a Medical Diagnosis): Trends track logged food intake across full days and adjust for water-soluble vs. stored reserves. Factors like sunlight (Vitamin D), supplements, and individual absorption affect true blood levels—consult a doctor for lab testing if a deficit persists.",
+                                "Ernährungsmuster-Hinweis (keine ärztliche Diagnose): Trends werten vollständige Tracking-Tage aus und berücksichtigen wasserlösliche vs. gespeicherte Nährstoffe. Sonnenlicht (Vitamin D), Supplemente und individuelle Aufnahme beeinflussen echte Blutwerte – bei anhaltenden Lücken ärztlich testen lassen."
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -231,6 +255,7 @@ private fun TrendsSummaryCard(
     report: LongTermNutritionReport,
     onOpenSmartMeals: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val atRiskCount = report.highRiskNutrients.size + report.persistentDeficitNutrients.size
     val containerColor = when {
         !report.hasBaseline -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
@@ -265,9 +290,18 @@ private fun TrendsSummaryCard(
                 )
                 Text(
                     text = when {
-                        !report.hasBaseline -> "Collecting Baseline (${report.qualifiedDaysCount}/${report.minRequiredDays} Full Days)"
-                        atRiskCount > 0 -> "$atRiskCount Chronic Shortfall${if (atRiskCount == 1) "" else "s"} Detected"
-                        else -> "Strong ${report.window.label} Micronutrient Trend"
+                        !report.hasBaseline -> tr(
+                            "Collecting Baseline (${report.qualifiedDaysCount}/${report.minRequiredDays} Full Days)",
+                            "Basis wird gesammelt (${report.qualifiedDaysCount}/${report.minRequiredDays} volle Tage)"
+                        )
+                        atRiskCount > 0 -> tr(
+                            "$atRiskCount Chronic Shortfall${if (atRiskCount == 1) "" else "s"} Detected",
+                            "$atRiskCount chronische${if (atRiskCount == 1) "s Defizit" else " Defizite"} erkannt"
+                        )
+                        else -> tr(
+                            "Strong ${report.window.label} Micronutrient Trend",
+                            "Starker ${report.window.localizedLabel(lang)}-Trend"
+                        )
                     },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
@@ -283,14 +317,21 @@ private fun TrendsSummaryCard(
                         .clip(RoundedCornerShape(4.dp))
                 )
                 Text(
-                    text = "Log at least ${report.minRequiredDays} full days (>= 40% of your calorie target) in the last ${report.window.label.lowercase()} so NutriLearn can reliably distinguish genuine multi-day shortfalls from skipped days.",
+                    text = tr(
+                        "Log at least ${report.minRequiredDays} full days (>= 40% of your calorie target) in the last ${report.window.label.lowercase()} so NutriLearn can reliably distinguish genuine multi-day shortfalls from skipped days.",
+                        "Erfasse mindestens ${report.minRequiredDays} vollständige Tage (≥ 40 % deines Kalorienziels) in den letzten ${report.window.localizedLabel(lang)}, damit echte mehrtägige Defizite sicher von vergessenen Tagen getrennt werden."
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
                 Text(
-                    text = "Analyzed ${report.qualifiedDaysCount} full tracked days" +
-                        if (report.skippedIncompleteDays > 0) " (${report.skippedIncompleteDays} incomplete/unlogged days ignored)." else ".",
+                    text = tr(
+                        "Analyzed ${report.qualifiedDaysCount} full tracked days" +
+                            if (report.skippedIncompleteDays > 0) " (${report.skippedIncompleteDays} incomplete/unlogged days ignored)." else ".",
+                        "${report.qualifiedDaysCount} vollständige Tage ausgewertet" +
+                            if (report.skippedIncompleteDays > 0) " (${report.skippedIncompleteDays} unvollständige/fehlende Tage ignoriert)." else "."
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -300,19 +341,19 @@ private fun TrendsSummaryCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     SummaryStatPill(
-                        label = "At Risk",
+                        label = tr("At Risk", "Defizit"),
                         count = atRiskCount,
                         tint = if (atRiskCount > 0) StatusHighColor else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f)
                     )
                     SummaryStatPill(
-                        label = "Watch",
+                        label = tr("Watch", "Beobachten"),
                         count = report.watchCount,
                         tint = StatusLowColor,
                         modifier = Modifier.weight(1f)
                     )
                     SummaryStatPill(
-                        label = "Healthy",
+                        label = tr("Healthy", "Gesund"),
                         count = report.healthyCount,
                         tint = StatusOptimalColor,
                         modifier = Modifier.weight(1f)
@@ -327,7 +368,7 @@ private fun TrendsSummaryCard(
                     ) {
                         Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Suggest Meals Prioritizing Chronic Gaps")
+                        Text(tr("Suggest Meals Prioritizing Chronic Gaps", "Mahlzeiten für chronische Lücken vorschlagen"))
                     }
                 }
             }
@@ -375,6 +416,7 @@ private fun NutrientTrendCard(
     onOpenNutrient: () -> Unit,
     onOpenSmartMeals: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val riskColor = trend.riskLevel.color()
 
     Card(
@@ -403,15 +445,15 @@ private fun NutrientTrendCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = trend.type.displayName,
+                        text = trend.type.localizedName(lang),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = if (trend.qualifiedDaysCount > 0) {
-                            "${NutrientFormatters.formatNumber(trend.averageConsumed)} / ${NutrientFormatters.formatNumber(trend.targetRda)} ${trend.type.unit.symbol} daily avg"
+                            "${NutrientFormatters.formatNumber(trend.averageConsumed)} / ${NutrientFormatters.formatNumber(trend.targetRda)} ${trend.type.unit.symbol} ${tr("daily avg", "Ø/Tag")}"
                         } else {
-                            "No full days logged yet"
+                            tr("No full days logged yet", "Noch keine vollen Tage erfasst")
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -428,9 +470,9 @@ private fun NutrientTrendCard(
                     ) {
                         Text(
                             text = if (trend.qualifiedDaysCount > 0) {
-                                "${trend.adjustedAveragePercent.roundToInt()}% • ${trend.riskLevel.label}"
+                                "${trend.adjustedAveragePercent.roundToInt()}% • ${trend.riskLevel.localizedLabel(lang)}"
                             } else {
-                                trend.riskLevel.label
+                                trend.riskLevel.localizedLabel(lang)
                             },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
@@ -440,7 +482,7 @@ private fun NutrientTrendCard(
                     }
                     Icon(
                         imageVector = if (isExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                        contentDescription = if (isExpanded) "Collapse" else "Expand",
+                        contentDescription = if (isExpanded) tr("Collapse", "Zuklappen") else tr("Expand", "Aufklappen"),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -453,7 +495,7 @@ private fun NutrientTrendCard(
             )
 
             Text(
-                text = trend.summaryReason,
+                text = trend.localizedSummaryReason(lang),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -474,20 +516,20 @@ private fun NutrientTrendCard(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = trend.storageProfile.label,
+                                text = trend.storageProfile.localizedLabel(lang),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = trend.storageProfile.shortNote,
+                                text = trend.storageProfile.localizedShortNote(lang),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
 
-                    trend.contextNote?.let { note ->
+                    trend.localizedContextNote(lang)?.let { note ->
                         Text(
                             text = note,
                             style = MaterialTheme.typography.bodySmall,
@@ -498,7 +540,7 @@ private fun NutrientTrendCard(
                     if (trend.isChronicShortfall && deficiencySigns.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "Possible signs of prolonged deficiency:",
+                                text = tr("Possible signs of prolonged deficiency:", "Mögliche Anzeichen eines längeren Mangels:"),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = riskColor
@@ -524,7 +566,7 @@ private fun NutrientTrendCard(
                         ) {
                             Icon(Icons.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Learn & Foods")
+                            Text(tr("Learn & Foods", "Wissen & Quellen"))
                         }
                         if (trend.isChronicShortfall) {
                             OutlinedButton(
@@ -534,7 +576,7 @@ private fun NutrientTrendCard(
                             ) {
                                 Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Fill Gaps")
+                                Text(tr("Fill Gaps", "Lücken füllen"))
                             }
                         }
                     }

@@ -47,7 +47,8 @@ class AiMealSuggestionRepositoryImpl(
             avoidedHighNutrients = avoidedHighNutrients,
             preferredSlot = preferredSlot,
             userNote = userNote,
-            chronicDeficitNutrients = chronicDeficitNutrients
+            chronicDeficitNutrients = chronicDeficitNutrients,
+            language = profile.language
         )
 
         val request = CreateInteractionRequest(

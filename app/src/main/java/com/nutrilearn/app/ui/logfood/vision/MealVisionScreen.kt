@@ -70,9 +70,12 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.nutrilearn.app.domain.i18n.localizedLabel
 import com.nutrilearn.app.domain.model.DetectedMealItem
 import com.nutrilearn.app.domain.model.MealSlot
 import com.nutrilearn.app.ui.components.NutrientFormatters
+import com.nutrilearn.app.ui.i18n.LocalAppLanguage
+import com.nutrilearn.app.ui.i18n.tr
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -85,6 +88,7 @@ fun MealVisionScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val lang = LocalAppLanguage.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     var showCameraCapture by remember { mutableStateOf(false) }
@@ -114,10 +118,10 @@ fun MealVisionScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("AI Meal Vision", fontWeight = FontWeight.Bold) },
+                title = { Text(tr("AI Meal Vision", "KI-Fotoanalyse"), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back", "Zurück"))
                     }
                 }
             )
@@ -169,7 +173,7 @@ fun MealVisionScreen(
                         onClick = { showCameraCapture = false },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Cancel")
+                        Text(tr("Cancel", "Abbrechen"))
                     }
                     Button(
                         onClick = {
@@ -196,7 +200,7 @@ fun MealVisionScreen(
                     ) {
                         Icon(Icons.Filled.CameraAlt, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Capture Meal")
+                        Text(tr("Capture Meal", "Mahlzeit aufnehmen"))
                     }
                 }
             }
@@ -229,14 +233,17 @@ fun MealVisionScreen(
                         ) {
                             Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Text(
-                                text = if (state.isLiveApiConfigured) "Gemini 4 Hydrogen Vision Active"
-                                else "Demo Mode — Paste free Gemini key in Profile",
+                                text = if (state.isLiveApiConfigured) tr("Gemini AI Vision Active", "Gemini KI-Fotoanalyse aktiv")
+                                else tr("Demo Mode — Paste free Gemini key in Profile", "Demo-Modus — kostenlosen Gemini-Schlüssel im Profil einfügen"),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         Text(
-                            text = "Snap a photo or pick one from your gallery. Images are compressed locally to 1024px JPEG, broken into individual ingredients with gram estimates, macros, and key micronutrients.",
+                            text = tr(
+                                "Snap a photo or pick one from your gallery. Images are compressed locally, broken into individual ingredients with gram estimates, macros, and key micronutrients.",
+                                "Fotografiere deine Mahlzeit oder wähle ein Bild aus der Galerie. Die KI zerlegt es in Zutaten mit Grammschätzung, Makros und wichtigen Mikronährstoffen."
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -256,7 +263,7 @@ fun MealVisionScreen(
                             ) {
                                 Icon(Icons.Filled.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Camera")
+                                Text(tr("Camera", "Kamera"))
                             }
                             FilledTonalButton(
                                 onClick = {
@@ -269,7 +276,7 @@ fun MealVisionScreen(
                             ) {
                                 Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Gallery")
+                                Text(tr("Gallery", "Galerie"))
                             }
                         }
 
@@ -278,7 +285,7 @@ fun MealVisionScreen(
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !state.isAnalyzing
                         ) {
-                            Text("Try Sample Meal Breakdown (Demo)")
+                            Text(tr("Try Sample Meal Breakdown (Demo)", "Beispiel-Analyse testen (Demo)"))
                         }
                     }
                 }
@@ -298,9 +305,12 @@ fun MealVisionScreen(
                         ) {
                             CircularProgressIndicator(modifier = Modifier.size(28.dp))
                             Column {
-                                Text("Analyzing meal ingredients...", style = MaterialTheme.typography.titleSmall)
+                                Text(tr("Analyzing meal ingredients...", "Analysiere Zutaten..."), style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    "Estimating portion grams, macros, and key micronutrients",
+                                    tr(
+                                        "Estimating portion grams, macros, and key micronutrients",
+                                        "Schätze Portionsgrößen, Makros und wichtige Mikronährstoffe"
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -356,9 +366,9 @@ fun MealVisionScreen(
                             )
                             val totals = analysis.totalSelectedNutrients
                             Text(
-                                text = "Total Selected: ${totals.kcal.roundToInt()} kcal  •  " +
-                                    "P ${totals.proteinG.roundToInt()}g  " +
-                                    "C ${totals.carbsG.roundToInt()}g  " +
+                                text = "${tr("Total Selected", "Auswahl gesamt")}: ${totals.kcal.roundToInt()} kcal  •  " +
+                                    "${tr("P", "E")} ${totals.proteinG.roundToInt()}g  " +
+                                    "${tr("C", "KH")} ${totals.carbsG.roundToInt()}g  " +
                                     "F ${totals.fatG.roundToInt()}g",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
@@ -368,7 +378,7 @@ fun MealVisionScreen(
                                     FilterChip(
                                         selected = state.selectedMealSlot == slot,
                                         onClick = { viewModel.selectMealSlot(slot) },
-                                        label = { Text(slot.label) }
+                                        label = { Text(slot.localizedLabel(lang)) }
                                     )
                                 }
                             }
@@ -395,7 +405,12 @@ fun MealVisionScreen(
                             .height(52.dp),
                         shape = RoundedCornerShape(16.dp)
                     ) {
-                        Text("Log Selected Items to ${state.selectedMealSlot.label}")
+                        Text(
+                            tr(
+                                "Log Selected Items to ${state.selectedMealSlot.label}",
+                                "Auswahl zu ${state.selectedMealSlot.localizedLabel(lang)} hinzufügen"
+                            )
+                        )
                     }
                 }
             }
@@ -433,9 +448,9 @@ private fun DetectedIngredientCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(item.name, style = MaterialTheme.typography.titleSmall)
                     Text(
-                        text = "Confidence ${(item.confidence * 100).roundToInt()}% • " +
+                        text = "${tr("Confidence", "Sicherheit")} ${(item.confidence * 100).roundToInt()}% • " +
                             "${nutrients.kcal.roundToInt()} kcal  " +
-                            "(P ${nutrients.proteinG.roundToInt()}g, C ${nutrients.carbsG.roundToInt()}g, F ${nutrients.fatG.roundToInt()}g)",
+                            "(${tr("P", "E")} ${nutrients.proteinG.roundToInt()}g, ${tr("C", "KH")} ${nutrients.carbsG.roundToInt()}g, F ${nutrients.fatG.roundToInt()}g)",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -456,17 +471,17 @@ private fun DetectedIngredientCard(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { onAdjustGrams(-20.0) }) {
-                        Icon(Icons.Filled.Remove, contentDescription = "Decrease grams")
+                        Icon(Icons.Filled.Remove, contentDescription = tr("Decrease grams", "Gramm verringern"))
                     }
                     IconButton(onClick = { onAdjustGrams(20.0) }) {
-                        Icon(Icons.Filled.Add, contentDescription = "Increase grams")
+                        Icon(Icons.Filled.Add, contentDescription = tr("Increase grams", "Gramm erhöhen"))
                     }
                 }
             }
 
             if (microBadges.isNotEmpty()) {
                 Text(
-                    text = "Key micros: " + microBadges.joinToString(" • ") { (type, amt) ->
+                    text = "${tr("Key micros", "Wichtige Mikros")}: " + microBadges.joinToString(" • ") { (type, amt) ->
                         "${type.shortCode} ${NutrientFormatters.formatNutrientAmount(amt, type)}"
                     },
                     style = MaterialTheme.typography.labelSmall,

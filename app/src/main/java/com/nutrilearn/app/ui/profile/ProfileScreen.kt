@@ -6,14 +6,18 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -48,15 +52,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nutrilearn.app.domain.i18n.localizedLabel
 import com.nutrilearn.app.domain.model.ActivityLevel
 import com.nutrilearn.app.domain.model.AiSpeedMode
+import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.BiologicalSex
 import com.nutrilearn.app.domain.model.NutritionGoal
 import com.nutrilearn.app.domain.model.ThemeMode
+import com.nutrilearn.app.ui.i18n.LocalAppLanguage
+import com.nutrilearn.app.ui.i18n.tr
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -65,6 +70,7 @@ fun ProfileScreen(
     viewModel: ProfileViewModel
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val lang = LocalAppLanguage.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     var name by remember(state.profile) { mutableStateOf(state.profile.name) }
@@ -94,7 +100,7 @@ fun ProfileScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Profile & Targets", fontWeight = FontWeight.Bold) })
+            TopAppBar(title = { Text(tr("Profile & Targets", "Profil & Ziele"), fontWeight = FontWeight.Bold) })
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
@@ -121,12 +127,52 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Hi, ${state.profile.name}", style = MaterialTheme.typography.titleLarge)
+                            Text(tr("Hi, ${state.profile.name}", "Hallo, ${state.profile.name}"), style = MaterialTheme.typography.titleLarge)
                             Text(
-                                "Learning Hub Mastery: ${state.masteredNutrients} / ${state.totalNutrients} micronutrients",
+                                tr(
+                                    "Learning Hub Mastery: ${state.masteredNutrients} / ${state.totalNutrients} micronutrients",
+                                    "Lernfortschritt: ${state.masteredNutrients} / ${state.totalNutrients} Mikronährstoffe gemeistert"
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                    }
+                }
+            }
+
+            // Language Switcher Card (instant whole-app + DB + Gemini + Widgets switch)
+            item(key = "language_card") {
+                Card(shape = RoundedCornerShape(18.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Filled.Language, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text(tr("Language / Sprache", "Sprache / Language"), style = MaterialTheme.typography.titleMedium)
+                        }
+                        Text(
+                            text = tr(
+                                "Translates the entire app, all 116 database foods, encyclopedia articles, offline & Gemini AI recipes, and home screen widgets.",
+                                "Übersetzt die gesamte App, alle 116 Lebensmittel in der Datenbank, Wissensartikel, Offline- & Gemini-KI-Rezepte sowie die Startbildschirm-Widgets."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AppLanguage.entries.forEach { option ->
+                                FilterChip(
+                                    selected = state.profile.language == option,
+                                    onClick = { viewModel.updateLanguage(option) },
+                                    label = { Text(option.nativeLabel) }
+                                )
+                            }
                         }
                     }
                 }
@@ -141,12 +187,12 @@ fun ProfileScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Body Metrics & RDA Profile", style = MaterialTheme.typography.titleMedium)
+                        Text(tr("Body Metrics & RDA Profile", "Körperdaten & Tagesbedarf-Profil"), style = MaterialTheme.typography.titleMedium)
 
                         OutlinedTextField(
                             value = name,
                             onValueChange = { name = it },
-                            label = { Text("Display Name") },
+                            label = { Text(tr("Display Name", "Anzeigename")) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -155,7 +201,7 @@ fun ProfileScreen(
                             OutlinedTextField(
                                 value = ageText,
                                 onValueChange = { ageText = it },
-                                label = { Text("Age") },
+                                label = { Text(tr("Age", "Alter")) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
@@ -163,7 +209,7 @@ fun ProfileScreen(
                             OutlinedTextField(
                                 value = weightText,
                                 onValueChange = { weightText = it },
-                                label = { Text("Weight (kg)") },
+                                label = { Text(tr("Weight (kg)", "Gewicht (kg)")) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
@@ -171,42 +217,48 @@ fun ProfileScreen(
                             OutlinedTextField(
                                 value = heightText,
                                 onValueChange = { heightText = it },
-                                label = { Text("Height (cm)") },
+                                label = { Text(tr("Height (cm)", "Größe (cm)")) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
                         }
 
-                        Text("Biological Sex (sets Iron, Zinc, Mg, Vit A/C/K RDAs)", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            tr(
+                                "Biological Sex (sets Iron, Zinc, Mg, Vit A/C/K RDAs)",
+                                "Biologisches Geschlecht (bestimmt Bedarf für Eisen, Zink, Mg, Vit A/C/K)"
+                            ),
+                            style = MaterialTheme.typography.labelLarge
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             BiologicalSex.entries.forEach { option ->
                                 FilterChip(
                                     selected = sex == option,
                                     onClick = { sex = option },
-                                    label = { Text(option.label) }
+                                    label = { Text(option.localizedLabel(lang)) }
                                 )
                             }
                         }
 
-                        Text("Activity Level", style = MaterialTheme.typography.labelLarge)
+                        Text(tr("Activity Level", "Aktivitätslevel"), style = MaterialTheme.typography.labelLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ActivityLevel.entries.forEach { level ->
                                 FilterChip(
                                     selected = activity == level,
                                     onClick = { activity = level },
-                                    label = { Text(level.label) }
+                                    label = { Text(level.localizedLabel(lang)) }
                                 )
                             }
                         }
 
-                        Text("Goal", style = MaterialTheme.typography.labelLarge)
+                        Text(tr("Goal", "Ziel"), style = MaterialTheme.typography.labelLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             NutritionGoal.entries.forEach { option ->
                                 FilterChip(
                                     selected = goal == option,
                                     onClick = { goal = option },
-                                    label = { Text(option.label) }
+                                    label = { Text(option.localizedLabel(lang)) }
                                 )
                             }
                         }
@@ -230,7 +282,7 @@ fun ProfileScreen(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp)
                         ) {
-                            Text("Save & Recalculate Targets")
+                            Text(tr("Save & Recalculate Targets", "Speichern & Ziele neu berechnen"))
                         }
                     }
                 }
@@ -245,17 +297,17 @@ fun ProfileScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Custom Daily Macro Targets", style = MaterialTheme.typography.titleMedium)
+                        Text(tr("Custom Daily Macro Targets", "Eigene Makro-Tagesziele"), style = MaterialTheme.typography.titleMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = kcalText, onValueChange = { kcalText = it },
-                                label = { Text("Calories") },
+                                label = { Text(tr("Calories", "Kalorien")) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true, modifier = Modifier.weight(1f)
                             )
                             OutlinedTextField(
                                 value = proteinText, onValueChange = { proteinText = it },
-                                label = { Text("Protein (g)") },
+                                label = { Text(tr("Protein (g)", "Eiweiß (g)")) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true, modifier = Modifier.weight(1f)
                             )
@@ -263,13 +315,13 @@ fun ProfileScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = carbsText, onValueChange = { carbsText = it },
-                                label = { Text("Carbs (g)") },
+                                label = { Text(tr("Carbs (g)", "Kohlenhydrate (g)")) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true, modifier = Modifier.weight(1f)
                             )
                             OutlinedTextField(
                                 value = fatText, onValueChange = { fatText = it },
-                                label = { Text("Fat (g)") },
+                                label = { Text(tr("Fat (g)", "Fett (g)")) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true, modifier = Modifier.weight(1f)
                             )
@@ -286,7 +338,7 @@ fun ProfileScreen(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp)
                         ) {
-                            Text("Update Custom Macros")
+                            Text(tr("Update Custom Macros", "Makro-Ziele aktualisieren"))
                         }
                     }
                 }
@@ -311,13 +363,19 @@ fun ProfileScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Filled.Key, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text("Free Gemini AI Key (Vision + Smart Meals)", style = MaterialTheme.typography.titleMedium)
+                            Text(tr("Free Gemini AI Key (Vision + Smart Meals)", "Kostenloser Gemini-KI-Schlüssel (Foto + Rezepte)"), style = MaterialTheme.typography.titleMedium)
                         }
                         Text(
                             text = if (state.isLiveGeminiConfigured)
-                                "Gemini 4 Hydrogen is active for both AI Meal Vision and AI Complete-Meal Suggestions."
+                                tr(
+                                    "Gemini AI is active for both AI Meal Vision and AI Complete-Meal Suggestions.",
+                                    "Gemini-KI ist für Foto-Mahlzeitenanalyse und intelligente KI-Rezepte aktiv."
+                                )
                             else
-                                "Paste a free Gemini API key from Google AI Studio to unlock live AI photo meal logging and AI-crafted micronutrient gap meals (stored privately on your phone).",
+                                tr(
+                                    "Paste a free Gemini API key from Google AI Studio to unlock live AI photo meal logging and AI-crafted micronutrient gap meals (stored privately on your phone).",
+                                    "Füge einen kostenlosen Gemini API-Schlüssel aus Google AI Studio ein, um Live-Fotoanalyse und KI-Rezepte für Mikronährstofflücken freizuschalten (privat auf deinem Handy gespeichert)."
+                                ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -325,14 +383,14 @@ fun ProfileScreen(
                         OutlinedTextField(
                             value = apiKeyInput,
                             onValueChange = { apiKeyInput = it },
-                            label = { Text("Gemini API Key (AIza...)") },
+                            label = { Text(tr("Gemini API Key (AIza...)", "Gemini API-Schlüssel (AIza...)")) },
                             singleLine = true,
                             visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
                             trailingIcon = {
                                 IconButton(onClick = { showApiKey = !showApiKey }) {
                                     Icon(
                                         imageVector = if (showApiKey) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                        contentDescription = if (showApiKey) "Hide key" else "Show key"
+                                        contentDescription = if (showApiKey) tr("Hide key", "Schlüssel verbergen") else tr("Show key", "Schlüssel anzeigen")
                                     )
                                 }
                             },
@@ -345,7 +403,7 @@ fun ProfileScreen(
                                 modifier = Modifier.weight(1.2f),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Text("Save Key")
+                                Text(tr("Save Key", "Schlüssel speichern"))
                             }
                             if (state.profile.geminiApiKey.isNotBlank()) {
                                 OutlinedButton(
@@ -356,7 +414,7 @@ fun ProfileScreen(
                                     modifier = Modifier.weight(0.8f),
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
-                                    Text("Clear")
+                                    Text(tr("Clear", "Löschen"))
                                 }
                             }
                         }
@@ -368,16 +426,16 @@ fun ProfileScreen(
                         ) {
                             Icon(Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Get Free Key at Google AI Studio")
+                            Text(tr("Get Free Key at Google AI Studio", "Kostenlosen Schlüssel bei Google AI Studio holen"))
                         }
 
-                        Text("AI Speed / Model", style = MaterialTheme.typography.labelLarge)
+                        Text(tr("AI Speed / Model", "KI-Geschwindigkeit / Modell"), style = MaterialTheme.typography.labelLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AiSpeedMode.entries.forEach { mode ->
                                 FilterChip(
                                     selected = state.profile.aiSpeedMode == mode,
                                     onClick = { viewModel.updateAiSpeedMode(mode) },
-                                    label = { Text(mode.label) }
+                                    label = { Text(mode.localizedLabel(lang)) }
                                 )
                             }
                         }
@@ -394,14 +452,14 @@ fun ProfileScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Appearance & AI Vision", style = MaterialTheme.typography.titleMedium)
+                        Text(tr("Appearance & AI Vision", "Design & KI-Fotoanalyse"), style = MaterialTheme.typography.titleMedium)
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ThemeMode.entries.forEach { mode ->
                                 FilterChip(
                                     selected = state.profile.themeMode == mode,
                                     onClick = { viewModel.updateTheme(mode, state.profile.useDynamicColor) },
-                                    label = { Text(mode.label) }
+                                    label = { Text(mode.localizedLabel(lang)) }
                                 )
                             }
                         }
@@ -412,9 +470,12 @@ fun ProfileScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Material You Dynamic Color", style = MaterialTheme.typography.titleSmall)
+                                Text(tr("Material You Dynamic Color", "Material You Dynamische Farben"), style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    "Adapts palette to Android 12+ wallpaper colors",
+                                    tr(
+                                        "Adapts palette to Android 12+ wallpaper colors",
+                                        "Passt die Farben an dein Android-12+-Hintergrundbild an"
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -431,11 +492,17 @@ fun ProfileScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Force AI Vision Demo Mode", style = MaterialTheme.typography.titleSmall)
+                                Text(tr("Force AI Vision Demo Mode", "KI-Fotoanalyse Demo-Modus erzwingen"), style = MaterialTheme.typography.titleSmall)
                                 Text(
                                     text = if (state.isLiveGeminiConfigured)
-                                        "GEMINI_API_KEY detected — toggle on to test offline demo breakdowns"
-                                    else "No GEMINI_API_KEY in local.properties — Demo Mode runs automatically",
+                                        tr(
+                                            "Gemini API key detected — toggle on to test offline demo breakdowns",
+                                            "Gemini API-Schlüssel aktiv — einschalten für Offline-Demo-Tests"
+                                        )
+                                    else tr(
+                                        "No Gemini API key set — Demo Mode runs automatically",
+                                        "Kein Gemini API-Schlüssel hinterlegt — Demo-Modus läuft automatisch"
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

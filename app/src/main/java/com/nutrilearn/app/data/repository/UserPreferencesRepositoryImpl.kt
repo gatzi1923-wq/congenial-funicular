@@ -3,6 +3,7 @@ package com.nutrilearn.app.data.repository
 import com.nutrilearn.app.data.local.datastore.UserPreferencesDataStore
 import com.nutrilearn.app.domain.calculator.NutritionCalculator
 import com.nutrilearn.app.domain.model.AiSpeedMode
+import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.ThemeMode
 import com.nutrilearn.app.domain.model.UserProfile
 import com.nutrilearn.app.domain.repository.MealLogRepository
@@ -11,7 +12,8 @@ import kotlinx.coroutines.flow.Flow
 
 class UserPreferencesRepositoryImpl(
     private val dataStore: UserPreferencesDataStore,
-    private val mealLogRepository: MealLogRepository
+    private val mealLogRepository: MealLogRepository,
+    private val onLanguageChanged: suspend () -> Unit = {}
 ) : UserPreferencesRepository {
 
     override fun observeUserProfile(): Flow<UserProfile> = dataStore.userProfileFlow
@@ -40,5 +42,10 @@ class UserPreferencesRepositoryImpl(
 
     override suspend fun updateAiSpeedMode(mode: AiSpeedMode) {
         dataStore.updateAiSpeedMode(mode)
+    }
+
+    override suspend fun updateLanguage(language: AppLanguage) {
+        dataStore.updateLanguage(language)
+        onLanguageChanged()
     }
 }

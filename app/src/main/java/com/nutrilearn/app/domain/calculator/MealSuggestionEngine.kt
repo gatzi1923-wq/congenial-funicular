@@ -1,5 +1,7 @@
 package com.nutrilearn.app.domain.calculator
 
+import com.nutrilearn.app.domain.i18n.MealTemplatesDe
+import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.CompleteMealSuggestion
 import com.nutrilearn.app.domain.model.DailyNutritionSummary
 import com.nutrilearn.app.domain.model.DailyTargets
@@ -242,7 +244,8 @@ object MealSuggestionEngine {
         summary: DailyNutritionSummary,
         availableFoods: List<FoodItem>,
         maxResults: Int = 4,
-        chronicDeficitNutrients: Set<NutrientType> = emptySet()
+        chronicDeficitNutrients: Set<NutrientType> = emptySet(),
+        language: AppLanguage = AppLanguage.ENGLISH
     ): MealSuggestionResult {
         val missingNutrients = summary.micronutrientStatuses
             .filter { it.status == NutrientStatus.LOW }
@@ -279,7 +282,8 @@ object MealSuggestionEngine {
                 avoidedHighNutrients = avoidedHighNutrients,
                 remainingKcal = remainingKcal,
                 avoidedRdaCap = STRICT_AVOIDED_RDA_CAP,
-                chronicDeficitNutrients = safeChronicDeficits
+                chronicDeficitNutrients = safeChronicDeficits,
+                language = language
             )?.let { rawCandidates.add(it) }
         }
 
@@ -290,7 +294,8 @@ object MealSuggestionEngine {
             avoidedHighNutrients = avoidedHighNutrients,
             remainingKcal = remainingKcal,
             avoidedRdaCap = STRICT_AVOIDED_RDA_CAP,
-            chronicDeficitNutrients = safeChronicDeficits
+            chronicDeficitNutrients = safeChronicDeficits,
+            language = language
         )?.let { rawCandidates.add(it) }
 
         // If strict <=12% cap filtered everything (e.g., extreme multi-mineral excess), fall back to <=25%
@@ -304,7 +309,8 @@ object MealSuggestionEngine {
                     avoidedHighNutrients = avoidedHighNutrients,
                     remainingKcal = remainingKcal,
                     avoidedRdaCap = RELAXED_AVOIDED_RDA_CAP,
-                    chronicDeficitNutrients = safeChronicDeficits
+                    chronicDeficitNutrients = safeChronicDeficits,
+                    language = language
                 )?.let { rawCandidates.add(it) }
             }
             buildDynamicCompleteMeal(
@@ -314,7 +320,8 @@ object MealSuggestionEngine {
                 avoidedHighNutrients = avoidedHighNutrients,
                 remainingKcal = remainingKcal,
                 avoidedRdaCap = RELAXED_AVOIDED_RDA_CAP,
-                chronicDeficitNutrients = safeChronicDeficits
+                chronicDeficitNutrients = safeChronicDeficits,
+                language = language
             )?.let { rawCandidates.add(it) }
         }
 
@@ -356,7 +363,8 @@ object MealSuggestionEngine {
         avoidedHighNutrients: List<NutrientType>,
         remainingKcal: Double,
         avoidedRdaCap: Double,
-        chronicDeficitNutrients: Set<NutrientType>
+        chronicDeficitNutrients: Set<NutrientType>,
+        language: AppLanguage
     ): CompleteMealSuggestion? {
         val resolvedCore = mutableListOf<SuggestedMealIngredient>()
         val resolvedOptional = mutableListOf<SuggestedMealIngredient>()
@@ -392,14 +400,16 @@ object MealSuggestionEngine {
             return null
         }
 
+        val localizedDe = if (language == AppLanguage.GERMAN) MealTemplatesDe.byTemplateId[template.id] else null
+
         return scoreAndPackageMeal(
             id = template.id,
-            title = template.title,
-            subtitle = template.subtitle,
+            title = localizedDe?.title ?: template.title,
+            subtitle = localizedDe?.subtitle ?: template.subtitle,
             slot = template.slot,
             ingredients = keptIngredients,
             total = runningTotal,
-            synergyNote = template.synergyNote,
+            synergyNote = localizedDe?.synergyNote ?: template.synergyNote,
             summary = summary,
             missingNutrients = missingNutrients,
             avoidedHighNutrients = avoidedHighNutrients,
@@ -419,7 +429,8 @@ object MealSuggestionEngine {
         avoidedHighNutrients: List<NutrientType>,
         remainingKcal: Double,
         avoidedRdaCap: Double,
-        chronicDeficitNutrients: Set<NutrientType>
+        chronicDeficitNutrients: Set<NutrientType>,
+        language: AppLanguage
     ): CompleteMealSuggestion? {
         val targetGaps = missingNutrients.ifEmpty { NutrientType.entries }
 
@@ -503,15 +514,15 @@ object MealSuggestionEngine {
             running += booster.nutrients
         }
 
-        val title = "Custom Gap-Closer: ${proteinPick.food.name.substringBefore(" (")} & ${producePick.food.name.substringBefore(" (")}"
+        val title = MealTemplatesDe.localizeDynamicTitle(proteinPick.food.name, producePick.food.name, language)
         return scoreAndPackageMeal(
             id = "dynamic_custom_complete_meal",
             title = title,
-            subtitle = "Auto-composed from your food catalog to maximize missing micronutrients",
+            subtitle = MealTemplatesDe.localizeDynamicSubtitle(language),
             slot = MealSlot.DINNER,
             ingredients = chosen,
             total = running,
-            synergyNote = "Built dynamically from your lowest-conflict protein, complex base, and nutrient-dense produce.",
+            synergyNote = MealTemplatesDe.localizeDynamicSynergy(language),
             summary = summary,
             missingNutrients = missingNutrients,
             avoidedHighNutrients = avoidedHighNutrients,

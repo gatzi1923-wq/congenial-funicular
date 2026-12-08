@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nutrilearn.app.ui.i18n.tr
 import com.nutrilearn.app.ui.theme.StatusHighColor
 import kotlin.math.roundToInt
 
@@ -99,7 +100,8 @@ fun CalorieProgressRing(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = if (remaining >= 0) "$remaining left" else "${-remaining} over",
+                text = if (remaining >= 0) tr("$remaining left", "$remaining übrig")
+                else tr("${-remaining} over", "${-remaining} drüber"),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = if (remaining >= 0) MaterialTheme.colorScheme.primary else StatusHighColor

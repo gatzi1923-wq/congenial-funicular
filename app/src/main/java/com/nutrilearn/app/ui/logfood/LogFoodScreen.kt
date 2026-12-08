@@ -49,7 +49,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nutrilearn.app.domain.i18n.FoodGermanCatalog
 import com.nutrilearn.app.domain.model.FoodItem
+import com.nutrilearn.app.ui.i18n.LocalAppLanguage
+import com.nutrilearn.app.ui.i18n.tr
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,6 +63,7 @@ fun LogFoodScreen(
     onOpenMealVision: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val lang = LocalAppLanguage.current
     val selectedFood by viewModel.selectedFoodForLog.collectAsStateWithLifecycle()
     var showCreateCustomSheet by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -75,13 +79,13 @@ fun LogFoodScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Log Food", fontWeight = FontWeight.Bold) }
+                title = { Text(tr("Log Food", "Lebensmittel erfassen"), fontWeight = FontWeight.Bold) }
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(onClick = { showCreateCustomSheet = true }) {
-                Icon(Icons.Filled.Add, contentDescription = "Create Custom Food")
+                Icon(Icons.Filled.Add, contentDescription = tr("Create Custom Food", "Eigenes Lebensmittel erstellen"))
             }
         }
     ) { innerPadding ->
@@ -99,15 +103,15 @@ fun LogFoodScreen(
             ) {
                 FastInputTile(
                     icon = Icons.Filled.Search,
-                    title = "Search",
-                    subtitle = "${state.foods.size} foods",
+                    title = tr("Search", "Suchen"),
+                    subtitle = tr("${state.foods.size} foods", "${state.foods.size} Einträge"),
                     highlighted = true,
                     onClick = {},
                     modifier = Modifier.weight(1f)
                 )
                 FastInputTile(
                     icon = Icons.Filled.QrCodeScanner,
-                    title = "Scan Barcode",
+                    title = tr("Scan Barcode", "Barcode"),
                     subtitle = "OpenFoodFacts",
                     highlighted = false,
                     onClick = onOpenBarcodeScanner,
@@ -115,8 +119,8 @@ fun LogFoodScreen(
                 )
                 FastInputTile(
                     icon = Icons.Filled.CameraAlt,
-                    title = "Snap Photo",
-                    subtitle = "AI Vision",
+                    title = tr("Snap Photo", "Foto"),
+                    subtitle = tr("AI Vision", "KI-Analyse"),
                     highlighted = false,
                     onClick = onOpenMealVision,
                     modifier = Modifier.weight(1f)
@@ -129,12 +133,19 @@ fun LogFoodScreen(
             OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = viewModel::onQueryChange,
-                placeholder = { Text("Search yogurt, salmon, spinach, custom foods...") },
+                placeholder = {
+                    Text(
+                        tr(
+                            "Search yogurt, salmon, spinach, custom foods...",
+                            "Suche Joghurt, Lachs, Spinat, eigene Lebensmittel..."
+                        )
+                    )
+                },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
                     if (state.searchQuery.isNotEmpty()) {
                         IconButton(onClick = { viewModel.onQueryChange("") }) {
-                            Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                            Icon(Icons.Filled.Close, contentDescription = tr("Clear search", "Suche leeren"))
                         }
                     }
                 },
@@ -154,14 +165,14 @@ fun LogFoodScreen(
                     FilterChip(
                         selected = state.selectedCategory == null,
                         onClick = { viewModel.onSelectCategory(null) },
-                        label = { Text("All") }
+                        label = { Text(tr("All", "Alle")) }
                     )
                 }
                 items(state.categories) { category ->
                     FilterChip(
                         selected = state.selectedCategory == category,
                         onClick = { viewModel.onSelectCategory(category) },
-                        label = { Text(category) }
+                        label = { Text(FoodGermanCatalog.localizeCategory(category, lang)) }
                     )
                 }
             }
@@ -257,6 +268,7 @@ private fun FoodListRow(
     food: FoodItem,
     onClick: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -275,18 +287,18 @@ private fun FoodListRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = food.name,
+                    text = FoodGermanCatalog.localizeFoodName(food.name, lang),
                     style = MaterialTheme.typography.titleSmall
                 )
                 Text(
-                    text = "${food.category} • ${food.defaultServingLabel}",
+                    text = "${FoodGermanCatalog.localizeCategory(food.category, lang)} • ${food.defaultServingLabel}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "P ${food.nutrientsPer100.proteinG.roundToInt()}g  •  " +
-                        "C ${food.nutrientsPer100.carbsG.roundToInt()}g  •  " +
-                        "F ${food.nutrientsPer100.fatG.roundToInt()}g  (per 100${food.per100Unit})",
+                    text = "${tr("P", "E")} ${food.nutrientsPer100.proteinG.roundToInt()}g  •  " +
+                        "${tr("C", "KH")} ${food.nutrientsPer100.carbsG.roundToInt()}g  •  " +
+                        "F ${food.nutrientsPer100.fatG.roundToInt()}g  (${tr("per", "pro")} 100${food.per100Unit})",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

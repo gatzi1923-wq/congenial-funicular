@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -14,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nutrilearn.app.domain.model.UserProfile
+import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.navigation.NutriLearnAppShell
 import com.nutrilearn.app.ui.onboarding.OnboardingScreen
 import com.nutrilearn.app.ui.theme.NutriLearnTheme
@@ -37,27 +39,29 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
 
             val currentProfile = profile ?: UserProfile()
-            NutriLearnTheme(
-                themeMode = currentProfile.themeMode,
-                dynamicColor = currentProfile.useDynamicColor
-            ) {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    if (profile != null) {
-                        if (!currentProfile.onboardingCompleted) {
-                            OnboardingScreen(
-                                initialProfile = currentProfile,
-                                onComplete = { completedProfile ->
-                                    scope.launch {
-                                        appContainer.userPreferencesRepository.completeOnboarding(completedProfile)
+            CompositionLocalProvider(LocalAppLanguage provides currentProfile.language) {
+                NutriLearnTheme(
+                    themeMode = currentProfile.themeMode,
+                    dynamicColor = currentProfile.useDynamicColor
+                ) {
+                    Surface(modifier = Modifier.fillMaxSize()) {
+                        if (profile != null) {
+                            if (!currentProfile.onboardingCompleted) {
+                                OnboardingScreen(
+                                    initialProfile = currentProfile,
+                                    onComplete = { completedProfile ->
+                                        scope.launch {
+                                            appContainer.userPreferencesRepository.completeOnboarding(completedProfile)
+                                        }
                                     }
-                                }
-                            )
-                        } else {
-                            NutriLearnAppShell(
-                                appContainer = appContainer,
-                                pendingWidgetRoute = pendingWidgetRoute,
-                                onConsumeWidgetRoute = { pendingWidgetRoute = null }
-                            )
+                                )
+                            } else {
+                                NutriLearnAppShell(
+                                    appContainer = appContainer,
+                                    pendingWidgetRoute = pendingWidgetRoute,
+                                    onConsumeWidgetRoute = { pendingWidgetRoute = null }
+                                )
+                            }
                         }
                     }
                 }

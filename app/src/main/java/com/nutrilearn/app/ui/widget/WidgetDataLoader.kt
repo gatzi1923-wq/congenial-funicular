@@ -3,8 +3,10 @@ package com.nutrilearn.app.ui.widget
 import android.content.Context
 import com.nutrilearn.app.NutriLearnApplication
 import com.nutrilearn.app.data.local.NutriLearnDatabase
+import com.nutrilearn.app.data.local.datastore.UserPreferencesDataStore
 import com.nutrilearn.app.data.local.seed.NutrientEncyclopediaData
 import com.nutrilearn.app.domain.calculator.NutritionCalculator
+import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.DailyTargets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -12,9 +14,21 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 object WidgetDataLoader {
+    suspend fun loadLanguage(context: Context): AppLanguage = withContext(Dispatchers.IO) {
+        val app = context.applicationContext as? NutriLearnApplication
+        runCatching {
+            if (app != null) {
+                app.container.userPreferencesRepository.observeUserProfile().first().language
+            } else {
+                UserPreferencesDataStore(context.applicationContext).userProfileFlow.first().language
+            }
+        }.getOrDefault(AppLanguage.ENGLISH)
+    }
+
     suspend fun loadTodaySnapshot(context: Context): WidgetDashboardSnapshot = withContext(Dispatchers.IO) {
         val today = LocalDate.now().toEpochDay()
         val app = context.applicationContext as? NutriLearnApplication
+        val language = loadLanguage(context)
 
         val (entries, targets, progressMap) = if (app != null) {
             val container = app.container
@@ -40,8 +54,9 @@ object WidgetDataLoader {
         WidgetSnapshotBuilder.build(
             summary = summary,
             progressMap = progressMap,
-            articles = NutrientEncyclopediaData.articles,
-            epochDay = today
+            articles = NutrientEncyclopediaData.articles(language),
+            epochDay = today,
+            language = language
         )
     }
 }

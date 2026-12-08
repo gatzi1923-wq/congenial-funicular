@@ -1,5 +1,7 @@
 package com.nutrilearn.app.data.local.seed
 
+import com.nutrilearn.app.domain.i18n.NutrientEncyclopediaDe
+import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.NutrientArticle
 import com.nutrilearn.app.domain.model.NutrientType
 import com.nutrilearn.app.domain.model.NutrientType.*
@@ -373,4 +375,10 @@ object NutrientEncyclopediaData {
 
     fun get(type: NutrientType): NutrientArticle =
         byType[type] ?: error("Missing encyclopedia entry for $type")
+
+    fun get(type: NutrientType, language: AppLanguage): NutrientArticle =
+        if (language == AppLanguage.GERMAN) NutrientEncyclopediaDe.get(type) else get(type)
+
+    fun articles(language: AppLanguage): List<NutrientArticle> =
+        if (language == AppLanguage.GERMAN) NutrientEncyclopediaDe.articles else articles
 }

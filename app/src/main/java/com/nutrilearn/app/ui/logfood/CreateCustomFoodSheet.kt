@@ -31,6 +31,7 @@ import com.nutrilearn.app.domain.model.FoodItem
 import com.nutrilearn.app.domain.model.FoodSource
 import com.nutrilearn.app.domain.model.NutrientProfile
 import com.nutrilearn.app.domain.model.NutrientType
+import com.nutrilearn.app.ui.i18n.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,11 +79,12 @@ fun CreateCustomFoodSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (prefilledBarcode != null) "Create Custom Food for Barcode" else "Create Custom Food",
+                text = if (prefilledBarcode != null) tr("Create Custom Food for Barcode", "Eigenes Lebensmittel für Barcode")
+                else tr("Create Custom Food", "Eigenes Lebensmittel erstellen"),
                 style = MaterialTheme.typography.headlineSmall
             )
             Text(
-                text = "Enter nutrition values per 100 $unit.",
+                text = tr("Enter nutrition values per 100 $unit.", "Nährwerte pro 100 $unit eingeben."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -90,7 +92,7 @@ fun CreateCustomFoodSheet(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Food / Recipe Name *") },
+                label = { Text(tr("Food / Recipe Name *", "Lebensmittel / Rezeptname *")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -98,7 +100,7 @@ fun CreateCustomFoodSheet(
                 OutlinedTextField(
                     value = brand,
                     onValueChange = { brand = it },
-                    label = { Text("Brand (optional)") },
+                    label = { Text(tr("Brand (optional)", "Marke (optional)")) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
@@ -112,24 +114,24 @@ fun CreateCustomFoodSheet(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FilterChip(selected = unit == "g", onClick = { unit = "g" }, label = { Text("Per 100 g") })
-                FilterChip(selected = unit == "ml", onClick = { unit = "ml" }, label = { Text("Per 100 ml") })
+                FilterChip(selected = unit == "g", onClick = { unit = "g" }, label = { Text(tr("Per 100 g", "Pro 100 g")) })
+                FilterChip(selected = unit == "ml", onClick = { unit = "ml" }, label = { Text(tr("Per 100 ml", "Pro 100 ml")) })
                 OutlinedTextField(
                     value = servingGrams,
                     onValueChange = { servingGrams = it },
-                    label = { Text("Serving ($unit)") },
+                    label = { Text(tr("Serving ($unit)", "Portion ($unit)")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            Text("Macronutrients (per 100 $unit)", style = MaterialTheme.typography.titleSmall)
+            Text(tr("Macronutrients (per 100 $unit)", "Makronährstoffe (pro 100 $unit)"), style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = kcal,
                     onValueChange = { kcal = it },
-                    label = { Text("Calories *") },
+                    label = { Text(tr("Calories *", "Kalorien *")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.weight(1f)
@@ -137,7 +139,7 @@ fun CreateCustomFoodSheet(
                 OutlinedTextField(
                     value = protein,
                     onValueChange = { protein = it },
-                    label = { Text("Protein (g)") },
+                    label = { Text(tr("Protein (g)", "Eiweiß (g)")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.weight(1f)
@@ -147,7 +149,7 @@ fun CreateCustomFoodSheet(
                 OutlinedTextField(
                     value = carbs,
                     onValueChange = { carbs = it },
-                    label = { Text("Carbs (g)") },
+                    label = { Text(tr("Carbs (g)", "Kohlenh. (g)")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.weight(1f)
@@ -155,7 +157,7 @@ fun CreateCustomFoodSheet(
                 OutlinedTextField(
                     value = fat,
                     onValueChange = { fat = it },
-                    label = { Text("Fat (g)") },
+                    label = { Text(tr("Fat (g)", "Fett (g)")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.weight(1f)
@@ -163,7 +165,7 @@ fun CreateCustomFoodSheet(
                 OutlinedTextField(
                     value = fiber,
                     onValueChange = { fiber = it },
-                    label = { Text("Fiber (g)") },
+                    label = { Text(tr("Fiber (g)", "Ballastst. (g)")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.weight(1f)
@@ -171,18 +173,18 @@ fun CreateCustomFoodSheet(
             }
 
             HorizontalDivider()
-            Text("Key Micronutrients (optional, per 100 $unit)", style = MaterialTheme.typography.titleSmall)
+            Text(tr("Key Micronutrients (optional, per 100 $unit)", "Wichtige Mikronährstoffe (optional, pro 100 $unit)"), style = MaterialTheme.typography.titleSmall)
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = sodiumMg, onValueChange = { sodiumMg = it },
-                    label = { Text("Sodium (mg)") },
+                    label = { Text(tr("Sodium (mg)", "Natrium (mg)")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true, modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
                     value = calciumMg, onValueChange = { calciumMg = it },
-                    label = { Text("Calcium (mg)") },
+                    label = { Text(tr("Calcium (mg)", "Kalzium (mg)")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true, modifier = Modifier.weight(1f)
                 )
@@ -190,7 +192,7 @@ fun CreateCustomFoodSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = potassiumMg, onValueChange = { potassiumMg = it },
-                    label = { Text("Potassium (mg)") },
+                    label = { Text(tr("Potassium (mg)", "Kalium (mg)")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true, modifier = Modifier.weight(1f)
                 )
@@ -204,13 +206,13 @@ fun CreateCustomFoodSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = ironMg, onValueChange = { ironMg = it },
-                    label = { Text("Iron (mg)") },
+                    label = { Text(tr("Iron (mg)", "Eisen (mg)")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true, modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
                     value = zincMg, onValueChange = { zincMg = it },
-                    label = { Text("Zinc (mg)") },
+                    label = { Text(tr("Zinc (mg)", "Zink (mg)")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true, modifier = Modifier.weight(1f)
                 )
@@ -277,7 +279,7 @@ fun CreateCustomFoodSheet(
                     .height(50.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text("Save Custom Food")
+                Text(tr("Save Custom Food", "Eigenes Lebensmittel speichern"))
             }
         }
     }

@@ -51,6 +51,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.nutrilearn.app.domain.i18n.FoodGermanCatalog
+import com.nutrilearn.app.domain.i18n.localizedLabel
 import com.nutrilearn.app.domain.model.DeficiencyRiskLevel
 import com.nutrilearn.app.domain.model.MealLogEntry
 import com.nutrilearn.app.domain.model.NutrientCategory
@@ -61,6 +63,8 @@ import com.nutrilearn.app.ui.components.DateStripSelector
 import com.nutrilearn.app.ui.components.MacroProgressBar
 import com.nutrilearn.app.ui.components.MicronutrientRow
 import com.nutrilearn.app.ui.components.NutrientFormatters
+import com.nutrilearn.app.ui.i18n.LocalAppLanguage
+import com.nutrilearn.app.ui.i18n.tr
 import com.nutrilearn.app.ui.theme.CarbsAccent
 import com.nutrilearn.app.ui.theme.FatAccent
 import com.nutrilearn.app.ui.theme.ProteinAccent
@@ -80,6 +84,7 @@ fun TodayScreen(
     onOpenTrends: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val lang = LocalAppLanguage.current
     val summary = state.summary
     var showSuggestionsSheet by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -121,7 +126,7 @@ fun TodayScreen(
                     ) {
                         Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Log")
+                        Text(tr("Log", "Erfassen"))
                     }
                 }
             )
@@ -158,11 +163,11 @@ fun TodayScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Logged Meals (${summary.entries.size})",
+                        text = tr("Logged Meals (${summary.entries.size})", "Erfasste Mahlzeiten (${summary.entries.size})"),
                         style = MaterialTheme.typography.titleMedium
                     )
                     Text(
-                        text = "Fiber: ${summary.totals.fiberG.roundToInt()}g / ${summary.targets.fiberG.roundToInt()}g",
+                        text = "${tr("Fiber", "Ballaststoffe")}: ${summary.totals.fiberG.roundToInt()}g / ${summary.targets.fiberG.roundToInt()}g",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -189,9 +194,12 @@ fun TodayScreen(
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("No meals logged yet", style = MaterialTheme.typography.titleSmall)
+                                Text(tr("No meals logged yet", "Noch keine Mahlzeiten erfasst"), style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    "Search foods, scan a barcode, or snap a meal photo to watch your 24 micronutrients fill up.",
+                                    tr(
+                                        "Search foods, scan a barcode, or snap a meal photo to watch your 24 micronutrients fill up.",
+                                        "Suche Lebensmittel, scanne einen Barcode oder fotografiere dein Essen, um alle 24 Mikronährstoffe zu verfolgen."
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -213,8 +221,9 @@ fun TodayScreen(
                 item(key = "chronic_gap_alert") {
                     val hasHighRisk = state.chronicShortfalls.any { it.riskLevel == DeficiencyRiskLevel.HIGH_RISK }
                     val accent = if (hasHighRisk) StatusHighColor else StatusLowColor
+                    val avgWord = tr("avg", "Ø")
                     val topSummary = state.chronicShortfalls.take(3).joinToString(" • ") {
-                        "${it.type.shortCode} ${it.adjustedAveragePercent.roundToInt()}% avg"
+                        "${it.type.shortCode} ${it.adjustedAveragePercent.roundToInt()}% $avgWord"
                     }
                     Card(
                         modifier = Modifier
@@ -239,7 +248,10 @@ fun TodayScreen(
                                     tint = accent
                                 )
                                 Text(
-                                    text = "14-Day Chronic Shortfall Alert (${state.chronicShortfalls.size})",
+                                    text = tr(
+                                        "14-Day Chronic Shortfall Alert (${state.chronicShortfalls.size})",
+                                        "14-Tage-Mangelhinweis (${state.chronicShortfalls.size})"
+                                    ),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = accent
@@ -254,7 +266,7 @@ fun TodayScreen(
                                 onClick = onOpenTrends,
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Text("Inspect Long-Term Trends")
+                                Text(tr("Inspect Long-Term Trends", "Langzeit-Trends ansehen"))
                             }
                         }
                     }
@@ -288,18 +300,33 @@ fun TodayScreen(
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "Complete Meal Gap-Filler",
+                                text = tr("Complete Meal Gap-Filler", "Smarte Mahlzeiten-Vorschläge"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         val detailText = buildString {
-                            append("${sug.missingNutrients.size} missing micronutrients today")
+                            append(
+                                tr(
+                                    "${sug.missingNutrients.size} missing micronutrients today",
+                                    "${sug.missingNutrients.size} fehlende Mikronährstoffe heute"
+                                )
+                            )
                             if (state.chronicShortfalls.isNotEmpty()) {
-                                append(" • Boosting ${state.chronicShortfalls.size} chronic 14d gap${if (state.chronicShortfalls.size == 1) "" else "s"}")
+                                append(
+                                    tr(
+                                        " • Boosting ${state.chronicShortfalls.size} chronic 14d gap${if (state.chronicShortfalls.size == 1) "" else "s"}",
+                                        " • Priorisiert ${state.chronicShortfalls.size} chronische 14-Tage-Lücke${if (state.chronicShortfalls.size == 1) "" else "n"}"
+                                    )
+                                )
                             }
                             if (sug.avoidedHighNutrients.isNotEmpty()) {
-                                append(" • Protecting ${sug.avoidedHighNutrients.joinToString(", ") { it.shortCode }}")
+                                append(
+                                    tr(
+                                        " • Protecting ${sug.avoidedHighNutrients.joinToString(", ") { it.shortCode }}",
+                                        " • Schützt ${sug.avoidedHighNutrients.joinToString(", ") { it.shortCode }}"
+                                    )
+                                )
                             }
                         }
                         Text(
@@ -312,7 +339,12 @@ fun TodayScreen(
                             enabled = sug.suggestions.isNotEmpty(),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text("Suggest Complete Meals (${sug.suggestions.size})")
+                            Text(
+                                tr(
+                                    "Suggest Complete Meals (${sug.suggestions.size})",
+                                    "Mahlzeiten vorschlagen (${sug.suggestions.size})"
+                                )
+                            )
                         }
                     }
                 }
@@ -325,12 +357,15 @@ fun TodayScreen(
                         .padding(top = 8.dp)
                 ) {
                     Text(
-                        text = "Micronutrient Breakdown (24)",
+                        text = tr("Micronutrient Breakdown (24)", "Mikronährstoffe im Detail (24)"),
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                     Text(
-                        text = "Tap any micronutrient to open its science & absorption deep-dive",
+                        text = tr(
+                            "Tap any micronutrient to open its science & absorption deep-dive",
+                            "Tippe auf einen Nährstoff für Wissenschaft & Aufnahme-Tipps"
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
@@ -343,7 +378,7 @@ fun TodayScreen(
                             FilterChip(
                                 selected = state.statusFilter == null,
                                 onClick = { viewModel.setStatusFilter(null) },
-                                label = { Text("All (24)") }
+                                label = { Text(tr("All (24)", "Alle (24)")) }
                             )
                         }
                         items(NutrientStatus.entries) { status ->
@@ -355,7 +390,7 @@ fun TodayScreen(
                                         if (state.statusFilter == status) null else status
                                     )
                                 },
-                                label = { Text("${status.label} ($count)") }
+                                label = { Text("${status.localizedLabel(lang)} ($count)") }
                             )
                         }
                     }
@@ -369,7 +404,7 @@ fun TodayScreen(
                 if (filtered.isNotEmpty()) {
                     item(key = "cat_${category.name}") {
                         Text(
-                            text = category.label,
+                            text = category.localizedLabel(lang),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp)
@@ -438,19 +473,19 @@ private fun MacroOverviewCard(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 MacroProgressBar(
-                    label = "Protein",
+                    label = tr("Protein", "Eiweiß"),
                     consumedGrams = summary.totals.proteinG,
                     targetGrams = summary.targets.proteinG,
                     barColor = ProteinAccent
                 )
                 MacroProgressBar(
-                    label = "Carbohydrates",
+                    label = tr("Carbohydrates", "Kohlenhydrate"),
                     consumedGrams = summary.totals.carbsG,
                     targetGrams = summary.targets.carbsG,
                     barColor = CarbsAccent
                 )
                 MacroProgressBar(
-                    label = "Fats",
+                    label = tr("Fats", "Fette"),
                     consumedGrams = summary.totals.fatG,
                     targetGrams = summary.targets.fatG,
                     barColor = FatAccent
@@ -466,6 +501,8 @@ private fun LoggedMealCard(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val lang = LocalAppLanguage.current
+    val displayFoodName = FoodGermanCatalog.localizeFoodName(entry.foodName, lang)
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
@@ -496,7 +533,7 @@ private fun LoggedMealCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = entry.mealSlot.label.uppercase(),
+                        text = entry.mealSlot.localizedLabel(lang).uppercase(),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold
@@ -508,7 +545,7 @@ private fun LoggedMealCard(
                     )
                 }
                 Text(
-                    text = entry.foodName,
+                    text = displayFoodName,
                     style = MaterialTheme.typography.titleSmall
                 )
                 if (!entry.mixSummary.isNullOrBlank()) {
@@ -521,8 +558,8 @@ private fun LoggedMealCard(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "${entry.nutrients.kcal.roundToInt()} kcal  •  " +
-                        "P ${entry.nutrients.proteinG.roundToInt()}g  " +
-                        "C ${entry.nutrients.carbsG.roundToInt()}g  " +
+                        "${tr("P", "E")} ${entry.nutrients.proteinG.roundToInt()}g  " +
+                        "${tr("C", "KH")} ${entry.nutrients.carbsG.roundToInt()}g  " +
                         "F ${entry.nutrients.fatG.roundToInt()}g",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -532,7 +569,7 @@ private fun LoggedMealCard(
             IconButton(onClick = onDelete) {
                 Icon(
                     imageVector = Icons.Filled.DeleteOutline,
-                    contentDescription = "Delete meal entry",
+                    contentDescription = tr("Delete meal entry", "Mahlzeit löschen"),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

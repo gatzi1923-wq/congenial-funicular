@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.nutrilearn.app.domain.calculator.NutritionCalculator
+import com.nutrilearn.app.domain.i18n.FoodGermanCatalog
 import com.nutrilearn.app.domain.model.FoodItem
 import com.nutrilearn.app.domain.model.MealLogEntry
 import com.nutrilearn.app.domain.model.MealSlot
@@ -39,18 +40,18 @@ class LogFoodViewModel(
     private val selectedCategory = MutableStateFlow<String?>(null)
     private val snackbarMessage = MutableStateFlow<String?>(null)
 
-    private val searchedFoods = query.flatMapLatest { q ->
-        foodRepository.searchFoods(q)
-    }
-
     val uiState: StateFlow<LogFoodUiState> = combine(
         query,
         selectedCategory,
         foodRepository.observeAllFoods(),
-        searchedFoods,
         snackbarMessage
-    ) { q, category, allFoods, matched, msg ->
+    ) { q, category, allFoods, msg ->
         val cats = allFoods.map { it.category }.distinct().sorted()
+        val matched = if (q.isBlank()) {
+            allFoods
+        } else {
+            allFoods.filter { FoodGermanCatalog.matchesQuery(it, q) }
+        }
         val filtered = if (category == null) matched else matched.filter { it.category == category }
         LogFoodUiState(
             searchQuery = q,
