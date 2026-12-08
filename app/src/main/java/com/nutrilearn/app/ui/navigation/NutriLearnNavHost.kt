@@ -137,6 +137,7 @@ fun NutriLearnAppShell(appContainer: AppContainer) {
                 val vm: BarcodeScannerViewModel = viewModel(
                     factory = BarcodeScannerViewModel.Factory(
                         appContainer.barcodeRepository,
+                        appContainer.foodRepository,
                         appContainer.mealLogRepository,
                         appContainer.selectedDayStore
                     )

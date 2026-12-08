@@ -11,4 +11,5 @@ sealed interface BarcodeLookupResult {
 interface BarcodeRepository {
     suspend fun lookupBarcode(barcode: String): BarcodeLookupResult
     suspend fun cacheCustomBarcodeFood(food: FoodItem): FoodItem
+    suspend fun enrichBarcodeWithBaseFood(scannedFood: FoodItem, referenceFood: FoodItem): FoodItem
 }

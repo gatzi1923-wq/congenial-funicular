@@ -9,11 +9,14 @@ import com.nutrilearn.app.domain.model.MealLogEntry
 import com.nutrilearn.app.domain.model.MealSlot
 import com.nutrilearn.app.domain.repository.BarcodeLookupResult
 import com.nutrilearn.app.domain.repository.BarcodeRepository
+import com.nutrilearn.app.domain.repository.FoodRepository
 import com.nutrilearn.app.domain.repository.MealLogRepository
 import com.nutrilearn.app.ui.state.SelectedDayStore
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 sealed interface BarcodeScanUiState {
@@ -26,6 +29,7 @@ sealed interface BarcodeScanUiState {
 
 class BarcodeScannerViewModel(
     private val barcodeRepository: BarcodeRepository,
+    private val foodRepository: FoodRepository,
     private val mealLogRepository: MealLogRepository,
     private val selectedDayStore: SelectedDayStore
 ) : ViewModel() {
@@ -35,6 +39,13 @@ class BarcodeScannerViewModel(
 
     private val _loggedMessage = MutableStateFlow<String?>(null)
     val loggedMessage: StateFlow<String?> = _loggedMessage.asStateFlow()
+
+    val referenceFoods: StateFlow<List<FoodItem>> = foodRepository.observeAllFoods()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
 
     private var lastDetectedCode: String? = null
     private var lastDetectedAtMs: Long = 0L
@@ -67,6 +78,14 @@ class BarcodeScannerViewModel(
     fun resumeScanning() {
         lastDetectedCode = null
         _uiState.value = BarcodeScanUiState.Scanning
+    }
+
+    fun matchWithBaseFood(scannedFood: FoodItem, referenceFood: FoodItem) {
+        viewModelScope.launch {
+            val enriched = barcodeRepository.enrichBarcodeWithBaseFood(scannedFood, referenceFood)
+            _uiState.value = BarcodeScanUiState.ProductFound(enriched, fromCache = true)
+            _loggedMessage.value = "Enriched ${enriched.name} using ${referenceFood.name}"
+        }
     }
 
     fun logStandardPortion(food: FoodItem, gramsOrMl: Double, mealSlot: MealSlot) {
@@ -129,11 +148,17 @@ class BarcodeScannerViewModel(
 
     class Factory(
         private val barcodeRepository: BarcodeRepository,
+        private val foodRepository: FoodRepository,
         private val mealLogRepository: MealLogRepository,
         private val selectedDayStore: SelectedDayStore
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            BarcodeScannerViewModel(barcodeRepository, mealLogRepository, selectedDayStore) as T
+            BarcodeScannerViewModel(
+                barcodeRepository,
+                foodRepository,
+                mealLogRepository,
+                selectedDayStore
+            ) as T
     }
 }

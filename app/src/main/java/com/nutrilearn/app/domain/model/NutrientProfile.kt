@@ -9,7 +9,8 @@ data class NutrientProfile(
     val carbsG: Double = 0.0,
     val fatG: Double = 0.0,
     val fiberG: Double = 0.0,
-    val micronutrients: Map<NutrientType, Double> = emptyMap()
+    val micronutrients: Map<NutrientType, Double> = emptyMap(),
+    val micronutrientNote: String? = null
 ) {
     fun amountOf(type: NutrientType): Double = micronutrients[type] ?: 0.0
 
