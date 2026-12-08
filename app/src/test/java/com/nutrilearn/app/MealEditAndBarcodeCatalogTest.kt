@@ -170,8 +170,8 @@ class MealEditAndBarcodeCatalogTest {
             source = FoodSource.OPEN_FOOD_FACTS,
             nutrientsPer100 = NutrientProfile(kcal = 46.0)
         )
-        assertTrue(FoodGermanCatalog.matchesBilingualSearch(scannedItem, "gescannte"))
-        assertTrue(FoodGermanCatalog.matchesBilingualSearch(scannedItem, "alpro"))
+        assertTrue(FoodGermanCatalog.matchesQuery(scannedItem, "gescannte"))
+        assertTrue(FoodGermanCatalog.matchesQuery(scannedItem, "alpro"))
     }
 }
 
