@@ -7,6 +7,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -15,7 +16,6 @@ import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.action.clickable
-import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
@@ -23,19 +23,16 @@ import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
-import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
-import androidx.glance.layout.width
 import androidx.glance.material3.ColorProviders
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import com.nutrilearn.app.domain.model.MicronutrientIntake
 import com.nutrilearn.app.domain.model.NutrientStatus
 import com.nutrilearn.app.ui.theme.AmberOnTertiary
 import com.nutrilearn.app.ui.theme.AmberOnTertiaryContainer
@@ -73,8 +70,8 @@ import com.nutrilearn.app.ui.theme.TealOnSecondary
 import com.nutrilearn.app.ui.theme.TealOnSecondaryContainer
 import com.nutrilearn.app.ui.theme.TealSecondary
 import com.nutrilearn.app.ui.theme.TealSecondaryContainer
+import java.text.NumberFormat
 import java.util.Locale
-import kotlin.math.roundToInt
 
 private val WidgetLightColors = lightColorScheme(
     primary = EmeraldPrimary,
@@ -131,18 +128,26 @@ object WidgetSemanticColors {
     val fat = ColorProvider(day = Color(0xFF9333EA), night = Color(0xFFC084FC))
 
     val statusLow = ColorProvider(day = Color(0xFFD97706), night = Color(0xFFFBBF24))
+    val statusLowBg = ColorProvider(day = Color(0xFFFEF3C7), night = Color(0xFF452B08))
+
     val statusOptimal = ColorProvider(day = Color(0xFF16A34A), night = Color(0xFF4ADE80))
+    val statusOptimalBg = ColorProvider(day = Color(0xFFDCFCE7), night = Color(0xFF113922))
+
     val statusHigh = ColorProvider(day = Color(0xFFDC2626), night = Color(0xFFF87171))
+    val statusHighBg = ColorProvider(day = Color(0xFFFEE2E2), night = Color(0xFF4C1D1D))
 
-    val shieldBg = ColorProvider(day = Color(0xFFFEE2E2), night = Color(0xFF4C1D1D))
-    val shieldText = ColorProvider(day = Color(0xFFB91C1C), night = Color(0xFFFCA5A5))
-
-    val trackBg = ColorProvider(day = Color(0xFFDDE7E2), night = Color(0xFF293832))
+    val trackBg = ColorProvider(day = Color(0xFFD5E2DC), night = Color(0xFF2B3A34))
 
     fun forStatus(status: NutrientStatus) = when (status) {
         NutrientStatus.LOW -> statusLow
         NutrientStatus.OPTIMAL -> statusOptimal
         NutrientStatus.HIGH -> statusHigh
+    }
+
+    fun bgForStatus(status: NutrientStatus) = when (status) {
+        NutrientStatus.LOW -> statusLowBg
+        NutrientStatus.OPTIMAL -> statusOptimalBg
+        NutrientStatus.HIGH -> statusHighBg
     }
 }
 
@@ -159,15 +164,16 @@ fun NutriLearnWidgetTheme(content: @Composable () -> Unit) {
 fun WidgetCardContainer(
     context: Context,
     route: String = WidgetIntents.ROUTE_TODAY,
+    contentPadding: Dp = 16.dp,
     content: @Composable () -> Unit
 ) {
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
-            .cornerRadius(20.dp)
+            .cornerRadius(24.dp)
             .background(GlanceTheme.colors.widgetBackground)
             .clickable(actionStartActivity(WidgetIntents.createLaunchIntent(context, route)))
-            .padding(12.dp)
+            .padding(contentPadding)
     ) {
         content()
     }
@@ -185,16 +191,16 @@ fun WidgetFallbackCard(context: Context) {
                 text = "NutriLearn",
                 style = TextStyle(
                     color = GlanceTheme.colors.primary,
-                    fontSize = 15.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
             )
             Spacer(GlanceModifier.height(4.dp))
             Text(
-                text = "Tap to load today's nutrition",
+                text = "Tap to open",
                 style = TextStyle(
                     color = GlanceTheme.colors.onSurfaceVariant,
-                    fontSize = 12.sp
+                    fontSize = 14.sp
                 )
             )
         }
@@ -202,51 +208,7 @@ fun WidgetFallbackCard(context: Context) {
 }
 
 @Composable
-fun WidgetMacroBarRow(
-    label: String,
-    consumedG: Int,
-    targetG: Int,
-    progress: Float,
-    barColor: androidx.glance.unit.ColorProvider
-) {
-    Column(modifier = GlanceModifier.fillMaxWidth()) {
-        Row(
-            modifier = GlanceModifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = label,
-                style = TextStyle(
-                    color = GlanceTheme.colors.onSurfaceVariant,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            )
-            Spacer(GlanceModifier.defaultWeight())
-            Text(
-                text = "${consumedG}/${targetG}g",
-                style = TextStyle(
-                    color = GlanceTheme.colors.onSurface,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            )
-        }
-        Spacer(GlanceModifier.height(2.dp))
-        LinearProgressIndicator(
-            progress = progress.coerceIn(0f, 1f),
-            modifier = GlanceModifier
-                .fillMaxWidth()
-                .height(5.dp)
-                .cornerRadius(3.dp),
-            color = barColor,
-            backgroundColor = WidgetSemanticColors.trackBg
-        )
-    }
-}
-
-@Composable
-fun WidgetQuickActionButton(
+fun WidgetBigActionTile(
     context: Context,
     @DrawableRes iconRes: Int,
     label: String,
@@ -265,27 +227,28 @@ fun WidgetQuickActionButton(
         GlanceTheme.colors.onSecondaryContainer
     }
 
-    Row(
+    Column(
         modifier = modifier
-            .cornerRadius(12.dp)
+            .fillMaxHeight()
+            .cornerRadius(18.dp)
             .background(bgColor)
             .clickable(actionStartActivity(WidgetIntents.createLaunchIntent(context, route)))
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Image(
             provider = ImageProvider(iconRes),
             contentDescription = label,
-            modifier = GlanceModifier.size(14.dp),
+            modifier = GlanceModifier.size(26.dp),
             colorFilter = ColorFilter.tint(fgColor)
         )
-        Spacer(GlanceModifier.width(4.dp))
+        Spacer(GlanceModifier.height(4.dp))
         Text(
             text = label,
             style = TextStyle(
                 color = fgColor,
-                fontSize = 11.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
             ),
             maxLines = 1
@@ -293,25 +256,14 @@ fun WidgetQuickActionButton(
     }
 }
 
-fun formatWidgetAmount(intake: MicronutrientIntake): String {
-    val value = intake.consumed
-    val formatted = when {
-        value >= 100.0 -> value.roundToInt().toString()
-        value >= 10.0 -> String.format(Locale.US, "%.1f", value)
-        else -> String.format(Locale.US, "%.1f", value)
-    }
-    val targetFormatted = if (intake.targetRda % 1.0 == 0.0) {
-        intake.targetRda.roundToInt().toString()
-    } else {
-        String.format(Locale.US, "%.1f", intake.targetRda)
-    }
-    return "$formatted/$targetFormatted ${intake.type.unit.symbol}"
+fun formatWholeNumber(value: Int): String {
+    return NumberFormat.getIntegerInstance(Locale.US).format(value)
 }
 
 fun formatRemainingKcalLabel(remainingKcal: Int): String {
     return if (remainingKcal >= 0) {
-        "$remainingKcal left"
+        "${formatWholeNumber(remainingKcal)} left"
     } else {
-        "+${-remainingKcal} over"
+        "+${formatWholeNumber(-remainingKcal)} over"
     }
 }

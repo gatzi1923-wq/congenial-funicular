@@ -9,9 +9,9 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
@@ -54,45 +54,9 @@ private fun DailyTipContent(
     val intake = snapshot.dailyTipIntake
     val route = WidgetIntents.routeNutrientDetail(article.type)
 
-    WidgetCardContainer(context = context, route = route) {
+    WidgetCardContainer(context = context, route = route, contentPadding = 16.dp) {
         Column(modifier = GlanceModifier.fillMaxSize()) {
-            // Header: Label + Mastery badge
-            Row(
-                modifier = GlanceModifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "ABSORPTION TIP",
-                    style = TextStyle(
-                        color = GlanceTheme.colors.primary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    maxLines = 1
-                )
-                Spacer(GlanceModifier.defaultWeight())
-                Row(
-                    modifier = GlanceModifier
-                        .cornerRadius(8.dp)
-                        .background(GlanceTheme.colors.secondaryContainer)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${snapshot.masteredCount}/${snapshot.totalMicronutrients} Mastered",
-                        style = TextStyle(
-                            color = GlanceTheme.colors.onSecondaryContainer,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        maxLines = 1
-                    )
-                }
-            }
-
-            Spacer(GlanceModifier.height(4.dp))
-
-            // Highlighted Nutrient + Today's Status
+            // Clean Header: Big Nutrient Name + Single Status Pill
             Row(
                 modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -100,50 +64,46 @@ private fun DailyTipContent(
                 Text(
                     text = article.type.displayName,
                     style = TextStyle(
-                        color = GlanceTheme.colors.onSurface,
-                        fontSize = 14.sp,
+                        color = GlanceTheme.colors.primary,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     modifier = GlanceModifier.defaultWeight(),
                     maxLines = 1
                 )
                 if (intake != null) {
-                    Spacer(GlanceModifier.width(6.dp))
-                    Text(
-                        text = "${intake.percentOfRda.roundToInt()}% • ${intake.status.label}",
-                        style = TextStyle(
-                            color = WidgetSemanticColors.forStatus(intake.status),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        maxLines = 1
-                    )
+                    Spacer(GlanceModifier.width(8.dp))
+                    Row(
+                        modifier = GlanceModifier
+                            .cornerRadius(12.dp)
+                            .background(WidgetSemanticColors.bgForStatus(intake.status))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${intake.percentOfRda.roundToInt()}% ${intake.status.label}",
+                            style = TextStyle(
+                                color = WidgetSemanticColors.forStatus(intake.status),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            maxLines = 1
+                        )
+                    }
                 }
             }
 
-            Spacer(GlanceModifier.height(4.dp))
+            Spacer(GlanceModifier.height(10.dp))
 
-            // Absorption tip body
+            // Large, uncluttered absorption tip text
             Text(
                 text = article.absorptionTip,
                 style = TextStyle(
-                    color = GlanceTheme.colors.onSurfaceVariant,
-                    fontSize = 11.sp
+                    color = GlanceTheme.colors.onSurface,
+                    fontSize = 14.sp
                 ),
                 modifier = GlanceModifier.defaultWeight(),
                 maxLines = 4
-            )
-
-            Spacer(GlanceModifier.height(4.dp))
-
-            Text(
-                text = "Tap for science deep-dive & mastery quiz →",
-                style = TextStyle(
-                    color = GlanceTheme.colors.primary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                maxLines = 1
             )
         }
     }

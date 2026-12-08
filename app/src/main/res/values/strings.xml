@@ -2,21 +2,15 @@
 <resources>
     <string name="app_name">NutriLearn</string>
 
-    <string name="widget_name_all_in_one">All-in-One NutriLearn Hub</string>
-    <string name="widget_desc_all_in_one">Calories, macros, top 3 missing micronutrients, high shield, and quick Search, Scan &amp; Snap actions.</string>
+    <string name="widget_name_daily_macros">Calories &amp; Macros</string>
+    <string name="widget_desc_daily_macros">Clean daily calories, remaining target, and big Protein, Carbs, and Fat cards.</string>
 
-    <string name="widget_name_quick_log">Quick-Log Action Bar</string>
-    <string name="widget_desc_quick_log">Remaining calories plus one-tap Search, Barcode Scanner, and AI Meal Vision photo logging.</string>
+    <string name="widget_name_micro_gaps">Micronutrient Gaps</string>
+    <string name="widget_desc_micro_gaps">Daily micronutrient score, top 3 missing nutrients, and a big Fill Gaps button.</string>
 
-    <string name="widget_name_micro_gaps">Micronutrient Gaps &amp; Shield</string>
-    <string name="widget_desc_micro_gaps">Top 4 missing micronutrients, high-nutrient shield, and one-tap Fill Gaps meal suggestions.</string>
-
-    <string name="widget_name_daily_macros">Daily Calories &amp; Macros</string>
-    <string name="widget_desc_daily_macros">Compact daily calorie readout with Protein, Carbs, and Fat progress bars and quick log button.</string>
+    <string name="widget_name_quick_log">Quick Log (Search, Scan &amp; Photo)</string>
+    <string name="widget_desc_quick_log">Three large one-tap tiles for Food Search, Barcode Scanner, and AI Meal Vision.</string>
 
     <string name="widget_name_daily_tip">Daily Absorption Tip</string>
-    <string name="widget_desc_daily_tip">Science-backed daily micronutrient synergy tip tuned to your current gaps and mastery progress.</string>
-
-    <string name="widget_name_spotlight">Nutrient Spotlight (Focus)</string>
-    <string name="widget_desc_spotlight">Live RDA progress tracker for Vitamin D, Magnesium, and Iron with one-tap deep-dive links.</string>
+    <string name="widget_desc_daily_tip">Clean daily nutrient synergy tip tuned to your current gaps.</string>
 </resources>

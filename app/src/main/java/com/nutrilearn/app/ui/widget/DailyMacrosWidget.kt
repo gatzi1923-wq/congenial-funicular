@@ -7,27 +7,26 @@ import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
-import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.LinearProgressIndicator
-import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
-import androidx.glance.layout.size
+import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 
 class DailyMacrosWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -53,92 +52,150 @@ private fun DailyMacrosContent(
     context: Context,
     snapshot: WidgetDashboardSnapshot
 ) {
-    WidgetCardContainer(context = context, route = WidgetIntents.ROUTE_TODAY) {
+    WidgetCardContainer(context = context, route = WidgetIntents.ROUTE_TODAY, contentPadding = 16.dp) {
         Column(modifier = GlanceModifier.fillMaxSize()) {
-            // Header: Calories + quick '+' log button
+            // Top hero row: Big Calories + Remaining Pill
             Row(
                 modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = GlanceModifier.defaultWeight()) {
+                Row(
+                    modifier = GlanceModifier.defaultWeight(),
+                    verticalAlignment = Alignment.Bottom
+                ) {
                     Text(
-                        text = "${snapshot.consumedKcal} kcal",
+                        text = formatWholeNumber(snapshot.consumedKcal),
                         style = TextStyle(
                             color = GlanceTheme.colors.primary,
-                            fontSize = 17.sp,
+                            fontSize = 26.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         maxLines = 1
                     )
+                    Spacer(GlanceModifier.width(4.dp))
                     Text(
-                        text = "${formatRemainingKcalLabel(snapshot.remainingKcal)} • ${snapshot.targetKcal}",
+                        text = "/ ${formatWholeNumber(snapshot.targetKcal)}",
                         style = TextStyle(
                             color = GlanceTheme.colors.onSurfaceVariant,
-                            fontSize = 10.sp
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
                         ),
                         maxLines = 1
                     )
                 }
 
-                Box(
+                Row(
                     modifier = GlanceModifier
-                        .size(28.dp)
-                        .cornerRadius(14.dp)
+                        .cornerRadius(12.dp)
                         .background(GlanceTheme.colors.primaryContainer)
-                        .clickable(
-                            actionStartActivity(
-                                WidgetIntents.createLaunchIntent(context, WidgetIntents.ROUTE_LOG_FOOD)
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "+",
+                        text = formatRemainingKcalLabel(snapshot.remainingKcal),
                         style = TextStyle(
                             color = GlanceTheme.colors.onPrimaryContainer,
-                            fontSize = 16.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
-                        )
+                        ),
+                        maxLines = 1
                     )
                 }
             }
 
-            Spacer(GlanceModifier.height(6.dp))
+            Spacer(GlanceModifier.height(8.dp))
+
             LinearProgressIndicator(
                 progress = snapshot.calorieProgress,
                 modifier = GlanceModifier
                     .fillMaxWidth()
-                    .height(6.dp)
-                    .cornerRadius(3.dp),
+                    .height(9.dp)
+                    .cornerRadius(5.dp),
                 color = GlanceTheme.colors.primary,
                 backgroundColor = WidgetSemanticColors.trackBg
             )
 
-            Spacer(GlanceModifier.defaultWeight())
+            Spacer(GlanceModifier.height(12.dp))
 
-            WidgetMacroBarRow(
-                label = "P",
-                consumedG = snapshot.proteinG,
-                targetG = snapshot.targetProteinG,
-                progress = snapshot.proteinProgress,
-                barColor = WidgetSemanticColors.protein
-            )
-            Spacer(GlanceModifier.height(4.dp))
-            WidgetMacroBarRow(
-                label = "C",
-                consumedG = snapshot.carbsG,
-                targetG = snapshot.targetCarbsG,
-                progress = snapshot.carbsProgress,
-                barColor = WidgetSemanticColors.carbs
-            )
-            Spacer(GlanceModifier.height(4.dp))
-            WidgetMacroBarRow(
-                label = "F",
-                consumedG = snapshot.fatG,
-                targetG = snapshot.targetFatG,
-                progress = snapshot.fatProgress,
-                barColor = WidgetSemanticColors.fat
-            )
+            // 3 Spacious Side-by-Side Macro Tiles
+            Row(
+                modifier = GlanceModifier
+                    .fillMaxWidth()
+                    .defaultWeight(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MacroBigTile(
+                    label = "Protein",
+                    grams = snapshot.proteinG,
+                    progress = snapshot.proteinProgress,
+                    accent = WidgetSemanticColors.protein,
+                    modifier = GlanceModifier.defaultWeight()
+                )
+                Spacer(GlanceModifier.width(8.dp))
+                MacroBigTile(
+                    label = "Carbs",
+                    grams = snapshot.carbsG,
+                    progress = snapshot.carbsProgress,
+                    accent = WidgetSemanticColors.carbs,
+                    modifier = GlanceModifier.defaultWeight()
+                )
+                Spacer(GlanceModifier.width(8.dp))
+                MacroBigTile(
+                    label = "Fat",
+                    grams = snapshot.fatG,
+                    progress = snapshot.fatProgress,
+                    accent = WidgetSemanticColors.fat,
+                    modifier = GlanceModifier.defaultWeight()
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun MacroBigTile(
+    label: String,
+    grams: Int,
+    progress: Float,
+    accent: ColorProvider,
+    modifier: GlanceModifier = GlanceModifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .cornerRadius(16.dp)
+            .background(GlanceTheme.colors.surfaceVariant)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = TextStyle(
+                color = accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            ),
+            maxLines = 1
+        )
+        Spacer(GlanceModifier.height(2.dp))
+        Text(
+            text = "${grams}g",
+            style = TextStyle(
+                color = GlanceTheme.colors.onSurface,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold
+            ),
+            maxLines = 1
+        )
+        Spacer(GlanceModifier.height(6.dp))
+        LinearProgressIndicator(
+            progress = progress.coerceIn(0f, 1f),
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .height(7.dp)
+                .cornerRadius(4.dp),
+            color = accent,
+            backgroundColor = WidgetSemanticColors.trackBg
+        )
     }
 }

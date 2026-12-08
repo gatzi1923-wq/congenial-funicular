@@ -22,6 +22,7 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -59,37 +60,62 @@ private fun MicroGapsContent(
     context: Context,
     snapshot: WidgetDashboardSnapshot
 ) {
-    WidgetCardContainer(context = context, route = WidgetIntents.ROUTE_TODAY) {
+    WidgetCardContainer(context = context, route = WidgetIntents.ROUTE_TODAY, contentPadding = 16.dp) {
         Column(modifier = GlanceModifier.fillMaxSize()) {
-            // Header with score + Fill Gaps action
+            // Top header: Score + optional High tag + Big Fill Gaps button
             Row(
                 modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = GlanceModifier.defaultWeight()) {
+                Row(
+                    modifier = GlanceModifier.defaultWeight(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = "Micronutrient Gaps",
+                        text = "${snapshot.optimalCount}/${snapshot.totalMicronutrients}",
                         style = TextStyle(
-                            color = GlanceTheme.colors.onSurface,
-                            fontSize = 13.sp,
+                            color = GlanceTheme.colors.primary,
+                            fontSize = 23.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         maxLines = 1
                     )
-                    Text(
-                        text = "${snapshot.optimalCount}/${snapshot.totalMicronutrients} Optimal • ${snapshot.lowCount} Low",
-                        style = TextStyle(
-                            color = GlanceTheme.colors.onSurfaceVariant,
-                            fontSize = 10.sp
-                        ),
-                        maxLines = 1
-                    )
+                    Spacer(GlanceModifier.width(6.dp))
+                    if (snapshot.highShieldMicros.isNotEmpty()) {
+                        val firstHigh = snapshot.highShieldMicros.first().shortCode
+                        Row(
+                            modifier = GlanceModifier
+                                .cornerRadius(10.dp)
+                                .background(WidgetSemanticColors.statusHighBg)
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "$firstHigh High",
+                                style = TextStyle(
+                                    color = WidgetSemanticColors.statusHigh,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                maxLines = 1
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = "Optimal",
+                            style = TextStyle(
+                                color = GlanceTheme.colors.onSurfaceVariant,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            maxLines = 1
+                        )
+                    }
                 }
 
-                // Fill Gaps -> opens Smart Complete Meals sheet directly!
+                // Chunky thumb-friendly Fill Gaps button
                 Row(
                     modifier = GlanceModifier
-                        .cornerRadius(12.dp)
+                        .cornerRadius(16.dp)
                         .background(GlanceTheme.colors.primaryContainer)
                         .clickable(
                             actionStartActivity(
@@ -99,21 +125,21 @@ private fun MicroGapsContent(
                                 )
                             )
                         )
-                        .padding(horizontal = 9.dp, vertical = 6.dp),
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Image(
                         provider = ImageProvider(R.drawable.ic_widget_sparkle),
                         contentDescription = "Fill Gaps",
-                        modifier = GlanceModifier.size(13.dp),
+                        modifier = GlanceModifier.size(18.dp),
                         colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer)
                     )
-                    Spacer(GlanceModifier.width(4.dp))
+                    Spacer(GlanceModifier.width(6.dp))
                     Text(
                         text = "Fill Gaps",
                         style = TextStyle(
                             color = GlanceTheme.colors.onPrimaryContainer,
-                            fontSize = 11.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         maxLines = 1
@@ -121,95 +147,47 @@ private fun MicroGapsContent(
                 }
             }
 
-            Spacer(GlanceModifier.height(8.dp))
+            Spacer(GlanceModifier.height(12.dp))
 
-            val gaps = snapshot.topMissingMicros.take(4)
-            if (gaps.isEmpty()) {
-                Column(
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .defaultWeight(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "All 24 micronutrients are optimal today!",
-                        style = TextStyle(
-                            color = WidgetSemanticColors.statusOptimal,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        maxLines = 2
-                    )
-                }
-            } else {
-                // 2x2 grid of Top 4 Missing Micronutrients
+            // Bottom row: Top 3 Missing Micronutrients as big clean tiles
+            val top3 = snapshot.topMissingMicros.take(3)
+            if (top3.isEmpty()) {
                 Column(
                     modifier = GlanceModifier
                         .fillMaxWidth()
                         .defaultWeight()
-                ) {
-                    Row(modifier = GlanceModifier.fillMaxWidth()) {
-                        MicroGapCell(
-                            context = context,
-                            intake = gaps[0],
-                            modifier = GlanceModifier.defaultWeight()
-                        )
-                        Spacer(GlanceModifier.width(8.dp))
-                        if (gaps.size > 1) {
-                            MicroGapCell(
-                                context = context,
-                                intake = gaps[1],
-                                modifier = GlanceModifier.defaultWeight()
-                            )
-                        } else {
-                            Spacer(GlanceModifier.defaultWeight())
-                        }
-                    }
-                    if (gaps.size > 2) {
-                        Spacer(GlanceModifier.height(6.dp))
-                        Row(modifier = GlanceModifier.fillMaxWidth()) {
-                            MicroGapCell(
-                                context = context,
-                                intake = gaps[2],
-                                modifier = GlanceModifier.defaultWeight()
-                            )
-                            Spacer(GlanceModifier.width(8.dp))
-                            if (gaps.size > 3) {
-                                MicroGapCell(
-                                    context = context,
-                                    intake = gaps[3],
-                                    modifier = GlanceModifier.defaultWeight()
-                                )
-                            } else {
-                                Spacer(GlanceModifier.defaultWeight())
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (snapshot.highShieldMicros.isNotEmpty()) {
-                Spacer(GlanceModifier.height(6.dp))
-                val shieldNames = snapshot.highShieldMicros.take(3).joinToString(", ") { it.shortCode }
-                val extra = if (snapshot.highShieldMicros.size > 3) " +${snapshot.highShieldMicros.size - 3}" else ""
-                Row(
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .cornerRadius(8.dp)
-                        .background(WidgetSemanticColors.shieldBg)
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .cornerRadius(16.dp)
+                        .background(WidgetSemanticColors.statusOptimalBg),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "High Shield (Avoided): $shieldNames$extra",
+                        text = "All 24 Optimal!",
                         style = TextStyle(
-                            color = WidgetSemanticColors.shieldText,
-                            fontSize = 10.sp,
+                            color = WidgetSemanticColors.statusOptimal,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         maxLines = 1
                     )
+                }
+            } else {
+                Row(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .defaultWeight(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    top3.forEachIndexed { index, intake ->
+                        MicroBigGapTile(
+                            context = context,
+                            intake = intake,
+                            modifier = GlanceModifier.defaultWeight()
+                        )
+                        if (index < top3.lastIndex) {
+                            Spacer(GlanceModifier.width(8.dp))
+                        }
+                    }
                 }
             }
         }
@@ -217,14 +195,15 @@ private fun MicroGapsContent(
 }
 
 @Composable
-private fun MicroGapCell(
+private fun MicroBigGapTile(
     context: Context,
     intake: MicronutrientIntake,
     modifier: GlanceModifier = GlanceModifier
 ) {
     Column(
         modifier = modifier
-            .cornerRadius(10.dp)
+            .fillMaxHeight()
+            .cornerRadius(16.dp)
             .background(GlanceTheme.colors.surfaceVariant)
             .clickable(
                 actionStartActivity(
@@ -234,39 +213,35 @@ private fun MicroGapCell(
                     )
                 )
             )
-            .padding(horizontal = 8.dp, vertical = 5.dp)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = GlanceModifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = intake.type.shortCode,
-                style = TextStyle(
-                    color = GlanceTheme.colors.onSurface,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                maxLines = 1
-            )
-            Spacer(GlanceModifier.defaultWeight())
-            Text(
-                text = "${intake.percentOfRda.roundToInt()}%",
-                style = TextStyle(
-                    color = WidgetSemanticColors.statusLow,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                maxLines = 1
-            )
-        }
-        Spacer(GlanceModifier.height(3.dp))
+        Text(
+            text = intake.type.shortCode,
+            style = TextStyle(
+                color = GlanceTheme.colors.onSurface,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            ),
+            maxLines = 1
+        )
+        Spacer(GlanceModifier.height(2.dp))
+        Text(
+            text = "${intake.percentOfRda.roundToInt()}%",
+            style = TextStyle(
+                color = WidgetSemanticColors.statusLow,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            ),
+            maxLines = 1
+        )
+        Spacer(GlanceModifier.height(6.dp))
         LinearProgressIndicator(
             progress = (intake.percentOfRda / 100f).coerceIn(0f, 1f),
             modifier = GlanceModifier
                 .fillMaxWidth()
-                .height(4.dp)
-                .cornerRadius(2.dp),
+                .height(7.dp)
+                .cornerRadius(4.dp),
             color = WidgetSemanticColors.statusLow,
             backgroundColor = WidgetSemanticColors.trackBg
         )
