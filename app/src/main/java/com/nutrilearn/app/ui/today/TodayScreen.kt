@@ -69,7 +69,8 @@ import kotlin.math.roundToInt
 fun TodayScreen(
     viewModel: TodayViewModel,
     onNutrientClick: (NutrientType) -> Unit,
-    onQuickLogClick: () -> Unit
+    onQuickLogClick: () -> Unit,
+    onOpenProfile: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val summary = state.summary
@@ -320,6 +321,13 @@ fun TodayScreen(
     if (showSuggestionsSheet) {
         MealSuggestionsSheet(
             result = state.mealSuggestionResult,
+            isGeminiConfigured = state.isGeminiConfigured,
+            aiMealState = state.aiMealState,
+            onGenerateAiMeals = viewModel::generateAiSmartMeals,
+            onOpenProfileForKey = {
+                showSuggestionsSheet = false
+                onOpenProfile()
+            },
             onDismiss = { showSuggestionsSheet = false },
             onLogCompleteMeal = { suggestion, slot ->
                 showSuggestionsSheet = false

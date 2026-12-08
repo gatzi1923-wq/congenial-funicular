@@ -47,14 +47,14 @@ class ProfileViewModel(
             targets = targets,
             masteredNutrients = progress.values.count { it.isMastered },
             totalNutrients = learningRepository.getAllArticles().size,
-            isLiveGeminiConfigured = mealVisionRepository.isLiveApiConfigured(),
+            isLiveGeminiConfigured = profile.geminiApiKey.isNotBlank() || mealVisionRepository.isBuildApiConfigured(),
             snackbarMessage = msg
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = ProfileUiState(
-            isLiveGeminiConfigured = mealVisionRepository.isLiveApiConfigured()
+            isLiveGeminiConfigured = mealVisionRepository.isBuildApiConfigured()
         )
     )
 
@@ -91,6 +91,18 @@ class ProfileViewModel(
     fun updateForceDemoVision(forceDemo: Boolean) {
         viewModelScope.launch {
             userPreferencesRepository.updateForceDemoVision(forceDemo)
+        }
+    }
+
+    fun saveGeminiApiKey(apiKey: String) {
+        viewModelScope.launch {
+            val cleaned = apiKey.trim()
+            userPreferencesRepository.updateGeminiApiKey(cleaned)
+            snackbar.value = if (cleaned.isNotBlank()) {
+                "Saved Gemini API Key — Meal Vision & AI Meal Suggestions are now live!"
+            } else {
+                "Cleared in-app Gemini API Key"
+            }
         }
     }
 

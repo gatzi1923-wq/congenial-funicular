@@ -10,4 +10,5 @@ interface UserPreferencesRepository {
     suspend fun completeOnboarding(profile: UserProfile)
     suspend fun updateTheme(themeMode: ThemeMode, useDynamicColor: Boolean)
     suspend fun updateForceDemoVision(forceDemo: Boolean)
+    suspend fun updateGeminiApiKey(apiKey: String)
 }

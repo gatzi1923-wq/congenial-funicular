@@ -102,6 +102,9 @@ fun NutriLearnAppShell(appContainer: AppContainer) {
                     factory = TodayViewModel.Factory(
                         appContainer.mealLogRepository,
                         appContainer.foodRepository,
+                        appContainer.aiMealSuggestionRepository,
+                        appContainer.userPreferencesRepository,
+                        appContainer.mealVisionRepository,
                         appContainer.selectedDayStore
                     )
                 )
@@ -110,6 +113,13 @@ fun NutriLearnAppShell(appContainer: AppContainer) {
                     onNutrientClick = { type -> navController.navigate(Routes.nutrientDetail(type)) },
                     onQuickLogClick = {
                         navController.navigate(BottomTab.LOG_FOOD.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onOpenProfile = {
+                        navController.navigate(BottomTab.PROFILE.route) {
                             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                             launchSingleTop = true
                             restoreState = true

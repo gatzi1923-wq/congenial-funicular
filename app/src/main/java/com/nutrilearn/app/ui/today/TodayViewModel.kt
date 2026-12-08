@@ -12,8 +12,11 @@ import com.nutrilearn.app.domain.model.MealLogEntry
 import com.nutrilearn.app.domain.model.MealSlot
 import com.nutrilearn.app.domain.model.MealSuggestionResult
 import com.nutrilearn.app.domain.model.NutrientStatus
+import com.nutrilearn.app.domain.repository.AiMealSuggestionRepository
 import com.nutrilearn.app.domain.repository.FoodRepository
 import com.nutrilearn.app.domain.repository.MealLogRepository
+import com.nutrilearn.app.domain.repository.MealVisionRepository
+import com.nutrilearn.app.domain.repository.UserPreferencesRepository
 import com.nutrilearn.app.ui.state.SelectedDayStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +27,12 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+data class AiMealSuggestionState(
+    val isLoading: Boolean = false,
+    val meals: List<CompleteMealSuggestion> = emptyList(),
+    val errorMessage: String? = null
+)
+
 data class TodayUiState(
     val selectedEpochDay: Long,
     val summary: DailyNutritionSummary,
@@ -33,6 +42,8 @@ data class TodayUiState(
         avoidedHighNutrients = emptyList(),
         suggestions = emptyList()
     ),
+    val isGeminiConfigured: Boolean = false,
+    val aiMealState: AiMealSuggestionState = AiMealSuggestionState(),
     val snackbarMessage: String? = null
 )
 
@@ -40,11 +51,15 @@ data class TodayUiState(
 class TodayViewModel(
     private val mealLogRepository: MealLogRepository,
     private val foodRepository: FoodRepository,
+    private val aiMealSuggestionRepository: AiMealSuggestionRepository,
+    private val userPreferencesRepository: UserPreferencesRepository,
+    private val mealVisionRepository: MealVisionRepository,
     private val selectedDayStore: SelectedDayStore
 ) : ViewModel() {
 
     private val statusFilter = MutableStateFlow<NutrientStatus?>(null)
     private val snackbarMessage = MutableStateFlow<String?>(null)
+    private val aiMealState = MutableStateFlow(AiMealSuggestionState())
 
     private val entriesForDay = selectedDayStore.selectedEpochDay.flatMapLatest { epochDay ->
         mealLogRepository.observeMealsForDay(epochDay)
@@ -58,22 +73,34 @@ class TodayViewModel(
         NutritionCalculator.aggregateDay(epochDay, entries, targets)
     }
 
-    val uiState: StateFlow<TodayUiState> = combine(
+    private val baseFlow = combine(
         summaryFlow,
         foodRepository.observeAllFoods(),
         statusFilter,
-        snackbarMessage
-    ) { summary, allFoods, filter, msg ->
+        userPreferencesRepository.observeUserProfile()
+    ) { summary, allFoods, filter, profile ->
         val suggestions = MealSuggestionEngine.suggestCompleteMeals(
             summary = summary,
             availableFoods = allFoods,
             maxResults = 4
         )
+        val hasGemini = profile.geminiApiKey.isNotBlank() || mealVisionRepository.isBuildApiConfigured()
         TodayUiState(
             selectedEpochDay = summary.epochDay,
             summary = summary,
             statusFilter = filter,
             mealSuggestionResult = suggestions,
+            isGeminiConfigured = hasGemini
+        )
+    }
+
+    val uiState: StateFlow<TodayUiState> = combine(
+        baseFlow,
+        aiMealState,
+        snackbarMessage
+    ) { base, aiState, msg ->
+        base.copy(
+            aiMealState = aiState,
             snackbarMessage = msg
         )
     }.stateIn(
@@ -85,12 +112,14 @@ class TodayViewModel(
                 selectedDayStore.selectedEpochDay.value,
                 emptyList(),
                 DailyTargets()
-            )
+            ),
+            isGeminiConfigured = mealVisionRepository.isBuildApiConfigured()
         )
     )
 
     fun selectDay(epochDay: Long) {
         selectedDayStore.selectDay(epochDay)
+        aiMealState.value = AiMealSuggestionState()
     }
 
     fun setStatusFilter(filter: NutrientStatus?) {
@@ -103,10 +132,41 @@ class TodayViewModel(
         }
     }
 
+    fun generateAiSmartMeals(preferredSlot: MealSlot, userNote: String) {
+        val current = uiState.value
+        val result = current.mealSuggestionResult
+        aiMealState.value = aiMealState.value.copy(isLoading = true, errorMessage = null)
+        viewModelScope.launch {
+            val generated = aiMealSuggestionRepository.generateSmartMeals(
+                summary = current.summary,
+                missingNutrients = result.missingNutrients,
+                avoidedHighNutrients = result.avoidedHighNutrients,
+                preferredSlot = preferredSlot,
+                userNote = userNote
+            )
+            generated.fold(
+                onSuccess = { meals ->
+                    aiMealState.value = AiMealSuggestionState(
+                        isLoading = false,
+                        meals = meals,
+                        errorMessage = if (meals.isEmpty()) "Gemini returned no meal ideas. Try again." else null
+                    )
+                },
+                onFailure = { error ->
+                    aiMealState.value = aiMealState.value.copy(
+                        isLoading = false,
+                        errorMessage = error.localizedMessage ?: "Failed to generate Gemini meals"
+                    )
+                }
+            )
+        }
+    }
+
     fun logCompleteSuggestedMeal(suggestion: CompleteMealSuggestion, slot: MealSlot) {
         viewModelScope.launch {
             val epochDay = selectedDayStore.selectedEpochDay.value
             val now = System.currentTimeMillis()
+            val prefix = if (suggestion.isAiGenerated) "Gemini AI Meal" else "Smart Meal"
             val entries = suggestion.ingredients.mapIndexed { idx, ing ->
                 MealLogEntry(
                     epochDay = epochDay,
@@ -116,11 +176,12 @@ class TodayViewModel(
                     foodId = ing.food.id.takeIf { it > 0L },
                     gramsOrMl = ing.grams,
                     unit = ing.food.per100Unit,
-                    mixSummary = "Smart Meal: ${suggestion.title}",
+                    mixSummary = "$prefix: ${suggestion.title}",
                     nutrients = ing.nutrients
                 )
             }
             mealLogRepository.logMeals(entries)
+            aiMealState.value = AiMealSuggestionState()
             snackbarMessage.value = "Logged ${suggestion.title} (${entries.size} items)"
         }
     }
@@ -132,10 +193,20 @@ class TodayViewModel(
     class Factory(
         private val mealLogRepository: MealLogRepository,
         private val foodRepository: FoodRepository,
+        private val aiMealSuggestionRepository: AiMealSuggestionRepository,
+        private val userPreferencesRepository: UserPreferencesRepository,
+        private val mealVisionRepository: MealVisionRepository,
         private val selectedDayStore: SelectedDayStore
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            TodayViewModel(mealLogRepository, foodRepository, selectedDayStore) as T
+            TodayViewModel(
+                mealLogRepository,
+                foodRepository,
+                aiMealSuggestionRepository,
+                userPreferencesRepository,
+                mealVisionRepository,
+                selectedDayStore
+            ) as T
     }
 }

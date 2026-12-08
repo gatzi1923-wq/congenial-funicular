@@ -12,11 +12,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -34,9 +42,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nutrilearn.app.domain.model.ActivityLevel
 import com.nutrilearn.app.domain.model.BiologicalSex
@@ -64,6 +78,10 @@ fun ProfileScreen(
     var proteinText by remember(state.targets) { mutableStateOf(state.targets.proteinG.roundToInt().toString()) }
     var carbsText by remember(state.targets) { mutableStateOf(state.targets.carbsG.roundToInt().toString()) }
     var fatText by remember(state.targets) { mutableStateOf(state.targets.fatG.roundToInt().toString()) }
+
+    var apiKeyInput by remember(state.profile.geminiApiKey) { mutableStateOf(state.profile.geminiApiKey) }
+    var showApiKey by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
 
     LaunchedEffect(state.snackbarMessage) {
         val msg = state.snackbarMessage
@@ -268,6 +286,88 @@ fun ProfileScreen(
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Text("Update Custom Macros")
+                        }
+                    }
+                }
+            }
+
+            // Free Gemini API Key Setup Card
+            item(key = "gemini_api_setup") {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Filled.Key, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text("Free Gemini AI Key (Vision + Smart Meals)", style = MaterialTheme.typography.titleMedium)
+                        }
+                        Text(
+                            text = if (state.isLiveGeminiConfigured)
+                                "Gemini 4 Hydrogen is active for both AI Meal Vision and AI Complete-Meal Suggestions."
+                            else
+                                "Paste a free Gemini API key from Google AI Studio to unlock live AI photo meal logging and AI-crafted micronutrient gap meals (stored privately on your phone).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        OutlinedTextField(
+                            value = apiKeyInput,
+                            onValueChange = { apiKeyInput = it },
+                            label = { Text("Gemini API Key (AIza...)") },
+                            singleLine = true,
+                            visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                IconButton(onClick = { showApiKey = !showApiKey }) {
+                                    Icon(
+                                        imageVector = if (showApiKey) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                        contentDescription = if (showApiKey) "Hide key" else "Show key"
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { viewModel.saveGeminiApiKey(apiKeyInput) },
+                                modifier = Modifier.weight(1.2f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Save Key")
+                            }
+                            if (state.profile.geminiApiKey.isNotBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        apiKeyInput = ""
+                                        viewModel.saveGeminiApiKey("")
+                                    },
+                                    modifier = Modifier.weight(0.8f),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text("Clear")
+                                }
+                            }
+                        }
+
+                        FilledTonalButton(
+                            onClick = { uriHandler.openUri("https://aistudio.google.com/apikey") },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Get Free Key at Google AI Studio")
                         }
                     }
                 }

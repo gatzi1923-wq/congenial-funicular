@@ -32,4 +32,8 @@ class UserPreferencesRepositoryImpl(
     override suspend fun updateForceDemoVision(forceDemo: Boolean) {
         dataStore.updateForceDemoVision(forceDemo)
     }
+
+    override suspend fun updateGeminiApiKey(apiKey: String) {
+        dataStore.updateGeminiApiKey(apiKey)
+    }
 }

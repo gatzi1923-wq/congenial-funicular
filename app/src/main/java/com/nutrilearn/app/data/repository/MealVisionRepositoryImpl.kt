@@ -10,24 +10,35 @@ import com.nutrilearn.app.data.remote.gemini.InteractionContentBlock
 import com.nutrilearn.app.data.remote.gemini.TextResponseFormat
 import com.nutrilearn.app.domain.model.MealVisionAnalysis
 import com.nutrilearn.app.domain.repository.MealVisionRepository
+import com.nutrilearn.app.domain.repository.UserPreferencesRepository
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 class MealVisionRepositoryImpl(
     private val geminiApi: GeminiInteractionsApi,
     private val imageCompressor: ImageCompressor,
-    private val apiKey: String = BuildConfig.GEMINI_API_KEY,
+    private val userPreferencesRepository: UserPreferencesRepository,
+    private val buildConfigApiKey: String = BuildConfig.GEMINI_API_KEY,
     private val modelName: String = BuildConfig.GEMINI_MODEL
 ) : MealVisionRepository {
 
-    override fun isLiveApiConfigured(): Boolean = apiKey.isNotBlank()
+    override fun isBuildApiConfigured(): Boolean = buildConfigApiKey.isNotBlank()
+
+    private suspend fun resolveEffectiveApiKey(): String {
+        val userKey = userPreferencesRepository.observeUserProfile().first().geminiApiKey.trim()
+        return userKey.ifBlank { buildConfigApiKey.trim() }
+    }
+
+    override suspend fun isLiveApiConfigured(): Boolean = resolveEffectiveApiKey().isNotBlank()
 
     override suspend fun analyzeMealPhoto(
         imageUri: Uri,
         forceDemo: Boolean
     ): Result<MealVisionAnalysis> = runCatching {
         val compressed = imageCompressor.compressForUpload(imageUri, maxDimensionPx = 1024)
+        val effectiveKey = resolveEffectiveApiKey()
 
-        if (forceDemo || apiKey.isBlank()) {
+        if (forceDemo || effectiveKey.isBlank()) {
             delay(850)
             return@runCatching buildDemoAnalysis(
                 sampleIndex = (compressed.base64Jpeg.hashCode().ushr(1)) % DEMO_JSON_SAMPLES.size,
@@ -57,7 +68,7 @@ class MealVisionRepositoryImpl(
             )
         )
 
-        val response = geminiApi.createInteraction(apiKey = apiKey, request = request)
+        val response = geminiApi.createInteraction(apiKey = effectiveKey, request = request)
         val rawOutput = GeminiVisionParser.extractModelOutputText(response)
             ?: error("Gemini returned an empty response")
 

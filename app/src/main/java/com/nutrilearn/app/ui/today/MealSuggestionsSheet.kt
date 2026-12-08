@@ -19,16 +19,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -54,11 +58,16 @@ import kotlin.math.roundToInt
 @Composable
 fun MealSuggestionsSheet(
     result: MealSuggestionResult,
+    isGeminiConfigured: Boolean,
+    aiMealState: AiMealSuggestionState,
+    onGenerateAiMeals: (MealSlot, String) -> Unit,
+    onOpenProfileForKey: () -> Unit,
     onDismiss: () -> Unit,
     onLogCompleteMeal: (CompleteMealSuggestion, MealSlot) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedSlot by remember { mutableStateOf(MealSlot.DINNER) }
+    var userNote by remember { mutableStateOf("") }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -175,7 +184,119 @@ fun MealSuggestionsSheet(
                 }
             }
 
+            // Gemini AI Chef Panel
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.AutoAwesome,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Gemini 4 Hydrogen AI Chef",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    if (isGeminiConfigured) {
+                        Text(
+                            text = "Generate custom real-world recipes tuned to your exact micronutrient gaps, remaining macros, and what you have in the fridge.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedTextField(
+                            value = userNote,
+                            onValueChange = { userNote = it },
+                            placeholder = { Text("Optional: e.g. quick 10-min dinner, vegetarian, eggs...") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = { onGenerateAiMeals(selectedSlot, userNote) },
+                            enabled = !aiMealState.isLoading,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            if (aiMealState.isLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Crafting Gemini Meals...")
+                            } else {
+                                Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Generate Custom AI Meals (${selectedSlot.label})")
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = "Add your free Gemini API key in Profile to unlock custom AI Chef meal ideas tailored to your fridge and missing micronutrients.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FilledTonalButton(
+                            onClick = onOpenProfileForKey,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Filled.Key, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Add Free Gemini Key in Profile")
+                        }
+                    }
+
+                    aiMealState.errorMessage?.let { err ->
+                        Text(
+                            text = err,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+
+            // AI-generated meals (shown at top when generated)
+            if (aiMealState.meals.isNotEmpty()) {
+                Text(
+                    text = "Gemini AI Chef Recommendations",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                aiMealState.meals.forEach { suggestion ->
+                    CompleteMealSuggestionCard(
+                        suggestion = suggestion,
+                        targetSlot = selectedSlot,
+                        onLogClick = { onLogCompleteMeal(suggestion, selectedSlot) }
+                    )
+                }
+            }
+
             HorizontalDivider()
+
+            Text(
+                text = "Instant Offline Complete Meals",
+                style = MaterialTheme.typography.titleMedium
+            )
 
             if (result.suggestions.isEmpty()) {
                 Surface(
@@ -183,7 +304,7 @@ fun MealSuggestionsSheet(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                 ) {
                     Text(
-                        text = "No safe complete meals match your current nutrient constraints right now.",
+                        text = "No safe offline complete meals match your current nutrient constraints right now.",
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(16.dp)
                     )
@@ -223,7 +344,13 @@ private fun CompleteMealSuggestionCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (suggestion.isAiGenerated) {
+                    NutrientTagPill(
+                        text = "Gemini AI Chef",
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
                 Text(
                     text = suggestion.title,
                     style = MaterialTheme.typography.titleMedium,
@@ -276,6 +403,14 @@ private fun CompleteMealSuggestionCard(
                         }
                     }
                 }
+            }
+
+            if (!suggestion.prepTip.isNullOrBlank()) {
+                Text(
+                    text = "Prep: ${suggestion.prepTip}",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium
+                )
             }
 
             // Missing nutrients covered

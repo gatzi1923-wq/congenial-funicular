@@ -23,7 +23,9 @@ data class CompleteMealSuggestion(
     val avoidedHighNutrientsRespected: List<NutrientType>,
     val maxAvoidedRdaPercentAdded: Int,
     val absorptionSynergyNote: String,
-    val score: Double
+    val score: Double,
+    val isAiGenerated: Boolean = false,
+    val prepTip: String? = null
 )
 
 data class MealSuggestionResult(

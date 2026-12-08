@@ -35,6 +35,7 @@ class UserPreferencesDataStore(context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
         val FORCE_DEMO_VISION = booleanPreferencesKey("force_demo_vision")
+        val GEMINI_API_KEY = stringPreferencesKey("gemini_api_key")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
@@ -58,6 +59,7 @@ class UserPreferencesDataStore(context: Context) {
                 ?: ThemeMode.SYSTEM,
             useDynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: true,
             forceDemoVision = prefs[Keys.FORCE_DEMO_VISION] ?: false,
+            geminiApiKey = prefs[Keys.GEMINI_API_KEY] ?: "",
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false
         )
     }
@@ -74,6 +76,7 @@ class UserPreferencesDataStore(context: Context) {
             prefs[Keys.THEME_MODE] = profile.themeMode.name
             prefs[Keys.DYNAMIC_COLOR] = profile.useDynamicColor
             prefs[Keys.FORCE_DEMO_VISION] = profile.forceDemoVision
+            prefs[Keys.GEMINI_API_KEY] = profile.geminiApiKey
             prefs[Keys.ONBOARDING_COMPLETED] = profile.onboardingCompleted
         }
     }
@@ -88,6 +91,12 @@ class UserPreferencesDataStore(context: Context) {
     suspend fun updateForceDemoVision(forceDemo: Boolean) {
         dataStore.edit { prefs ->
             prefs[Keys.FORCE_DEMO_VISION] = forceDemo
+        }
+    }
+
+    suspend fun updateGeminiApiKey(apiKey: String) {
+        dataStore.edit { prefs ->
+            prefs[Keys.GEMINI_API_KEY] = apiKey.trim()
         }
     }
 }

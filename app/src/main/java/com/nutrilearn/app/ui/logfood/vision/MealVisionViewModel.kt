@@ -35,11 +35,22 @@ class MealVisionViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        MealVisionUiState(isLiveApiConfigured = mealVisionRepository.isLiveApiConfigured())
+        MealVisionUiState(isLiveApiConfigured = mealVisionRepository.isBuildApiConfigured())
     )
     val uiState: StateFlow<MealVisionUiState> = _uiState.asStateFlow()
 
     private var demoCounter = 0
+
+    init {
+        viewModelScope.launch {
+            userPreferencesRepository.observeUserProfile().collect { profile ->
+                val configured = profile.geminiApiKey.isNotBlank() || mealVisionRepository.isBuildApiConfigured()
+                _uiState.update {
+                    it.copy(isLiveApiConfigured = configured && !profile.forceDemoVision)
+                }
+            }
+        }
+    }
 
     fun analyzeImage(uri: Uri) {
         viewModelScope.launch {

@@ -230,7 +230,7 @@ fun MealVisionScreen(
                             Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Text(
                                 text = if (state.isLiveApiConfigured) "Gemini 4 Hydrogen Vision Active"
-                                else "Demo Mode Active (No GEMINI_API_KEY set)",
+                                else "Demo Mode — Paste free Gemini key in Profile",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )

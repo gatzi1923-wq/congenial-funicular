@@ -42,6 +42,7 @@ data class UserProfile(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val useDynamicColor: Boolean = true,
     val forceDemoVision: Boolean = false,
+    val geminiApiKey: String = "",
     val onboardingCompleted: Boolean = false
 )
 
