@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class LearningRepositoryImpl(
-    private val progressDao: LearningProgressDao
+    private val progressDao: LearningProgressDao,
+    private val onProgressChanged: suspend () -> Unit = {}
 ) : LearningRepository {
 
     override fun getAllArticles(): List<NutrientArticle> = NutrientEncyclopediaData.articles
@@ -32,6 +33,7 @@ class LearningRepositoryImpl(
                 lastReviewedAtMillis = System.currentTimeMillis()
             )
         )
+        onProgressChanged()
     }
 
     override suspend fun markMastered(type: NutrientType, mastered: Boolean) {
@@ -42,5 +44,6 @@ class LearningRepositoryImpl(
                 lastReviewedAtMillis = System.currentTimeMillis()
             )
         )
+        onProgressChanged()
     }
 }

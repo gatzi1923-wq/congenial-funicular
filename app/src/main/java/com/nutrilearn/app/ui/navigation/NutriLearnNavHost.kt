@@ -12,7 +12,11 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -40,6 +44,8 @@ import com.nutrilearn.app.ui.profile.ProfileScreen
 import com.nutrilearn.app.ui.profile.ProfileViewModel
 import com.nutrilearn.app.ui.today.TodayScreen
 import com.nutrilearn.app.ui.today.TodayViewModel
+import com.nutrilearn.app.ui.widget.WidgetIntents
+import java.time.LocalDate
 
 private enum class BottomTab(
     val route: String,
@@ -60,11 +66,63 @@ object Routes {
 }
 
 @Composable
-fun NutriLearnAppShell(appContainer: AppContainer) {
+fun NutriLearnAppShell(
+    appContainer: AppContainer,
+    pendingWidgetRoute: String? = null,
+    onConsumeWidgetRoute: () -> Unit = {}
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = BottomTab.entries.any { it.route == currentRoute }
+    var openSuggestionsTrigger by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(pendingWidgetRoute) {
+        val target = pendingWidgetRoute ?: return@LaunchedEffect
+        appContainer.selectedDayStore.selectDay(LocalDate.now().toEpochDay())
+        when {
+            target == WidgetIntents.ROUTE_TODAY -> {
+                navController.navigate(BottomTab.TODAY.route) {
+                    popUpTo(navController.graph.findStartDestination().id) { inclusive = false }
+                    launchSingleTop = true
+                }
+            }
+            target == WidgetIntents.ROUTE_TODAY_SUGGESTIONS -> {
+                navController.navigate(BottomTab.TODAY.route) {
+                    popUpTo(navController.graph.findStartDestination().id) { inclusive = false }
+                    launchSingleTop = true
+                }
+                openSuggestionsTrigger += 1
+            }
+            target == WidgetIntents.ROUTE_LOG_FOOD -> {
+                navController.navigate(BottomTab.LOG_FOOD.route) {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            }
+            target == WidgetIntents.ROUTE_BARCODE_SCANNER -> {
+                navController.navigate(Routes.BARCODE_SCANNER) {
+                    launchSingleTop = true
+                }
+            }
+            target == WidgetIntents.ROUTE_MEAL_VISION -> {
+                navController.navigate(Routes.MEAL_VISION) {
+                    launchSingleTop = true
+                }
+            }
+            target.startsWith(WidgetIntents.ROUTE_NUTRIENT_PREFIX) -> {
+                val nutrientName = target.removePrefix(WidgetIntents.ROUTE_NUTRIENT_PREFIX)
+                val nutrientType = runCatching { NutrientType.valueOf(nutrientName) }.getOrNull()
+                if (nutrientType != null) {
+                    navController.navigate(Routes.nutrientDetail(nutrientType)) {
+                        launchSingleTop = true
+                    }
+                }
+            }
+        }
+        onConsumeWidgetRoute()
+    }
 
     Scaffold(
         bottomBar = {
@@ -110,6 +168,8 @@ fun NutriLearnAppShell(appContainer: AppContainer) {
                 )
                 TodayScreen(
                     viewModel = vm,
+                    openSuggestionsTrigger = openSuggestionsTrigger,
+                    onSuggestionsTriggerConsumed = { openSuggestionsTrigger = 0 },
                     onNutrientClick = { type -> navController.navigate(Routes.nutrientDetail(type)) },
                     onQuickLogClick = {
                         navController.navigate(BottomTab.LOG_FOOD.route) {

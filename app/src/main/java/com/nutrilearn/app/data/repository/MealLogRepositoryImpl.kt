@@ -12,23 +12,29 @@ import kotlinx.coroutines.flow.map
 
 class MealLogRepositoryImpl(
     private val mealLogDao: MealLogDao,
-    private val dailyTargetDao: DailyTargetDao
+    private val dailyTargetDao: DailyTargetDao,
+    private val onDataChanged: suspend () -> Unit = {}
 ) : MealLogRepository {
 
     override fun observeMealsForDay(epochDay: Long): Flow<List<MealLogEntry>> =
         mealLogDao.observeForDay(epochDay).map { list -> list.map { it.toDomain() } }
 
-    override suspend fun logMeal(entry: MealLogEntry): Long =
-        mealLogDao.insert(MealLogEntity.fromDomain(entry))
+    override suspend fun logMeal(entry: MealLogEntry): Long {
+        val id = mealLogDao.insert(MealLogEntity.fromDomain(entry))
+        onDataChanged()
+        return id
+    }
 
     override suspend fun logMeals(entries: List<MealLogEntry>) {
         if (entries.isNotEmpty()) {
             mealLogDao.insertAll(entries.map { MealLogEntity.fromDomain(it) })
+            onDataChanged()
         }
     }
 
     override suspend fun deleteMeal(entryId: Long) {
         mealLogDao.deleteById(entryId)
+        onDataChanged()
     }
 
     override fun observeDailyTargets(): Flow<DailyTargets> =
@@ -36,5 +42,6 @@ class MealLogRepositoryImpl(
 
     override suspend fun saveDailyTargets(targets: DailyTargets) {
         dailyTargetDao.upsert(DailyTargetEntity(targets = targets))
+        onDataChanged()
     }
 }

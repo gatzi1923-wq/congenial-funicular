@@ -21,6 +21,7 @@ import com.nutrilearn.app.domain.repository.MealLogRepository
 import com.nutrilearn.app.domain.repository.MealVisionRepository
 import com.nutrilearn.app.domain.repository.UserPreferencesRepository
 import com.nutrilearn.app.ui.state.SelectedDayStore
+import com.nutrilearn.app.ui.widget.NutriLearnWidgetUpdater
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -90,7 +91,11 @@ class AppContainer(context: Context) {
     }
 
     val mealLogRepository: MealLogRepository by lazy {
-        MealLogRepositoryImpl(database.mealLogDao(), database.dailyTargetDao())
+        MealLogRepositoryImpl(
+            mealLogDao = database.mealLogDao(),
+            dailyTargetDao = database.dailyTargetDao(),
+            onDataChanged = { NutriLearnWidgetUpdater.updateAll(appContext) }
+        )
     }
 
     val barcodeRepository: BarcodeRepository by lazy {
@@ -113,7 +118,10 @@ class AppContainer(context: Context) {
     }
 
     val learningRepository: LearningRepository by lazy {
-        LearningRepositoryImpl(database.learningProgressDao())
+        LearningRepositoryImpl(
+            progressDao = database.learningProgressDao(),
+            onProgressChanged = { NutriLearnWidgetUpdater.updateAll(appContext) }
+        )
     }
 
     val userPreferencesRepository: UserPreferencesRepository by lazy {

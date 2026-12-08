@@ -68,6 +68,8 @@ import kotlin.math.roundToInt
 @Composable
 fun TodayScreen(
     viewModel: TodayViewModel,
+    openSuggestionsTrigger: Int = 0,
+    onSuggestionsTriggerConsumed: () -> Unit = {},
     onNutrientClick: (NutrientType) -> Unit,
     onQuickLogClick: () -> Unit,
     onOpenProfile: () -> Unit
@@ -76,6 +78,13 @@ fun TodayScreen(
     val summary = state.summary
     var showSuggestionsSheet by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(openSuggestionsTrigger) {
+        if (openSuggestionsTrigger > 0) {
+            showSuggestionsSheet = true
+            onSuggestionsTriggerConsumed()
+        }
+    }
 
     LaunchedEffect(state.snackbarMessage) {
         val msg = state.snackbarMessage
