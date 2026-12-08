@@ -49,8 +49,12 @@ class FoodRepositoryImpl(
 
     override suspend fun ensureSeeded() {
         seedMutex.withLock {
-            if (foodDao.count() == 0) {
-                foodDao.insertAll(FoodSeedData.initialFoods.map { FoodItemEntity.fromDomain(it) })
+            val existingNames = foodDao.getAllSnapshot().map { it.name }.toSet()
+            val missingSeeds = FoodSeedData.initialFoods
+                .filter { it.name !in existingNames }
+                .map { FoodItemEntity.fromDomain(it) }
+            if (missingSeeds.isNotEmpty()) {
+                foodDao.insertAll(missingSeeds)
             }
         }
     }

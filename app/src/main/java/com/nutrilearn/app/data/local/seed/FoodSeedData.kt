@@ -38,10 +38,10 @@ object FoodSeedData {
     )
 
     /**
-     * 45 curated whole foods & staples with USDA-grounded macro and 24-micronutrient
-     * profiles per 100g (or 100ml for beverages/oils).
+     * 116 curated whole foods & staples (48 core + 68 extended meat cuts, dairy, seafood,
+     * vegetables & fruits) with USDA-grounded macro and 24-micronutrient profiles per 100g/100ml.
      */
-    val initialFoods: List<FoodItem> = listOf(
+    private val coreFoods: List<FoodItem> = listOf(
         // --- Dairy & Fermented ---
         food(
             name = "Whole Milk Yogurt 3.5%",
@@ -730,4 +730,6 @@ object FoodSeedData {
             )
         )
     )
+
+    val initialFoods: List<FoodItem> = coreFoods + FoodSeedDataExtended.extendedFoods
 }

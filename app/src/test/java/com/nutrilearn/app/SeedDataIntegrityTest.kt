@@ -12,7 +12,12 @@ class SeedDataIntegrityTest {
     @Test
     fun seededFoodsMeetMinimumCountAndHaveValidNutritionProfiles() {
         val foods = FoodSeedData.initialFoods
-        assertTrue("Expected at least 40 seeded foods, found ${foods.size}", foods.size >= 40)
+        assertTrue("Expected at least 100 seeded foods, found ${foods.size}", foods.size >= 100)
+        assertEquals(
+            "Seeded food names must be unique",
+            foods.size,
+            foods.map { it.name }.toSet().size
+        )
 
         foods.forEach { food ->
             assertTrue("Food name blank", food.name.isNotBlank())
