@@ -2,6 +2,7 @@ package com.nutrilearn.app.data.repository
 
 import com.nutrilearn.app.data.local.datastore.UserPreferencesDataStore
 import com.nutrilearn.app.domain.calculator.NutritionCalculator
+import com.nutrilearn.app.domain.model.AiSpeedMode
 import com.nutrilearn.app.domain.model.ThemeMode
 import com.nutrilearn.app.domain.model.UserProfile
 import com.nutrilearn.app.domain.repository.MealLogRepository
@@ -35,5 +36,9 @@ class UserPreferencesRepositoryImpl(
 
     override suspend fun updateGeminiApiKey(apiKey: String) {
         dataStore.updateGeminiApiKey(apiKey)
+    }
+
+    override suspend fun updateAiSpeedMode(mode: AiSpeedMode) {
+        dataStore.updateAiSpeedMode(mode)
     }
 }

@@ -48,8 +48,9 @@ class AppContainer(context: Context) {
         }
         OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(45, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(120, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
+            .callTimeout(150, TimeUnit.SECONDS)
             .addInterceptor(logger)
             .build()
     }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.nutrilearn.app.domain.calculator.NutritionCalculator
+import com.nutrilearn.app.domain.model.AiSpeedMode
 import com.nutrilearn.app.domain.model.DailyTargets
 import com.nutrilearn.app.domain.model.ThemeMode
 import com.nutrilearn.app.domain.model.UserProfile
@@ -103,6 +104,13 @@ class ProfileViewModel(
             } else {
                 "Cleared in-app Gemini API Key"
             }
+        }
+    }
+
+    fun updateAiSpeedMode(mode: AiSpeedMode) {
+        viewModelScope.launch {
+            userPreferencesRepository.updateAiSpeedMode(mode)
+            snackbar.value = "AI model set to ${mode.label}"
         }
     }
 

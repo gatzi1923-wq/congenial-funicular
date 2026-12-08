@@ -13,8 +13,14 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import retrofit2.HttpException
+import java.net.SocketTimeoutException
 import java.util.UUID
 import kotlin.math.max
+
+@Serializable
+data class InteractionGenerationConfig(
+    @SerialName("thinking_level") val thinkingLevel: String? = null
+)
 
 @Serializable
 data class CreateInteractionRequest(
@@ -22,6 +28,7 @@ data class CreateInteractionRequest(
     val store: Boolean = false,
     @SerialName("system_instruction") val systemInstruction: String,
     val input: List<InteractionStep>,
+    @SerialName("generation_config") val generationConfig: InteractionGenerationConfig? = null,
     @SerialName("response_format") val responseFormat: TextResponseFormat
 )
 
@@ -100,6 +107,9 @@ object GeminiVisionParser {
     }
 
     fun formatApiError(throwable: Throwable): String {
+        if (throwable is SocketTimeoutException) {
+            return "Gemini request timed out. Try again or switch AI Speed to Ultra-Fast (Gemini 3.5 Flash-Lite) in Profile."
+        }
         if (throwable is HttpException) {
             val code = throwable.code()
             val body = runCatching { throwable.response()?.errorBody()?.string() }.getOrNull().orEmpty()

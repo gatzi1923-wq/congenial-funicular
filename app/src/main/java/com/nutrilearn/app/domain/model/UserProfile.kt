@@ -31,6 +31,24 @@ enum class ThemeMode(val label: String) {
     DARK("Dark")
 }
 
+@Serializable
+enum class AiSpeedMode(
+    val label: String,
+    val modelId: String,
+    val thinkingLevel: String
+) {
+    BALANCED(
+        label = "Gemini 4 Hydrogen (Fast)",
+        modelId = "gemini-4-hydrogen",
+        thinkingLevel = "low"
+    ),
+    ULTRA_FAST(
+        label = "Gemini 3.5 Flash-Lite (Ultra-Fast)",
+        modelId = "gemini-3.5-flash-lite",
+        thinkingLevel = "minimal"
+    )
+}
+
 data class UserProfile(
     val name: String = "Explorer",
     val age: Int = 26,
@@ -43,6 +61,7 @@ data class UserProfile(
     val useDynamicColor: Boolean = true,
     val forceDemoVision: Boolean = false,
     val geminiApiKey: String = "",
+    val aiSpeedMode: AiSpeedMode = AiSpeedMode.BALANCED,
     val onboardingCompleted: Boolean = false
 )
 

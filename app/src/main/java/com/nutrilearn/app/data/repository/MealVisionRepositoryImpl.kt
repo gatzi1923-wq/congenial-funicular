@@ -7,6 +7,7 @@ import com.nutrilearn.app.data.remote.gemini.GeminiInteractionsApi
 import com.nutrilearn.app.data.remote.gemini.GeminiVisionParser
 import com.nutrilearn.app.data.remote.gemini.ImageCompressor
 import com.nutrilearn.app.data.remote.gemini.InteractionContentBlock
+import com.nutrilearn.app.data.remote.gemini.InteractionGenerationConfig
 import com.nutrilearn.app.data.remote.gemini.InteractionStep
 import com.nutrilearn.app.data.remote.gemini.TextResponseFormat
 import com.nutrilearn.app.domain.model.MealVisionAnalysis
@@ -36,8 +37,13 @@ class MealVisionRepositoryImpl(
         imageUri: Uri,
         forceDemo: Boolean
     ): Result<MealVisionAnalysis> = runCatching {
-        val compressed = imageCompressor.compressForUpload(imageUri, maxDimensionPx = 1024)
-        val effectiveKey = resolveEffectiveApiKey()
+        val compressed = imageCompressor.compressForUpload(
+            sourceUri = imageUri,
+            maxDimensionPx = 768,
+            jpegQuality = 78
+        )
+        val profile = userPreferencesRepository.observeUserProfile().first()
+        val effectiveKey = profile.geminiApiKey.trim().ifBlank { buildConfigApiKey.trim() }
 
         if (forceDemo || effectiveKey.isBlank()) {
             delay(850)
@@ -47,8 +53,11 @@ class MealVisionRepositoryImpl(
             )
         }
 
+        val speedMode = profile.aiSpeedMode
+        val activeModel = speedMode.modelId
+
         val request = CreateInteractionRequest(
-            model = modelName,
+            model = activeModel,
             store = false,
             systemInstruction = GeminiVisionParser.SYSTEM_PROMPT,
             input = listOf(
@@ -57,7 +66,7 @@ class MealVisionRepositoryImpl(
                     content = listOf(
                         InteractionContentBlock(
                             type = "text",
-                            text = "Identify every food item in this meal photo and estimate grams, macros, and key micronutrients."
+                            text = "Identify each food item in this meal photo with grams, macros, and top 5-8 key micronutrients."
                         ),
                         InteractionContentBlock(
                             type = "image",
@@ -66,6 +75,9 @@ class MealVisionRepositoryImpl(
                         )
                     )
                 )
+            ),
+            generationConfig = InteractionGenerationConfig(
+                thinkingLevel = speedMode.thinkingLevel
             ),
             responseFormat = TextResponseFormat(
                 type = "text",
@@ -81,7 +93,7 @@ class MealVisionRepositoryImpl(
         GeminiVisionParser.parseMealVisionJson(
             rawJson = rawOutput,
             photoUri = compressed.savedFileUri,
-            modelUsed = modelName,
+            modelUsed = "$activeModel (${speedMode.thinkingLevel} thinking)",
             isDemo = false
         )
     }

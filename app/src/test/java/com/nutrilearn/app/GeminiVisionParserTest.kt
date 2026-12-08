@@ -4,6 +4,7 @@ import com.nutrilearn.app.data.remote.gemini.CreateInteractionRequest
 import com.nutrilearn.app.data.remote.gemini.GeminiMealSuggestionParser
 import com.nutrilearn.app.data.remote.gemini.GeminiVisionParser
 import com.nutrilearn.app.data.remote.gemini.InteractionContentBlock
+import com.nutrilearn.app.data.remote.gemini.InteractionGenerationConfig
 import com.nutrilearn.app.data.remote.gemini.InteractionResponse
 import com.nutrilearn.app.data.remote.gemini.InteractionStep
 import com.nutrilearn.app.data.remote.gemini.TextResponseFormat
@@ -15,6 +16,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.SocketTimeoutException
 
 class GeminiVisionParserTest {
 
@@ -86,6 +88,7 @@ class GeminiVisionParserTest {
                     )
                 )
             ),
+            generationConfig = InteractionGenerationConfig(thinkingLevel = "low"),
             responseFormat = TextResponseFormat(
                 type = "text",
                 mimeType = "application/json",
@@ -95,6 +98,7 @@ class GeminiVisionParserTest {
 
         val serialized = GeminiVisionParser.wireJson.encodeToString(request)
         assertTrue("v1 input must wrap blocks in user_input step", serialized.contains("\"type\":\"user_input\""))
+        assertTrue("Request must set thinking_level=low", serialized.contains("\"thinking_level\":\"low\""))
         assertFalse("Text block must not serialize null data/mime_type", serialized.contains("\"data\":null"))
         assertFalse("Text block must not serialize null mime_type", serialized.contains("\"mime_type\":null"))
         assertFalse("Image block must not serialize null text", serialized.contains("\"text\":null"))
@@ -104,5 +108,8 @@ class GeminiVisionParserTest {
 
         val visionSchemaStr = GeminiVisionParser.wireJson.encodeToString(GeminiVisionParser.mealVisionJsonSchema)
         assertFalse("Vision schema must not contain additionalProperties", visionSchemaStr.contains("additionalProperties"))
+
+        val timeoutMsg = GeminiVisionParser.formatApiError(SocketTimeoutException("timeout"))
+        assertTrue(timeoutMsg.contains("Ultra-Fast"))
     }
 }

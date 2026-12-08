@@ -53,6 +53,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nutrilearn.app.domain.model.ActivityLevel
+import com.nutrilearn.app.domain.model.AiSpeedMode
 import com.nutrilearn.app.domain.model.BiologicalSex
 import com.nutrilearn.app.domain.model.NutritionGoal
 import com.nutrilearn.app.domain.model.ThemeMode
@@ -368,6 +369,17 @@ fun ProfileScreen(
                             Icon(Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Get Free Key at Google AI Studio")
+                        }
+
+                        Text("AI Speed / Model", style = MaterialTheme.typography.labelLarge)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AiSpeedMode.entries.forEach { mode ->
+                                FilterChip(
+                                    selected = state.profile.aiSpeedMode == mode,
+                                    onClick = { viewModel.updateAiSpeedMode(mode) },
+                                    label = { Text(mode.label) }
+                                )
+                            }
                         }
                     }
                 }

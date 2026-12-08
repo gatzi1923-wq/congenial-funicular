@@ -6,6 +6,7 @@ import com.nutrilearn.app.data.remote.gemini.GeminiInteractionsApi
 import com.nutrilearn.app.data.remote.gemini.GeminiMealSuggestionParser
 import com.nutrilearn.app.data.remote.gemini.GeminiVisionParser
 import com.nutrilearn.app.data.remote.gemini.InteractionContentBlock
+import com.nutrilearn.app.data.remote.gemini.InteractionGenerationConfig
 import com.nutrilearn.app.data.remote.gemini.InteractionStep
 import com.nutrilearn.app.data.remote.gemini.TextResponseFormat
 import com.nutrilearn.app.domain.model.CompleteMealSuggestion
@@ -31,11 +32,13 @@ class AiMealSuggestionRepositoryImpl(
         preferredSlot: MealSlot,
         userNote: String
     ): Result<List<CompleteMealSuggestion>> = runCatching {
-        val userKey = userPreferencesRepository.observeUserProfile().first().geminiApiKey.trim()
-        val effectiveKey = userKey.ifBlank { buildConfigApiKey.trim() }
+        val profile = userPreferencesRepository.observeUserProfile().first()
+        val effectiveKey = profile.geminiApiKey.trim().ifBlank { buildConfigApiKey.trim() }
         if (effectiveKey.isBlank()) {
             throw MissingGeminiApiKeyException()
         }
+
+        val speedMode = profile.aiSpeedMode
 
         val prompt = GeminiMealSuggestionParser.buildUserPrompt(
             summary = summary,
@@ -46,7 +49,7 @@ class AiMealSuggestionRepositoryImpl(
         )
 
         val request = CreateInteractionRequest(
-            model = modelName,
+            model = speedMode.modelId,
             store = false,
             systemInstruction = GeminiMealSuggestionParser.SYSTEM_PROMPT,
             input = listOf(
@@ -56,6 +59,9 @@ class AiMealSuggestionRepositoryImpl(
                         InteractionContentBlock(type = "text", text = prompt)
                     )
                 )
+            ),
+            generationConfig = InteractionGenerationConfig(
+                thinkingLevel = speedMode.thinkingLevel
             ),
             responseFormat = TextResponseFormat(
                 type = "text",

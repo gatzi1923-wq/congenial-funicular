@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.nutrilearn.app.domain.model.ActivityLevel
+import com.nutrilearn.app.domain.model.AiSpeedMode
 import com.nutrilearn.app.domain.model.BiologicalSex
 import com.nutrilearn.app.domain.model.NutritionGoal
 import com.nutrilearn.app.domain.model.ThemeMode
@@ -36,6 +37,7 @@ class UserPreferencesDataStore(context: Context) {
         val DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
         val FORCE_DEMO_VISION = booleanPreferencesKey("force_demo_vision")
         val GEMINI_API_KEY = stringPreferencesKey("gemini_api_key")
+        val AI_SPEED_MODE = stringPreferencesKey("ai_speed_mode")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
@@ -60,6 +62,9 @@ class UserPreferencesDataStore(context: Context) {
             useDynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: true,
             forceDemoVision = prefs[Keys.FORCE_DEMO_VISION] ?: false,
             geminiApiKey = prefs[Keys.GEMINI_API_KEY] ?: "",
+            aiSpeedMode = prefs[Keys.AI_SPEED_MODE]
+                ?.let { runCatching { AiSpeedMode.valueOf(it) }.getOrNull() }
+                ?: AiSpeedMode.BALANCED,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false
         )
     }
@@ -77,6 +82,7 @@ class UserPreferencesDataStore(context: Context) {
             prefs[Keys.DYNAMIC_COLOR] = profile.useDynamicColor
             prefs[Keys.FORCE_DEMO_VISION] = profile.forceDemoVision
             prefs[Keys.GEMINI_API_KEY] = profile.geminiApiKey
+            prefs[Keys.AI_SPEED_MODE] = profile.aiSpeedMode.name
             prefs[Keys.ONBOARDING_COMPLETED] = profile.onboardingCompleted
         }
     }
@@ -97,6 +103,12 @@ class UserPreferencesDataStore(context: Context) {
     suspend fun updateGeminiApiKey(apiKey: String) {
         dataStore.edit { prefs ->
             prefs[Keys.GEMINI_API_KEY] = apiKey.trim()
+        }
+    }
+
+    suspend fun updateAiSpeedMode(mode: AiSpeedMode) {
+        dataStore.edit { prefs ->
+            prefs[Keys.AI_SPEED_MODE] = mode.name
         }
     }
 }
