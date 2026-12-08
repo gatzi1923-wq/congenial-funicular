@@ -1,5 +1,7 @@
 package com.nutrilearn.app.ui.profile
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -16,9 +18,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -46,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -54,6 +60,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nutrilearn.app.domain.i18n.localizedLabel
+import com.nutrilearn.app.domain.i18n.t
 import com.nutrilearn.app.domain.model.ActivityLevel
 import com.nutrilearn.app.domain.model.AiSpeedMode
 import com.nutrilearn.app.domain.model.AppLanguage
@@ -62,6 +69,9 @@ import com.nutrilearn.app.domain.model.NutritionGoal
 import com.nutrilearn.app.domain.model.ThemeMode
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -89,6 +99,43 @@ fun ProfileScreen(
     var apiKeyInput by remember(state.profile.geminiApiKey) { mutableStateOf(state.profile.geminiApiKey) }
     var showApiKey by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportBackup { json ->
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(json.toByteArray(Charsets.UTF_8))
+                        out.flush()
+                    } ?: error("Unable to open destination file")
+                }
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    ?: error("Unable to read selected file")
+            }.fold(
+                onSuccess = { rawJson -> viewModel.importBackup(rawJson) },
+                onFailure = { err ->
+                    viewModel.showMessage(
+                        lang.t(
+                            "Could not read file: ${err.localizedMessage ?: "error"}",
+                            "Datei konnte nicht gelesen werden: ${err.localizedMessage ?: "Fehler"}"
+                        )
+                    )
+                }
+            )
+        }
+    }
 
     LaunchedEffect(state.snackbarMessage) {
         val msg = state.snackbarMessage
@@ -512,6 +559,58 @@ fun ProfileScreen(
                                 enabled = state.isLiveGeminiConfigured,
                                 onCheckedChange = viewModel::updateForceDemoVision
                             )
+                        }
+                    }
+                }
+            }
+
+            // JSON Backup & Restore Card
+            item(key = "backup_restore") {
+                Card(shape = RoundedCornerShape(18.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Filled.SaveAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text(tr("Backup & Restore (JSON)", "Backup & Wiederherstellen (JSON)"), style = MaterialTheme.typography.titleMedium)
+                        }
+                        Text(
+                            text = tr(
+                                "Export all your logged meals, custom foods, scanned barcodes, targets, and learning progress to a portable JSON file (your Gemini API key is excluded for safety and preserved on restore).",
+                                "Exportiere alle erfassten Mahlzeiten, eigenen Lebensmittel, gescannten Barcodes, Tagesziele und Lernfortschritte als JSON-Datei (dein Gemini API-Schlüssel wird aus Sicherheitsgründen nicht exportiert und beim Import erhalten)."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = {
+                                    exportBackupLauncher.launch("nutrilearn-backup-${LocalDate.now()}.json")
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Filled.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(tr("Export", "Exportieren"))
+                            }
+                            FilledTonalButton(
+                                onClick = {
+                                    importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Filled.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(tr("Restore", "Importieren"))
+                            }
                         }
                     }
                 }

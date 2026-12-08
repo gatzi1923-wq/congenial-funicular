@@ -7,6 +7,7 @@ import com.nutrilearn.app.data.remote.gemini.GeminiInteractionsApi
 import com.nutrilearn.app.data.remote.gemini.ImageCompressor
 import com.nutrilearn.app.data.remote.openfoodfacts.OpenFoodFactsApi
 import com.nutrilearn.app.data.repository.AiMealSuggestionRepositoryImpl
+import com.nutrilearn.app.data.repository.BackupRepositoryImpl
 import com.nutrilearn.app.data.repository.BarcodeRepositoryImpl
 import com.nutrilearn.app.data.repository.FoodRepositoryImpl
 import com.nutrilearn.app.data.repository.LearningRepositoryImpl
@@ -14,6 +15,7 @@ import com.nutrilearn.app.data.repository.MealLogRepositoryImpl
 import com.nutrilearn.app.data.repository.MealVisionRepositoryImpl
 import com.nutrilearn.app.data.repository.UserPreferencesRepositoryImpl
 import com.nutrilearn.app.domain.repository.AiMealSuggestionRepository
+import com.nutrilearn.app.domain.repository.BackupRepository
 import com.nutrilearn.app.domain.repository.BarcodeRepository
 import com.nutrilearn.app.domain.repository.FoodRepository
 import com.nutrilearn.app.domain.repository.LearningRepository
@@ -129,6 +131,18 @@ class AppContainer(context: Context) {
             dataStore = userPreferencesDataStore,
             mealLogRepository = mealLogRepository,
             onLanguageChanged = { NutriLearnWidgetUpdater.updateAll(appContext) }
+        )
+    }
+
+    val backupRepository: BackupRepository by lazy {
+        BackupRepositoryImpl(
+            mealLogDao = database.mealLogDao(),
+            foodDao = database.foodDao(),
+            scannedProductDao = database.scannedProductDao(),
+            dailyTargetDao = database.dailyTargetDao(),
+            learningProgressDao = database.learningProgressDao(),
+            userPreferencesRepository = userPreferencesRepository,
+            onRestored = { NutriLearnWidgetUpdater.updateAll(appContext) }
         )
     }
 }

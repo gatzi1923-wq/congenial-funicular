@@ -11,6 +11,7 @@ import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.DailyTargets
 import com.nutrilearn.app.domain.model.ThemeMode
 import com.nutrilearn.app.domain.model.UserProfile
+import com.nutrilearn.app.domain.repository.BackupRepository
 import com.nutrilearn.app.domain.repository.LearningRepository
 import com.nutrilearn.app.domain.repository.MealLogRepository
 import com.nutrilearn.app.domain.repository.MealVisionRepository
@@ -35,7 +36,8 @@ class ProfileViewModel(
     private val userPreferencesRepository: UserPreferencesRepository,
     private val mealLogRepository: MealLogRepository,
     private val learningRepository: LearningRepository,
-    private val mealVisionRepository: MealVisionRepository
+    private val mealVisionRepository: MealVisionRepository,
+    private val backupRepository: BackupRepository
 ) : ViewModel() {
 
     private val snackbar = MutableStateFlow<String?>(null)
@@ -145,6 +147,60 @@ class ProfileViewModel(
         }
     }
 
+    fun exportBackup(onWrite: suspend (String) -> Unit) {
+        viewModelScope.launch {
+            val lang = uiState.value.profile.language
+            backupRepository.exportBackupJson().fold(
+                onSuccess = { json ->
+                    runCatching { onWrite(json) }.fold(
+                        onSuccess = {
+                            snackbar.value = lang.t(
+                                "Backup exported successfully!",
+                                "Backup erfolgreich exportiert!"
+                            )
+                        },
+                        onFailure = { err ->
+                            snackbar.value = lang.t(
+                                "Could not write backup file: ${err.localizedMessage ?: "error"}",
+                                "Backup-Datei konnte nicht gespeichert werden: ${err.localizedMessage ?: "Fehler"}"
+                            )
+                        }
+                    )
+                },
+                onFailure = { err ->
+                    snackbar.value = lang.t(
+                        "Export failed: ${err.localizedMessage ?: "error"}",
+                        "Export fehlgeschlagen: ${err.localizedMessage ?: "Fehler"}"
+                    )
+                }
+            )
+        }
+    }
+
+    fun importBackup(rawJson: String) {
+        viewModelScope.launch {
+            val lang = uiState.value.profile.language
+            backupRepository.importBackupJson(rawJson).fold(
+                onSuccess = { summary ->
+                    snackbar.value = lang.t(
+                        "Restored ${summary.mealsRestored} meals, ${summary.customFoodsRestored} custom foods & ${summary.masteredNutrientsCount} mastered nutrients!",
+                        "Wiederhergestellt: ${summary.mealsRestored} Mahlzeiten, ${summary.customFoodsRestored} eigene Lebensmittel & ${summary.masteredNutrientsCount} gemeisterte Nährstoffe!"
+                    )
+                },
+                onFailure = { err ->
+                    snackbar.value = lang.t(
+                        "Invalid backup file: ${err.localizedMessage ?: "could not parse JSON"}",
+                        "Ungültige Backup-Datei: ${err.localizedMessage ?: "JSON konnte nicht gelesen werden"}"
+                    )
+                }
+            )
+        }
+    }
+
+    fun showMessage(message: String) {
+        snackbar.value = message
+    }
+
     fun consumeSnackbar() {
         snackbar.value = null
     }
@@ -153,7 +209,8 @@ class ProfileViewModel(
         private val userPreferencesRepository: UserPreferencesRepository,
         private val mealLogRepository: MealLogRepository,
         private val learningRepository: LearningRepository,
-        private val mealVisionRepository: MealVisionRepository
+        private val mealVisionRepository: MealVisionRepository,
+        private val backupRepository: BackupRepository
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -161,7 +218,8 @@ class ProfileViewModel(
                 userPreferencesRepository,
                 mealLogRepository,
                 learningRepository,
-                mealVisionRepository
+                mealVisionRepository,
+                backupRepository
             ) as T
     }
 }

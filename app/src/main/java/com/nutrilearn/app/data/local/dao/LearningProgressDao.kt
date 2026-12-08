@@ -13,6 +13,9 @@ interface LearningProgressDao {
     @Query("SELECT * FROM nutrient_progress")
     fun observeAll(): Flow<List<NutrientProgressEntity>>
 
+    @Query("SELECT * FROM nutrient_progress")
+    suspend fun getAllSnapshot(): List<NutrientProgressEntity>
+
     @Query("SELECT * FROM nutrient_progress WHERE nutrientType = :type LIMIT 1")
     suspend fun get(type: NutrientType): NutrientProgressEntity?
 
