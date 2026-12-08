@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nutrilearn.app.domain.model.FoodItem
 import com.nutrilearn.app.ui.components.NutrientFormatters
+import com.nutrilearn.app.ui.components.NutrientTrendSparkline
 import com.nutrilearn.app.ui.components.color
 import com.nutrilearn.app.ui.logfood.PortionLogSheet
 import com.nutrilearn.app.ui.theme.StatusLowColor
@@ -190,6 +191,75 @@ fun NutrientDetailScreen(
                                             .clip(RoundedCornerShape(999.dp))
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 14-Day Personal Trend Card
+            state.trend14Day?.let { trend ->
+                item(key = "trend_14d") {
+                    val riskColor = trend.riskLevel.color()
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "14-Day Personal Trend",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = riskColor.copy(alpha = 0.16f)
+                                ) {
+                                    Text(
+                                        text = if (trend.qualifiedDaysCount > 0) {
+                                            "${trend.adjustedAveragePercent.roundToInt()}% avg • ${trend.riskLevel.label}"
+                                        } else {
+                                            trend.riskLevel.label
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = riskColor,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            NutrientTrendSparkline(
+                                points = trend.dailyPoints,
+                                height = 40.dp
+                            )
+                            Text(
+                                text = trend.summaryReason,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${trend.storageProfile.label}: ${trend.storageProfile.shortNote}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            trend.contextNote?.let { note ->
+                                Text(
+                                    text = note,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
                             }
                         }
                     }

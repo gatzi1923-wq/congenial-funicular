@@ -1,0 +1,545 @@
+package com.nutrilearn.app.ui.trends
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.HealthAndSafety
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nutrilearn.app.domain.model.DeficiencyRiskLevel
+import com.nutrilearn.app.domain.model.LongTermNutritionReport
+import com.nutrilearn.app.domain.model.NutrientTrendReport
+import com.nutrilearn.app.domain.model.NutrientType
+import com.nutrilearn.app.domain.model.TrendWindow
+import com.nutrilearn.app.ui.components.NutrientFormatters
+import com.nutrilearn.app.ui.components.NutrientTrendSparkline
+import com.nutrilearn.app.ui.components.color
+import com.nutrilearn.app.ui.theme.StatusHighColor
+import com.nutrilearn.app.ui.theme.StatusLowColor
+import com.nutrilearn.app.ui.theme.StatusOptimalColor
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TrendsScreen(
+    viewModel: TrendsViewModel,
+    onOpenNutrient: (NutrientType) -> Unit,
+    onOpenSmartMeals: () -> Unit
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val report = state.report
+    val filteredReports = remember(report.nutrientReports, state.selectedFilter) {
+        report.nutrientReports.filter { filterMatches(state.selectedFilter, it.riskLevel) }
+    }
+    var expandedTypes by remember { mutableStateOf(setOf<NutrientType>()) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.ShowChart,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Long-Term Trends", fontWeight = FontWeight.Bold)
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Window Selector (7d / 14d / 30d)
+            item(key = "window_selector") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TrendWindow.entries.forEach { window ->
+                        FilterChip(
+                            selected = state.selectedWindow == window,
+                            onClick = { viewModel.selectWindow(window) },
+                            label = { Text(window.label) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            // Summary / Baseline Card
+            item(key = "summary_card") {
+                TrendsSummaryCard(
+                    report = report,
+                    onOpenSmartMeals = onOpenSmartMeals
+                )
+            }
+
+            // Risk Filter Chips (only meaningful once baseline exists)
+            if (report.hasBaseline) {
+                item(key = "risk_filters") {
+                    val atRiskCount = report.highRiskNutrients.size + report.persistentDeficitNutrients.size
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(TrendRiskFilter.entries) { filter ->
+                            val count = when (filter) {
+                                TrendRiskFilter.ALL -> report.nutrientReports.size
+                                TrendRiskFilter.AT_RISK -> atRiskCount
+                                TrendRiskFilter.WATCH -> report.watchCount
+                                TrendRiskFilter.HEALTHY -> report.healthyCount
+                            }
+                            FilterChip(
+                                selected = state.selectedFilter == filter,
+                                onClick = { viewModel.selectFilter(filter) },
+                                label = { Text("${filter.label} ($count)") }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Legend for sparkline bars
+            item(key = "sparkline_legend") {
+                Text(
+                    text = "Dashed line = 70% RDA adequacy • Muted dots = skipped/incomplete days",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (filteredReports.isEmpty()) {
+                item(key = "empty_filter") {
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        )
+                    ) {
+                        Text(
+                            text = "No micronutrients in this category for the past ${report.window.label.lowercase()}.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                }
+            } else {
+                items(filteredReports, key = { "trend_${it.type.name}" }) { item ->
+                    val isExpanded = item.type in expandedTypes
+                    NutrientTrendCard(
+                        trend = item,
+                        deficiencySigns = state.deficiencySignsByType[item.type].orEmpty(),
+                        isExpanded = isExpanded,
+                        onToggleExpand = {
+                            expandedTypes = if (isExpanded) {
+                                expandedTypes - item.type
+                            } else {
+                                expandedTypes + item.type
+                            }
+                        },
+                        onOpenNutrient = { onOpenNutrient(item.type) },
+                        onOpenSmartMeals = onOpenSmartMeals
+                    )
+                }
+            }
+
+            // Medical / Dietary Pattern Disclaimer
+            item(key = "disclaimer") {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = "Dietary Pattern Insight (Not a Medical Diagnosis): Trends track logged food intake across full days and adjust for water-soluble vs. stored reserves. Factors like sunlight (Vitamin D), supplements, and individual absorption affect true blood levels—consult a doctor for lab testing if a deficit persists.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrendsSummaryCard(
+    report: LongTermNutritionReport,
+    onOpenSmartMeals: () -> Unit
+) {
+    val atRiskCount = report.highRiskNutrients.size + report.persistentDeficitNutrients.size
+    val containerColor = when {
+        !report.hasBaseline -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+        report.highRiskNutrients.isNotEmpty() -> StatusHighColor.copy(alpha = 0.12f)
+        report.persistentDeficitNutrients.isNotEmpty() -> StatusLowColor.copy(alpha = 0.14f)
+        else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+    }
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = containerColor)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.HealthAndSafety,
+                    contentDescription = null,
+                    tint = when {
+                        !report.hasBaseline -> MaterialTheme.colorScheme.secondary
+                        report.highRiskNutrients.isNotEmpty() -> StatusHighColor
+                        report.persistentDeficitNutrients.isNotEmpty() -> StatusLowColor
+                        else -> StatusOptimalColor
+                    }
+                )
+                Text(
+                    text = when {
+                        !report.hasBaseline -> "Collecting Baseline (${report.qualifiedDaysCount}/${report.minRequiredDays} Full Days)"
+                        atRiskCount > 0 -> "$atRiskCount Chronic Shortfall${if (atRiskCount == 1) "" else "s"} Detected"
+                        else -> "Strong ${report.window.label} Micronutrient Trend"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            if (!report.hasBaseline) {
+                LinearProgressIndicator(
+                    progress = { (report.qualifiedDaysCount.toFloat() / report.minRequiredDays.toFloat()).coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                )
+                Text(
+                    text = "Log at least ${report.minRequiredDays} full days (>= 40% of your calorie target) in the last ${report.window.label.lowercase()} so NutriLearn can reliably distinguish genuine multi-day shortfalls from skipped days.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Text(
+                    text = "Analyzed ${report.qualifiedDaysCount} full tracked days" +
+                        if (report.skippedIncompleteDays > 0) " (${report.skippedIncompleteDays} incomplete/unlogged days ignored)." else ".",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SummaryStatPill(
+                        label = "At Risk",
+                        count = atRiskCount,
+                        tint = if (atRiskCount > 0) StatusHighColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    SummaryStatPill(
+                        label = "Watch",
+                        count = report.watchCount,
+                        tint = StatusLowColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                    SummaryStatPill(
+                        label = "Healthy",
+                        count = report.healthyCount,
+                        tint = StatusOptimalColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                if (atRiskCount > 0) {
+                    Button(
+                        onClick = onOpenSmartMeals,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Suggest Meals Prioritizing Chronic Gaps")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryStatPill(
+    label: String,
+    count: Int,
+    tint: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = tint
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun NutrientTrendCard(
+    trend: NutrientTrendReport,
+    deficiencySigns: List<String>,
+    isExpanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onOpenNutrient: () -> Unit,
+    onOpenSmartMeals: () -> Unit
+) {
+    val riskColor = trend.riskLevel.color()
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggleExpand),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (trend.isChronicShortfall) {
+                riskColor.copy(alpha = 0.08f)
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+            }
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = trend.type.displayName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = if (trend.qualifiedDaysCount > 0) {
+                            "${NutrientFormatters.formatNumber(trend.averageConsumed)} / ${NutrientFormatters.formatNumber(trend.targetRda)} ${trend.type.unit.symbol} daily avg"
+                        } else {
+                            "No full days logged yet"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = riskColor.copy(alpha = 0.16f)
+                    ) {
+                        Text(
+                            text = if (trend.qualifiedDaysCount > 0) {
+                                "${trend.adjustedAveragePercent.roundToInt()}% • ${trend.riskLevel.label}"
+                            } else {
+                                trend.riskLevel.label
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = riskColor,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                    Icon(
+                        imageVector = if (isExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = if (isExpanded) "Collapse" else "Expand",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Multi-day bar sparkline
+            NutrientTrendSparkline(
+                points = trend.dailyPoints,
+                height = 40.dp
+            )
+
+            Text(
+                text = trend.summaryReason,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            AnimatedVisibility(visible = isExpanded) {
+                Column(
+                    modifier = Modifier.padding(top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = trend.storageProfile.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = trend.storageProfile.shortNote,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    trend.contextNote?.let { note ->
+                        Text(
+                            text = note,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+
+                    if (trend.isChronicShortfall && deficiencySigns.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Possible signs of prolonged deficiency:",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = riskColor
+                            )
+                            deficiencySigns.take(3).forEach { sign ->
+                                Text(
+                                    text = "• $sign",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilledTonalButton(
+                            onClick = onOpenNutrient,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Learn & Foods")
+                        }
+                        if (trend.isChronicShortfall) {
+                            OutlinedButton(
+                                onClick = onOpenSmartMeals,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Fill Gaps")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

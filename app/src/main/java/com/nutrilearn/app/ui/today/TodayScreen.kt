@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.nutrilearn.app.domain.model.DeficiencyRiskLevel
 import com.nutrilearn.app.domain.model.MealLogEntry
 import com.nutrilearn.app.domain.model.NutrientCategory
 import com.nutrilearn.app.domain.model.NutrientStatus
@@ -62,6 +64,8 @@ import com.nutrilearn.app.ui.components.NutrientFormatters
 import com.nutrilearn.app.ui.theme.CarbsAccent
 import com.nutrilearn.app.ui.theme.FatAccent
 import com.nutrilearn.app.ui.theme.ProteinAccent
+import com.nutrilearn.app.ui.theme.StatusHighColor
+import com.nutrilearn.app.ui.theme.StatusLowColor
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,7 +76,8 @@ fun TodayScreen(
     onSuggestionsTriggerConsumed: () -> Unit = {},
     onNutrientClick: (NutrientType) -> Unit,
     onQuickLogClick: () -> Unit,
-    onOpenProfile: () -> Unit
+    onOpenProfile: () -> Unit,
+    onOpenTrends: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val summary = state.summary
@@ -204,6 +209,58 @@ fun TodayScreen(
                 }
             }
 
+            if (state.chronicShortfalls.isNotEmpty()) {
+                item(key = "chronic_gap_alert") {
+                    val hasHighRisk = state.chronicShortfalls.any { it.riskLevel == DeficiencyRiskLevel.HIGH_RISK }
+                    val accent = if (hasHighRisk) StatusHighColor else StatusLowColor
+                    val topSummary = state.chronicShortfalls.take(3).joinToString(" • ") {
+                        "${it.type.shortCode} ${it.adjustedAveragePercent.roundToInt()}% avg"
+                    }
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = accent.copy(alpha = 0.12f))
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.HealthAndSafety,
+                                    contentDescription = null,
+                                    tint = accent
+                                )
+                                Text(
+                                    text = "14-Day Chronic Shortfall Alert (${state.chronicShortfalls.size})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accent
+                                )
+                            }
+                            Text(
+                                text = topSummary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            FilledTonalButton(
+                                onClick = onOpenTrends,
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Inspect Long-Term Trends")
+                            }
+                        }
+                    }
+                }
+            }
+
             item(key = "smart_meal_suggester") {
                 val sug = state.mealSuggestionResult
                 Card(
@@ -238,6 +295,9 @@ fun TodayScreen(
                         }
                         val detailText = buildString {
                             append("${sug.missingNutrients.size} missing micronutrients today")
+                            if (state.chronicShortfalls.isNotEmpty()) {
+                                append(" • Boosting ${state.chronicShortfalls.size} chronic 14d gap${if (state.chronicShortfalls.size == 1) "" else "s"}")
+                            }
                             if (sug.avoidedHighNutrients.isNotEmpty()) {
                                 append(" • Protecting ${sug.avoidedHighNutrients.joinToString(", ") { it.shortCode }}")
                             }

@@ -12,6 +12,9 @@ interface MealLogDao {
     @Query("SELECT * FROM meal_logs WHERE epochDay = :epochDay ORDER BY loggedAtMillis DESC")
     fun observeForDay(epochDay: Long): Flow<List<MealLogEntity>>
 
+    @Query("SELECT * FROM meal_logs WHERE epochDay BETWEEN :startEpochDay AND :endEpochDay ORDER BY epochDay ASC, loggedAtMillis ASC")
+    fun observeForDayRange(startEpochDay: Long, endEpochDay: Long): Flow<List<MealLogEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entity: MealLogEntity): Long
 

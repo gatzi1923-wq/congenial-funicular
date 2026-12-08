@@ -122,7 +122,8 @@ vitamin_a_mcg, vitamin_b1_mg, vitamin_b2_mg, vitamin_b3_mg, vitamin_b5_mg, vitam
         missingNutrients: List<NutrientType>,
         avoidedHighNutrients: List<NutrientType>,
         preferredSlot: MealSlot,
-        userNote: String
+        userNote: String,
+        chronicDeficitNutrients: List<NutrientType> = emptyList()
     ): String = buildString {
         val remKcal = (summary.targets.kcal - summary.totals.kcal).coerceAtLeast(250.0).roundToInt()
         val remP = (summary.targets.proteinG - summary.totals.proteinG).coerceAtLeast(15.0).roundToInt()
@@ -148,6 +149,16 @@ vitamin_a_mcg, vitamin_b1_mg, vitamin_b2_mg, vitamin_b3_mg, vitamin_b5_mg, vitam
                     "- ${type.displayName}: need ~${String.format(Locale.US, "%.1f", remaining)} ${type.unit.symbol} more " +
                         "(currently ${intake?.percentOfRda?.roundToInt() ?: 0}% RDA)"
                 )
+            }
+        }
+        if (chronicDeficitNutrients.isNotEmpty()) {
+            val safeChronic = chronicDeficitNutrients.filter { it !in avoidedHighNutrients }
+            if (safeChronic.isNotEmpty()) {
+                appendLine()
+                appendLine("CHRONIC 14-DAY SHORTFALLS (give extra priority to these alongside today's missing nutrients without neglecting today's gaps):")
+                safeChronic.take(8).forEach { type ->
+                    appendLine("- ${type.displayName} (consistently low over recent weeks)")
+                }
             }
         }
         appendLine()

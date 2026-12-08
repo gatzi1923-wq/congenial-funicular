@@ -15,6 +15,7 @@ interface AiMealSuggestionRepository {
         missingNutrients: List<NutrientType>,
         avoidedHighNutrients: List<NutrientType>,
         preferredSlot: MealSlot,
-        userNote: String = ""
+        userNote: String = "",
+        chronicDeficitNutrients: List<NutrientType> = emptyList()
     ): Result<List<CompleteMealSuggestion>>
 }

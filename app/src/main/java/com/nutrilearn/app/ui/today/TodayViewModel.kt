@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.nutrilearn.app.data.remote.gemini.GeminiVisionParser
+import com.nutrilearn.app.domain.calculator.LongTermNutrientAnalyzer
 import com.nutrilearn.app.domain.calculator.MealSuggestionEngine
 import com.nutrilearn.app.domain.calculator.NutritionCalculator
 import com.nutrilearn.app.domain.model.CompleteMealSuggestion
@@ -13,6 +14,8 @@ import com.nutrilearn.app.domain.model.MealLogEntry
 import com.nutrilearn.app.domain.model.MealSlot
 import com.nutrilearn.app.domain.model.MealSuggestionResult
 import com.nutrilearn.app.domain.model.NutrientStatus
+import com.nutrilearn.app.domain.model.NutrientTrendReport
+import com.nutrilearn.app.domain.model.TrendWindow
 import com.nutrilearn.app.domain.repository.AiMealSuggestionRepository
 import com.nutrilearn.app.domain.repository.FoodRepository
 import com.nutrilearn.app.domain.repository.MealLogRepository
@@ -27,6 +30,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 data class AiMealSuggestionState(
     val isLoading: Boolean = false,
@@ -38,6 +42,7 @@ data class TodayUiState(
     val selectedEpochDay: Long,
     val summary: DailyNutritionSummary,
     val statusFilter: NutrientStatus? = null,
+    val chronicShortfalls: List<NutrientTrendReport> = emptyList(),
     val mealSuggestionResult: MealSuggestionResult = MealSuggestionResult(
         missingNutrients = emptyList(),
         avoidedHighNutrients = emptyList(),
@@ -74,22 +79,42 @@ class TodayViewModel(
         NutritionCalculator.aggregateDay(epochDay, entries, targets)
     }
 
+    private val chronicShortfallsFlow = selectedDayStore.selectedEpochDay.flatMapLatest { selectedDay ->
+        val endDay = maxOf(selectedDay, LocalDate.now().toEpochDay())
+        val startDay = endDay - (TrendWindow.DAYS_14.days - 1)
+        combine(
+            mealLogRepository.observeMealsForRange(startDay, endDay),
+            mealLogRepository.observeDailyTargets()
+        ) { rangeEntries, targets ->
+            val report = LongTermNutrientAnalyzer.analyze(
+                window = TrendWindow.DAYS_14,
+                endEpochDay = endDay,
+                entries = rangeEntries,
+                targets = targets
+            )
+            report.highRiskNutrients + report.persistentDeficitNutrients
+        }
+    }
+
     private val baseFlow = combine(
         summaryFlow,
         foodRepository.observeAllFoods(),
         statusFilter,
-        userPreferencesRepository.observeUserProfile()
-    ) { summary, allFoods, filter, profile ->
+        userPreferencesRepository.observeUserProfile(),
+        chronicShortfallsFlow
+    ) { summary, allFoods, filter, profile, chronicShortfalls ->
         val suggestions = MealSuggestionEngine.suggestCompleteMeals(
             summary = summary,
             availableFoods = allFoods,
-            maxResults = 4
+            maxResults = 4,
+            chronicDeficitNutrients = chronicShortfalls.map { it.type }.toSet()
         )
         val hasGemini = profile.geminiApiKey.isNotBlank() || mealVisionRepository.isBuildApiConfigured()
         TodayUiState(
             selectedEpochDay = summary.epochDay,
             summary = summary,
             statusFilter = filter,
+            chronicShortfalls = chronicShortfalls,
             mealSuggestionResult = suggestions,
             isGeminiConfigured = hasGemini
         )
@@ -143,7 +168,8 @@ class TodayViewModel(
                 missingNutrients = result.missingNutrients,
                 avoidedHighNutrients = result.avoidedHighNutrients,
                 preferredSlot = preferredSlot,
-                userNote = userNote
+                userNote = userNote,
+                chronicDeficitNutrients = current.chronicShortfalls.map { it.type }
             )
             generated.fold(
                 onSuccess = { meals ->

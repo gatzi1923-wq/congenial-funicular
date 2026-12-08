@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 
 interface MealLogRepository {
     fun observeMealsForDay(epochDay: Long): Flow<List<MealLogEntry>>
+    fun observeMealsForRange(startEpochDay: Long, endEpochDay: Long): Flow<List<MealLogEntry>>
     suspend fun logMeal(entry: MealLogEntry): Long
     suspend fun logMeals(entries: List<MealLogEntry>)
     suspend fun deleteMeal(entryId: Long)

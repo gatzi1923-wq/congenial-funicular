@@ -3,13 +3,16 @@ package com.nutrilearn.app.ui.learn
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.nutrilearn.app.domain.calculator.LongTermNutrientAnalyzer
 import com.nutrilearn.app.domain.calculator.NutritionCalculator
 import com.nutrilearn.app.domain.model.FoodItem
 import com.nutrilearn.app.domain.model.MealLogEntry
 import com.nutrilearn.app.domain.model.MealSlot
 import com.nutrilearn.app.domain.model.MicronutrientIntake
 import com.nutrilearn.app.domain.model.NutrientArticle
+import com.nutrilearn.app.domain.model.NutrientTrendReport
 import com.nutrilearn.app.domain.model.NutrientType
+import com.nutrilearn.app.domain.model.TrendWindow
 import com.nutrilearn.app.domain.repository.FoodRepository
 import com.nutrilearn.app.domain.repository.LearningRepository
 import com.nutrilearn.app.domain.repository.MealLogRepository
@@ -22,11 +25,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 data class NutrientDetailUiState(
     val article: NutrientArticle,
     val isMastered: Boolean = false,
     val todayIntake: MicronutrientIntake? = null,
+    val trend14Day: NutrientTrendReport? = null,
     val topFoods: List<FoodItem> = emptyList(),
     val snackbarMessage: String? = null
 )
@@ -47,21 +52,44 @@ class NutrientDetailViewModel(
         mealLogRepository.observeMealsForDay(day)
     }
 
-    val uiState: StateFlow<NutrientDetailUiState> = combine(
+    private val trend14DayFlow = selectedDayStore.selectedEpochDay.flatMapLatest { selectedDay ->
+        val endDay = maxOf(selectedDay, LocalDate.now().toEpochDay())
+        val startDay = endDay - (TrendWindow.DAYS_14.days - 1)
+        combine(
+            mealLogRepository.observeMealsForRange(startDay, endDay),
+            mealLogRepository.observeDailyTargets()
+        ) { rangeEntries, targets ->
+            LongTermNutrientAnalyzer.analyze(
+                window = TrendWindow.DAYS_14,
+                endEpochDay = endDay,
+                entries = rangeEntries,
+                targets = targets
+            ).reportFor(nutrientType)
+        }
+    }
+
+    private val baseState = combine(
         learningRepository.observeProgress(),
         entriesForDay,
         mealLogRepository.observeDailyTargets(),
         topFoods,
-        snackbarMessage
-    ) { progressMap, entries, targets, foods, msg ->
+        trend14DayFlow
+    ) { progressMap, entries, targets, foods, trend14Day ->
         val summary = NutritionCalculator.aggregateDay(selectedDayStore.selectedEpochDay.value, entries, targets)
         NutrientDetailUiState(
             article = learningRepository.getArticle(nutrientType),
             isMastered = progressMap[nutrientType]?.isMastered == true,
             todayIntake = summary.statusFor(nutrientType),
-            topFoods = foods,
-            snackbarMessage = msg
+            trend14Day = trend14Day,
+            topFoods = foods
         )
+    }
+
+    val uiState: StateFlow<NutrientDetailUiState> = combine(
+        baseState,
+        snackbarMessage
+    ) { base, msg ->
+        base.copy(snackbarMessage = msg)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),

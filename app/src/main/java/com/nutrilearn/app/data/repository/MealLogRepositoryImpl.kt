@@ -19,6 +19,9 @@ class MealLogRepositoryImpl(
     override fun observeMealsForDay(epochDay: Long): Flow<List<MealLogEntry>> =
         mealLogDao.observeForDay(epochDay).map { list -> list.map { it.toDomain() } }
 
+    override fun observeMealsForRange(startEpochDay: Long, endEpochDay: Long): Flow<List<MealLogEntry>> =
+        mealLogDao.observeForDayRange(startEpochDay, endEpochDay).map { list -> list.map { it.toDomain() } }
+
     override suspend fun logMeal(entry: MealLogEntry): Long {
         val id = mealLogDao.insert(MealLogEntity.fromDomain(entry))
         onDataChanged()

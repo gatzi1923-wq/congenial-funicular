@@ -241,7 +241,8 @@ object MealSuggestionEngine {
     fun suggestCompleteMeals(
         summary: DailyNutritionSummary,
         availableFoods: List<FoodItem>,
-        maxResults: Int = 4
+        maxResults: Int = 4,
+        chronicDeficitNutrients: Set<NutrientType> = emptySet()
     ): MealSuggestionResult {
         val missingNutrients = summary.micronutrientStatuses
             .filter { it.status == NutrientStatus.LOW }
@@ -256,6 +257,8 @@ object MealSuggestionEngine {
                     (intake.type == NutrientType.SODIUM && intake.consumed >= 1955.0)
             }
             .map { it.type }
+
+        val safeChronicDeficits = chronicDeficitNutrients - avoidedHighNutrients.toSet()
 
         if (availableFoods.isEmpty()) {
             return MealSuggestionResult(missingNutrients, avoidedHighNutrients, emptyList())
@@ -275,7 +278,8 @@ object MealSuggestionEngine {
                 missingNutrients = missingNutrients,
                 avoidedHighNutrients = avoidedHighNutrients,
                 remainingKcal = remainingKcal,
-                avoidedRdaCap = STRICT_AVOIDED_RDA_CAP
+                avoidedRdaCap = STRICT_AVOIDED_RDA_CAP,
+                chronicDeficitNutrients = safeChronicDeficits
             )?.let { rawCandidates.add(it) }
         }
 
@@ -285,7 +289,8 @@ object MealSuggestionEngine {
             missingNutrients = missingNutrients,
             avoidedHighNutrients = avoidedHighNutrients,
             remainingKcal = remainingKcal,
-            avoidedRdaCap = STRICT_AVOIDED_RDA_CAP
+            avoidedRdaCap = STRICT_AVOIDED_RDA_CAP,
+            chronicDeficitNutrients = safeChronicDeficits
         )?.let { rawCandidates.add(it) }
 
         // If strict <=12% cap filtered everything (e.g., extreme multi-mineral excess), fall back to <=25%
@@ -298,7 +303,8 @@ object MealSuggestionEngine {
                     missingNutrients = missingNutrients,
                     avoidedHighNutrients = avoidedHighNutrients,
                     remainingKcal = remainingKcal,
-                    avoidedRdaCap = RELAXED_AVOIDED_RDA_CAP
+                    avoidedRdaCap = RELAXED_AVOIDED_RDA_CAP,
+                    chronicDeficitNutrients = safeChronicDeficits
                 )?.let { rawCandidates.add(it) }
             }
             buildDynamicCompleteMeal(
@@ -307,7 +313,8 @@ object MealSuggestionEngine {
                 missingNutrients = missingNutrients,
                 avoidedHighNutrients = avoidedHighNutrients,
                 remainingKcal = remainingKcal,
-                avoidedRdaCap = RELAXED_AVOIDED_RDA_CAP
+                avoidedRdaCap = RELAXED_AVOIDED_RDA_CAP,
+                chronicDeficitNutrients = safeChronicDeficits
             )?.let { rawCandidates.add(it) }
         }
 
@@ -348,7 +355,8 @@ object MealSuggestionEngine {
         missingNutrients: List<NutrientType>,
         avoidedHighNutrients: List<NutrientType>,
         remainingKcal: Double,
-        avoidedRdaCap: Double
+        avoidedRdaCap: Double,
+        chronicDeficitNutrients: Set<NutrientType>
     ): CompleteMealSuggestion? {
         val resolvedCore = mutableListOf<SuggestedMealIngredient>()
         val resolvedOptional = mutableListOf<SuggestedMealIngredient>()
@@ -395,7 +403,8 @@ object MealSuggestionEngine {
             summary = summary,
             missingNutrients = missingNutrients,
             avoidedHighNutrients = avoidedHighNutrients,
-            remainingKcal = remainingKcal
+            remainingKcal = remainingKcal,
+            chronicDeficitNutrients = chronicDeficitNutrients
         )
     }
 
@@ -409,7 +418,8 @@ object MealSuggestionEngine {
         missingNutrients: List<NutrientType>,
         avoidedHighNutrients: List<NutrientType>,
         remainingKcal: Double,
-        avoidedRdaCap: Double
+        avoidedRdaCap: Double,
+        chronicDeficitNutrients: Set<NutrientType>
     ): CompleteMealSuggestion? {
         val targetGaps = missingNutrients.ifEmpty { NutrientType.entries }
 
@@ -450,7 +460,7 @@ object MealSuggestionEngine {
                     )
                 }
                 .maxByOrNull { candidate ->
-                    gapClosureScore(candidate.nutrients, summary, targetGaps)
+                    gapClosureScore(candidate.nutrients, summary, targetGaps, chronicDeficitNutrients)
                 }
         }
 
@@ -505,7 +515,8 @@ object MealSuggestionEngine {
             summary = summary,
             missingNutrients = missingNutrients,
             avoidedHighNutrients = avoidedHighNutrients,
-            remainingKcal = remainingKcal
+            remainingKcal = remainingKcal,
+            chronicDeficitNutrients = chronicDeficitNutrients
         )
     }
 
@@ -545,16 +556,27 @@ object MealSuggestionEngine {
     private fun gapClosureScore(
         mealProfile: NutrientProfile,
         summary: DailyNutritionSummary,
-        missingNutrients: List<NutrientType>
+        missingNutrients: List<NutrientType>,
+        chronicDeficitNutrients: Set<NutrientType> = emptySet()
     ): Double {
         val targets: DailyTargets = summary.targets
-        return missingNutrients.sumOf { type ->
+        val missingSet = missingNutrients.toSet()
+        val todayGapScore = missingNutrients.sumOf { type ->
             val rda = targets.rdaFor(type).coerceAtLeast(0.001)
             val current = summary.totals.amountOf(type)
             val remainingGapFraction = ((rda - current) / rda).coerceIn(0.0, 1.0)
             val mealFraction = (mealProfile.amountOf(type) / rda).coerceAtLeast(0.0)
-            min(mealFraction, remainingGapFraction)
+            val chronicWeight = if (type in chronicDeficitNutrients) 1.65 else 1.0
+            min(mealFraction, remainingGapFraction) * chronicWeight
         }
+        val chronicExtraScore = chronicDeficitNutrients
+            .filter { it !in missingSet }
+            .sumOf { type ->
+                val rda = targets.rdaFor(type).coerceAtLeast(0.001)
+                val mealFraction = (mealProfile.amountOf(type) / rda).coerceIn(0.0, 0.5)
+                mealFraction * 0.30
+            }
+        return todayGapScore + chronicExtraScore
     }
 
     private fun scoreAndPackageMeal(
@@ -568,11 +590,12 @@ object MealSuggestionEngine {
         summary: DailyNutritionSummary,
         missingNutrients: List<NutrientType>,
         avoidedHighNutrients: List<NutrientType>,
-        remainingKcal: Double
+        remainingKcal: Double,
+        chronicDeficitNutrients: Set<NutrientType> = emptySet()
     ): CompleteMealSuggestion {
         val targets = summary.targets
         val gapTargetList = missingNutrients.ifEmpty { NutrientType.entries }
-        val baseScore = gapClosureScore(total, summary, gapTargetList)
+        val baseScore = gapClosureScore(total, summary, gapTargetList, chronicDeficitNutrients)
 
         val covered = gapTargetList.mapNotNull { type ->
             val added = total.amountOf(type)

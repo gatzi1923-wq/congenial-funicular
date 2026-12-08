@@ -30,7 +30,8 @@ class AiMealSuggestionRepositoryImpl(
         missingNutrients: List<NutrientType>,
         avoidedHighNutrients: List<NutrientType>,
         preferredSlot: MealSlot,
-        userNote: String
+        userNote: String,
+        chronicDeficitNutrients: List<NutrientType>
     ): Result<List<CompleteMealSuggestion>> = runCatching {
         val profile = userPreferencesRepository.observeUserProfile().first()
         val effectiveKey = profile.geminiApiKey.trim().ifBlank { buildConfigApiKey.trim() }
@@ -45,7 +46,8 @@ class AiMealSuggestionRepositoryImpl(
             missingNutrients = missingNutrients,
             avoidedHighNutrients = avoidedHighNutrients,
             preferredSlot = preferredSlot,
-            userNote = userNote
+            userNote = userNote,
+            chronicDeficitNutrients = chronicDeficitNutrients
         )
 
         val request = CreateInteractionRequest(

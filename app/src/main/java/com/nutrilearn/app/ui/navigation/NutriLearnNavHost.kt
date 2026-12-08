@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -44,6 +45,8 @@ import com.nutrilearn.app.ui.profile.ProfileScreen
 import com.nutrilearn.app.ui.profile.ProfileViewModel
 import com.nutrilearn.app.ui.today.TodayScreen
 import com.nutrilearn.app.ui.today.TodayViewModel
+import com.nutrilearn.app.ui.trends.TrendsScreen
+import com.nutrilearn.app.ui.trends.TrendsViewModel
 import com.nutrilearn.app.ui.widget.WidgetIntents
 import java.time.LocalDate
 
@@ -53,7 +56,8 @@ private enum class BottomTab(
     val icon: ImageVector
 ) {
     TODAY("today", "Today", Icons.Filled.Today),
-    LOG_FOOD("log_food", "Log Food", Icons.Filled.AddCircle),
+    LOG_FOOD("log_food", "Log", Icons.Filled.AddCircle),
+    TRENDS("trends", "Trends", Icons.Filled.ShowChart),
     LEARN("learn", "Learn", Icons.Filled.MenuBook),
     PROFILE("profile", "Profile", Icons.Filled.Person)
 }
@@ -184,6 +188,34 @@ fun NutriLearnAppShell(
                             launchSingleTop = true
                             restoreState = true
                         }
+                    },
+                    onOpenTrends = {
+                        navController.navigate(BottomTab.TRENDS.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                )
+            }
+
+            composable(BottomTab.TRENDS.route) {
+                val vm: TrendsViewModel = viewModel(
+                    factory = TrendsViewModel.Factory(
+                        appContainer.mealLogRepository,
+                        appContainer.learningRepository
+                    )
+                )
+                TrendsScreen(
+                    viewModel = vm,
+                    onOpenNutrient = { type -> navController.navigate(Routes.nutrientDetail(type)) },
+                    onOpenSmartMeals = {
+                        appContainer.selectedDayStore.selectDay(LocalDate.now().toEpochDay())
+                        navController.navigate(BottomTab.TODAY.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { inclusive = false }
+                            launchSingleTop = true
+                        }
+                        openSuggestionsTrigger += 1
                     }
                 )
             }
