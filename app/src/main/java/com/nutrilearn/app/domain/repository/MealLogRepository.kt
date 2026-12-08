@@ -9,6 +9,7 @@ interface MealLogRepository {
     fun observeMealsForRange(startEpochDay: Long, endEpochDay: Long): Flow<List<MealLogEntry>>
     suspend fun logMeal(entry: MealLogEntry): Long
     suspend fun logMeals(entries: List<MealLogEntry>)
+    suspend fun updateMeal(entry: MealLogEntry)
     suspend fun deleteMeal(entryId: Long)
 
     fun observeDailyTargets(): Flow<DailyTargets>

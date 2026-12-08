@@ -62,6 +62,7 @@ import com.nutrilearn.app.domain.model.NutrientType
 import com.nutrilearn.app.domain.model.TrendWindow
 import com.nutrilearn.app.ui.components.NutrientFormatters
 import com.nutrilearn.app.ui.components.NutrientTrendSparkline
+import com.nutrilearn.app.ui.components.ProfileCornerButton
 import com.nutrilearn.app.ui.components.color
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
@@ -75,7 +76,8 @@ import kotlin.math.roundToInt
 fun TrendsScreen(
     viewModel: TrendsViewModel,
     onOpenNutrient: (NutrientType) -> Unit,
-    onOpenSmartMeals: () -> Unit
+    onOpenSmartMeals: () -> Unit,
+    onOpenProfile: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lang = LocalAppLanguage.current
@@ -88,6 +90,9 @@ fun TrendsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    ProfileCornerButton(onClick = onOpenProfile)
+                },
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(

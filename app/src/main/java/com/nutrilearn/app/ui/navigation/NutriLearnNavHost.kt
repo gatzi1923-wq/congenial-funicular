@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.Icon
@@ -61,14 +60,14 @@ private enum class BottomTab(
     TODAY("today", "Today", "Heute", Icons.Filled.Today),
     LOG_FOOD("log_food", "Log", "Erfassen", Icons.Filled.AddCircle),
     TRENDS("trends", "Trends", "Trends", Icons.Filled.ShowChart),
-    LEARN("learn", "Learn", "Lernen", Icons.Filled.MenuBook),
-    PROFILE("profile", "Profile", "Profil", Icons.Filled.Person);
+    LEARN("learn", "Learn", "Lernen", Icons.Filled.MenuBook);
 
     fun label(language: AppLanguage): String =
         if (language == AppLanguage.GERMAN) labelDe else labelEn
 }
 
 object Routes {
+    const val PROFILE = "profile"
     const val BARCODE_SCANNER = "barcode_scanner"
     const val MEAL_VISION = "meal_vision"
     const val NUTRIENT_DETAIL = "nutrient_detail/{nutrientId}"
@@ -191,10 +190,8 @@ fun NutriLearnAppShell(
                         }
                     },
                     onOpenProfile = {
-                        navController.navigate(BottomTab.PROFILE.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        navController.navigate(Routes.PROFILE) {
                             launchSingleTop = true
-                            restoreState = true
                         }
                     },
                     onOpenTrends = {
@@ -224,6 +221,11 @@ fun NutriLearnAppShell(
                             launchSingleTop = true
                         }
                         openSuggestionsTrigger += 1
+                    },
+                    onOpenProfile = {
+                        navController.navigate(Routes.PROFILE) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
@@ -239,7 +241,12 @@ fun NutriLearnAppShell(
                 LogFoodScreen(
                     viewModel = vm,
                     onOpenBarcodeScanner = { navController.navigate(Routes.BARCODE_SCANNER) },
-                    onOpenMealVision = { navController.navigate(Routes.MEAL_VISION) }
+                    onOpenMealVision = { navController.navigate(Routes.MEAL_VISION) },
+                    onOpenProfile = {
+                        navController.navigate(Routes.PROFILE) {
+                            launchSingleTop = true
+                        }
+                    }
                 )
             }
 
@@ -289,7 +296,12 @@ fun NutriLearnAppShell(
                 )
                 LearnScreen(
                     viewModel = vm,
-                    onOpenNutrient = { type -> navController.navigate(Routes.nutrientDetail(type)) }
+                    onOpenNutrient = { type -> navController.navigate(Routes.nutrientDetail(type)) },
+                    onOpenProfile = {
+                        navController.navigate(Routes.PROFILE) {
+                            launchSingleTop = true
+                        }
+                    }
                 )
             }
 
@@ -316,7 +328,7 @@ fun NutriLearnAppShell(
                 )
             }
 
-            composable(BottomTab.PROFILE.route) {
+            composable(Routes.PROFILE) {
                 val vm: ProfileViewModel = viewModel(
                     factory = ProfileViewModel.Factory(
                         appContainer.userPreferencesRepository,
@@ -326,7 +338,10 @@ fun NutriLearnAppShell(
                         appContainer.backupRepository
                     )
                 )
-                ProfileScreen(viewModel = vm)
+                ProfileScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() }
+                )
             }
         }
     }

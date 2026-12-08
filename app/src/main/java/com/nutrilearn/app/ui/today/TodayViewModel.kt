@@ -153,6 +153,12 @@ class TodayViewModel(
         statusFilter.value = filter
     }
 
+    fun updateMeal(updatedEntry: MealLogEntry) {
+        viewModelScope.launch {
+            mealLogRepository.updateMeal(updatedEntry)
+        }
+    }
+
     fun deleteMeal(entryId: Long) {
         viewModelScope.launch {
             mealLogRepository.deleteMeal(entryId)

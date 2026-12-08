@@ -1,5 +1,6 @@
 package com.nutrilearn.app.ui.today
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.Button
@@ -63,6 +65,7 @@ import com.nutrilearn.app.ui.components.DateStripSelector
 import com.nutrilearn.app.ui.components.MacroProgressBar
 import com.nutrilearn.app.ui.components.MicronutrientRow
 import com.nutrilearn.app.ui.components.NutrientFormatters
+import com.nutrilearn.app.ui.components.ProfileCornerButton
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
 import com.nutrilearn.app.ui.theme.CarbsAccent
@@ -87,6 +90,7 @@ fun TodayScreen(
     val lang = LocalAppLanguage.current
     val summary = state.summary
     var showSuggestionsSheet by remember { mutableStateOf(false) }
+    var entryToEdit by remember { mutableStateOf<MealLogEntry?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(openSuggestionsTrigger) {
@@ -107,6 +111,9 @@ fun TodayScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    ProfileCornerButton(onClick = onOpenProfile)
+                },
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -211,6 +218,7 @@ fun TodayScreen(
                 items(summary.entries, key = { "meal_${it.id}" }) { entry ->
                     LoggedMealCard(
                         entry = entry,
+                        onClick = { entryToEdit = entry },
                         onDelete = { viewModel.deleteMeal(entry.id) },
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
@@ -439,6 +447,27 @@ fun TodayScreen(
             }
         )
     }
+
+    entryToEdit?.let { editingEntry ->
+        EditLoggedMealSheet(
+            entry = editingEntry,
+            dailyTargets = summary.targets,
+            dayTotals = summary.totals,
+            onDismiss = { entryToEdit = null },
+            onSave = { updated ->
+                entryToEdit = null
+                viewModel.updateMeal(updated)
+            },
+            onDelete = { id ->
+                entryToEdit = null
+                viewModel.deleteMeal(id)
+            },
+            onOpenNutrient = { type ->
+                entryToEdit = null
+                onNutrientClick(type)
+            }
+        )
+    }
 }
 
 @Composable
@@ -498,13 +527,17 @@ private fun MacroOverviewCard(
 @Composable
 private fun LoggedMealCard(
     entry: MealLogEntry,
+    onClick: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
     val displayFoodName = FoodGermanCatalog.localizeFoodName(entry.foodName, lang)
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
         tonalElevation = 1.dp,
         color = MaterialTheme.colorScheme.surface
@@ -563,6 +596,14 @@ private fun LoggedMealCard(
                         "F ${entry.nutrients.fatG.roundToInt()}g",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            IconButton(onClick = onClick) {
+                Icon(
+                    imageVector = Icons.Filled.Edit,
+                    contentDescription = tr("Edit meal & view nutrients", "Mahlzeit bearbeiten & Nährstoffe ansehen"),
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
 

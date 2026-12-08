@@ -139,6 +139,7 @@ object FoodGermanCatalog {
         "Custom" to "Eigene",
         "Custom Foods" to "Eigene Lebensmittel",
         "Scanned" to "Gescannt",
+        "Scanned Products" to "Gescannte Produkte",
         "Barcode" to "Barcode"
     )
 

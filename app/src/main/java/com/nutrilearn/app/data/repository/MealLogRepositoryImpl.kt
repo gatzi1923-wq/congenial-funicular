@@ -35,6 +35,11 @@ class MealLogRepositoryImpl(
         }
     }
 
+    override suspend fun updateMeal(entry: MealLogEntry) {
+        mealLogDao.update(MealLogEntity.fromDomain(entry))
+        onDataChanged()
+    }
+
     override suspend fun deleteMeal(entryId: Long) {
         mealLogDao.deleteById(entryId)
         onDataChanged()

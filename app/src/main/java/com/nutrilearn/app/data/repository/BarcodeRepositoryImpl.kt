@@ -32,7 +32,8 @@ class BarcodeRepositoryImpl(
                 cachedFood.nutrientsPer100.micronutrientNote == null
 
             if (!isStaleUnenriched) {
-                return BarcodeLookupResult.Found(cachedFood, fromCache = true)
+                val synced = upsertIntoFoodCatalog(cachedFood)
+                return BarcodeLookupResult.Found(synced, fromCache = true)
             }
 
             // Transparently upgrade stale pre-enrichment cache (online refresh preferred, offline fallback)
@@ -42,7 +43,8 @@ class BarcodeRepositoryImpl(
             }.getOrNull() ?: MicronutrientEnrichmentEngine.enrichCachedOffline(cachedFood)
 
             scannedProductDao.upsert(ScannedProductEntity.fromFoodItem(upgraded))
-            return BarcodeLookupResult.Found(upgraded, fromCache = false)
+            val synced = upsertIntoFoodCatalog(upgraded)
+            return BarcodeLookupResult.Found(synced, fromCache = false)
         }
 
         foodDao.getByBarcode(cleanCode)?.let { custom ->
@@ -55,7 +57,8 @@ class BarcodeRepositoryImpl(
             val mapped = OpenFoodFactsMapper.mapToFoodItem(cleanCode, response)
             if (mapped != null) {
                 scannedProductDao.upsert(ScannedProductEntity.fromFoodItem(mapped))
-                BarcodeLookupResult.Found(mapped, fromCache = false)
+                val synced = upsertIntoFoodCatalog(mapped)
+                BarcodeLookupResult.Found(synced, fromCache = false)
             } else {
                 BarcodeLookupResult.NotFound(cleanCode)
             }
@@ -95,6 +98,22 @@ class BarcodeRepositoryImpl(
         if (!enriched.barcode.isNullOrBlank()) {
             scannedProductDao.upsert(ScannedProductEntity.fromFoodItem(enriched))
         }
-        return enriched
+        return upsertIntoFoodCatalog(enriched)
+    }
+
+    /**
+     * Automatically saves/updates any scanned product into the main searchable `foods` database
+     * (deduplicated by barcode so repeat scans or base-food enrichments never duplicate entries).
+     */
+    private suspend fun upsertIntoFoodCatalog(food: FoodItem): FoodItem {
+        val code = food.barcode?.trim().takeUnless { it.isNullOrEmpty() }
+        val existing = code?.let { foodDao.getByBarcode(it) }
+        val catalogItem = food.copy(
+            id = existing?.id ?: 0L,
+            category = existing?.category?.takeIf { it.isNotBlank() && existing.source == FoodSource.CUSTOM }
+                ?: "Scanned Products"
+        )
+        val savedId = foodDao.insert(FoodItemEntity.fromDomain(catalogItem))
+        return catalogItem.copy(id = if (savedId > 0L) savedId else catalogItem.id)
     }
 }

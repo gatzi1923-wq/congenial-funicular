@@ -5,6 +5,7 @@ import com.nutrilearn.app.domain.model.DailyNutritionSummary
 import com.nutrilearn.app.domain.model.DailyTargets
 import com.nutrilearn.app.domain.model.FoodItem
 import com.nutrilearn.app.domain.model.MealLogEntry
+import com.nutrilearn.app.domain.model.MealSlot
 import com.nutrilearn.app.domain.model.MicronutrientIntake
 import com.nutrilearn.app.domain.model.NutrientProfile
 import com.nutrilearn.app.domain.model.NutrientStatus
@@ -29,6 +30,31 @@ object NutritionCalculator {
     fun scalePer100(per100: NutrientProfile, gramsOrMl: Double): NutrientProfile {
         if (gramsOrMl <= 0.0) return NutrientProfile.EMPTY
         return per100.scale(gramsOrMl / 100.0)
+    }
+
+    /**
+     * Proportionally rescales an existing logged meal entry when the user edits its gram/ml amount,
+     * meal slot, or display name. Works uniformly for database foods, scanned barcodes, custom mixes,
+     * and AI Meal Vision entries.
+     */
+    fun rescaleMealEntry(
+        entry: MealLogEntry,
+        newGramsOrMl: Double,
+        newMealSlot: MealSlot = entry.mealSlot,
+        newFoodName: String = entry.foodName
+    ): MealLogEntry {
+        val clampedAmount = max(0.0, newGramsOrMl)
+        val rescaledNutrients = when {
+            clampedAmount <= 0.0 -> NutrientProfile.EMPTY
+            entry.gramsOrMl > 0.0 -> entry.nutrients.scale(clampedAmount / entry.gramsOrMl)
+            else -> entry.nutrients
+        }
+        return entry.copy(
+            gramsOrMl = clampedAmount,
+            mealSlot = newMealSlot,
+            foodName = newFoodName.trim().ifBlank { entry.foodName },
+            nutrients = rescaledNutrients
+        )
     }
 
     /**

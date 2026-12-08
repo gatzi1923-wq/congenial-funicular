@@ -47,6 +47,7 @@ import com.nutrilearn.app.data.local.seed.NutrientEncyclopediaData
 import com.nutrilearn.app.domain.i18n.localizedLabel
 import com.nutrilearn.app.domain.i18n.localizedName
 import com.nutrilearn.app.domain.model.NutrientType
+import com.nutrilearn.app.ui.components.ProfileCornerButton
 import com.nutrilearn.app.ui.components.color
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
@@ -56,13 +57,17 @@ import kotlin.math.roundToInt
 @Composable
 fun LearnScreen(
     viewModel: LearnViewModel,
-    onOpenNutrient: (NutrientType) -> Unit
+    onOpenNutrient: (NutrientType) -> Unit,
+    onOpenProfile: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    ProfileCornerButton(onClick = onOpenProfile)
+                },
                 title = { Text(tr("Learning Hub", "Wissens-Hub"), fontWeight = FontWeight.Bold) }
             )
         }

@@ -9,7 +9,12 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface FoodDao {
-    @Query("SELECT * FROM foods ORDER BY CASE WHEN source = 'CUSTOM' THEN 0 ELSE 1 END, name ASC")
+    @Query(
+        "SELECT * FROM foods ORDER BY CASE " +
+            "WHEN source = 'CUSTOM' THEN 0 " +
+            "WHEN source = 'OPEN_FOOD_FACTS' THEN 1 " +
+            "ELSE 2 END, name ASC"
+    )
     fun observeAll(): Flow<List<FoodItemEntity>>
 
     @Query(

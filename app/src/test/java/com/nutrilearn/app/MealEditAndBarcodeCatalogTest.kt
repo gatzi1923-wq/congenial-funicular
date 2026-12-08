@@ -1,0 +1,225 @@
+package com.nutrilearn.app
+
+import com.nutrilearn.app.data.local.dao.FoodDao
+import com.nutrilearn.app.data.local.dao.ScannedProductDao
+import com.nutrilearn.app.data.local.entity.FoodItemEntity
+import com.nutrilearn.app.data.local.entity.ScannedProductEntity
+import com.nutrilearn.app.data.remote.openfoodfacts.OpenFoodFactsApi
+import com.nutrilearn.app.data.remote.openfoodfacts.OpenFoodFactsProductDto
+import com.nutrilearn.app.data.remote.openfoodfacts.OpenFoodFactsResponseDto
+import com.nutrilearn.app.data.repository.BarcodeRepositoryImpl
+import com.nutrilearn.app.domain.calculator.NutritionCalculator
+import com.nutrilearn.app.domain.i18n.FoodGermanCatalog
+import com.nutrilearn.app.domain.model.AppLanguage
+import com.nutrilearn.app.domain.model.FoodItem
+import com.nutrilearn.app.domain.model.FoodSource
+import com.nutrilearn.app.domain.model.MealLogEntry
+import com.nutrilearn.app.domain.model.MealSlot
+import com.nutrilearn.app.domain.model.NutrientProfile
+import com.nutrilearn.app.domain.model.NutrientType
+import com.nutrilearn.app.domain.repository.BarcodeLookupResult
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MealEditAndBarcodeCatalogTest {
+
+    @Test
+    fun `rescaleMealEntry scales macros and micronutrients proportionally and updates slot and name`() {
+        val original = MealLogEntry(
+            id = 42L,
+            epochDay = 20100L,
+            loggedAtMillis = 1796740000000L,
+            mealSlot = MealSlot.LUNCH,
+            foodName = "Atlantic Salmon (Baked)",
+            gramsOrMl = 150.0,
+            unit = "g",
+            nutrients = NutrientProfile(
+                kcal = 312.0,
+                proteinG = 33.0,
+                carbsG = 0.0,
+                fatG = 19.5,
+                fiberG = 0.0,
+                micronutrients = mapOf(
+                    NutrientType.VITAMIN_D to 18.0,
+                    NutrientType.VITAMIN_B12 to 4.8,
+                    NutrientType.SELENIUM to 60.0
+                )
+            )
+        )
+
+        val doubled = NutritionCalculator.rescaleMealEntry(
+            entry = original,
+            newGramsOrMl = 300.0,
+            newMealSlot = MealSlot.DINNER,
+            newFoodName = "Grilled Salmon Fillet"
+        )
+
+        assertEquals(42L, doubled.id)
+        assertEquals(300.0, doubled.gramsOrMl, 0.001)
+        assertEquals(MealSlot.DINNER, doubled.mealSlot)
+        assertEquals("Grilled Salmon Fillet", doubled.foodName)
+        assertEquals(624.0, doubled.nutrients.kcal, 0.01)
+        assertEquals(66.0, doubled.nutrients.proteinG, 0.01)
+        assertEquals(39.0, doubled.nutrients.fatG, 0.01)
+        assertEquals(36.0, doubled.nutrients.amountOf(NutrientType.VITAMIN_D), 0.01)
+        assertEquals(9.6, doubled.nutrients.amountOf(NutrientType.VITAMIN_B12), 0.01)
+        assertEquals(120.0, doubled.nutrients.amountOf(NutrientType.SELENIUM), 0.01)
+
+        val halved = NutritionCalculator.rescaleMealEntry(
+            entry = original,
+            newGramsOrMl = 75.0,
+            newMealSlot = MealSlot.SNACK,
+            newFoodName = "   "
+        )
+        assertEquals("Atlantic Salmon (Baked)", halved.foodName)
+        assertEquals(MealSlot.SNACK, halved.mealSlot)
+        assertEquals(156.0, halved.nutrients.kcal, 0.01)
+        assertEquals(9.0, halved.nutrients.amountOf(NutrientType.VITAMIN_D), 0.01)
+
+        val zeroed = NutritionCalculator.rescaleMealEntry(original, newGramsOrMl = 0.0)
+        assertEquals(0.0, zeroed.nutrients.kcal, 0.001)
+        assertEquals(0.0, zeroed.nutrients.amountOf(NutrientType.VITAMIN_D), 0.001)
+    }
+
+    @Test
+    fun `barcode lookup auto-saves into searchable FoodDao, deduplicates repeat scans, and updates on base match`() = runBlocking {
+        val fakeFoodDao = InMemoryFoodDao()
+        val fakeScannedDao = InMemoryScannedProductDao()
+        val fakeApi = object : OpenFoodFactsApi {
+            override suspend fun getProduct(barcode: String, userAgent: String): OpenFoodFactsResponseDto {
+                return OpenFoodFactsResponseDto(
+                    code = barcode,
+                    status = 1,
+                    product = OpenFoodFactsProductDto(
+                        productName = "Organic Oat Milk",
+                        brands = "Alpro",
+                        nutriments = buildJsonObject {
+                            put("energy-kcal_100g", 46.0)
+                            put("proteins_100g", 1.0)
+                            put("carbohydrates_100g", 6.8)
+                            put("fat_100g", 1.5)
+                            put("fiber_100g", 0.8)
+                            put("calcium_100g", 0.12) // 120 mg
+                            put("vitamin-d_100g", 0.00000075) // 0.75 mcg
+                            put("vitamin-b12_100g", 0.00000038) // 0.38 mcg
+                        }
+                    )
+                )
+            }
+        }
+
+        val repo = BarcodeRepositoryImpl(fakeApi, fakeScannedDao, fakeFoodDao)
+
+        // 1. First scan hits API and automatically saves to FoodDao under "Scanned Products"
+        val firstResult = repo.lookupBarcode("5411188112709")
+        assertTrue(firstResult is BarcodeLookupResult.Found)
+        val firstFood = (firstResult as BarcodeLookupResult.Found).food
+        assertEquals("Scanned Products", firstFood.category)
+        assertEquals(1, fakeFoodDao.count())
+        assertTrue(firstFood.id > 0L)
+
+        // 2. Second scan hits cache and does NOT create a duplicate in FoodDao
+        val secondResult = repo.lookupBarcode("5411188112709")
+        assertTrue(secondResult is BarcodeLookupResult.Found)
+        val secondFood = (secondResult as BarcodeLookupResult.Found).food
+        assertEquals(1, fakeFoodDao.count())
+        assertEquals(firstFood.id, secondFood.id)
+
+        // 3. Matching a base food enriches and updates the SAME FoodDao entry in-place
+        val referenceFood = FoodItem(
+            id = 999L,
+            name = "Oat Milk (Fortified)",
+            category = "Dairy & Alternatives",
+            nutrientsPer100 = NutrientProfile(
+                kcal = 46.0,
+                micronutrients = mapOf(
+                    NutrientType.CALCIUM to 120.0,
+                    NutrientType.VITAMIN_B2 to 0.21,
+                    NutrientType.POTASSIUM to 160.0
+                )
+            )
+        )
+        val enriched = repo.enrichBarcodeWithBaseFood(secondFood, referenceFood)
+        assertEquals(1, fakeFoodDao.count())
+        assertEquals(firstFood.id, enriched.id)
+        val storedInCatalog = fakeFoodDao.getByBarcode("5411188112709")!!.toDomain()
+        assertEquals(160.0, storedInCatalog.nutrientsPer100.amountOf(NutrientType.POTASSIUM), 0.01)
+    }
+
+    @Test
+    fun `Scanned Products category is localized and searchable in German`() {
+        assertEquals(
+            "Gescannte Produkte",
+            FoodGermanCatalog.localizeCategory("Scanned Products", AppLanguage.GERMAN)
+        )
+        assertEquals(
+            "Scanned Products",
+            FoodGermanCatalog.localizeCategory("Scanned Products", AppLanguage.ENGLISH)
+        )
+        val scannedItem = FoodItem(
+            name = "Bio Haferdrink",
+            brand = "Alpro",
+            category = "Scanned Products",
+            source = FoodSource.OPEN_FOOD_FACTS,
+            nutrientsPer100 = NutrientProfile(kcal = 46.0)
+        )
+        assertTrue(FoodGermanCatalog.matchesBilingualSearch(scannedItem, "gescannte"))
+        assertTrue(FoodGermanCatalog.matchesBilingualSearch(scannedItem, "alpro"))
+    }
+}
+
+private class InMemoryFoodDao : FoodDao {
+    private var nextId = 1L
+    private val items = MutableStateFlow<List<FoodItemEntity>>(emptyList())
+
+    override fun observeAll(): Flow<List<FoodItemEntity>> = items
+
+    override fun search(query: String): Flow<List<FoodItemEntity>> = items.map { list ->
+        val q = query.lowercase()
+        list.filter {
+            it.name.lowercase().contains(q) ||
+                (it.brand?.lowercase()?.contains(q) == true) ||
+                it.category.lowercase().contains(q)
+        }
+    }
+
+    override suspend fun getAllSnapshot(): List<FoodItemEntity> = items.value
+
+    override suspend fun getById(id: Long): FoodItemEntity? = items.value.firstOrNull { it.id == id }
+
+    override suspend fun getByBarcode(barcode: String): FoodItemEntity? =
+        items.value.firstOrNull { it.barcode == barcode }
+
+    override suspend fun count(): Int = items.value.size
+
+    override suspend fun insert(entity: FoodItemEntity): Long {
+        val assignedId = if (entity.id > 0L) entity.id else nextId++
+        val saved = entity.copy(id = assignedId)
+        val updated = items.value.filterNot { it.id == assignedId } + saved
+        items.value = updated
+        return assignedId
+    }
+
+    override suspend fun insertAll(entities: List<FoodItemEntity>) {
+        entities.forEach { insert(it) }
+    }
+}
+
+private class InMemoryScannedProductDao : ScannedProductDao {
+    private val map = LinkedHashMap<String, ScannedProductEntity>()
+
+    override suspend fun getByBarcode(barcode: String): ScannedProductEntity? = map[barcode]
+
+    override suspend fun getAllSnapshot(): List<ScannedProductEntity> = map.values.toList()
+
+    override suspend fun upsert(entity: ScannedProductEntity) {
+        map[entity.barcode] = entity
+    }
+}

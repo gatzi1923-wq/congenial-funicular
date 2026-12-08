@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import com.nutrilearn.app.data.local.entity.MealLogEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -23,6 +24,9 @@ interface MealLogDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(entities: List<MealLogEntity>)
+
+    @Update
+    suspend fun update(entity: MealLogEntity)
 
     @Query("DELETE FROM meal_logs WHERE id = :id")
     suspend fun deleteById(id: Long)

@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nutrilearn.app.domain.i18n.FoodGermanCatalog
 import com.nutrilearn.app.domain.model.FoodItem
+import com.nutrilearn.app.ui.components.ProfileCornerButton
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
 import kotlin.math.roundToInt
@@ -60,7 +61,8 @@ import kotlin.math.roundToInt
 fun LogFoodScreen(
     viewModel: LogFoodViewModel,
     onOpenBarcodeScanner: () -> Unit,
-    onOpenMealVision: () -> Unit
+    onOpenMealVision: () -> Unit,
+    onOpenProfile: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lang = LocalAppLanguage.current
@@ -79,6 +81,9 @@ fun LogFoodScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    ProfileCornerButton(onClick = onOpenProfile)
+                },
                 title = { Text(tr("Log Food", "Lebensmittel erfassen"), fontWeight = FontWeight.Bold) }
             )
         },
