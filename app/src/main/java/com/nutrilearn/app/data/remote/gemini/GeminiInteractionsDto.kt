@@ -21,7 +21,7 @@ data class CreateInteractionRequest(
     val model: String,
     val store: Boolean = false,
     @SerialName("system_instruction") val systemInstruction: String,
-    val input: List<InteractionContentBlock>,
+    val input: List<InteractionStep>,
     @SerialName("response_format") val responseFormat: TextResponseFormat
 )
 

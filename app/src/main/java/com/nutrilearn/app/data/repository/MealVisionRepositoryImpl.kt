@@ -7,6 +7,7 @@ import com.nutrilearn.app.data.remote.gemini.GeminiInteractionsApi
 import com.nutrilearn.app.data.remote.gemini.GeminiVisionParser
 import com.nutrilearn.app.data.remote.gemini.ImageCompressor
 import com.nutrilearn.app.data.remote.gemini.InteractionContentBlock
+import com.nutrilearn.app.data.remote.gemini.InteractionStep
 import com.nutrilearn.app.data.remote.gemini.TextResponseFormat
 import com.nutrilearn.app.domain.model.MealVisionAnalysis
 import com.nutrilearn.app.domain.repository.MealVisionRepository
@@ -51,14 +52,19 @@ class MealVisionRepositoryImpl(
             store = false,
             systemInstruction = GeminiVisionParser.SYSTEM_PROMPT,
             input = listOf(
-                InteractionContentBlock(
-                    type = "text",
-                    text = "Identify every food item in this meal photo and estimate grams, macros, and key micronutrients."
-                ),
-                InteractionContentBlock(
-                    type = "image",
-                    data = compressed.base64Jpeg,
-                    mimeType = "image/jpeg"
+                InteractionStep(
+                    type = "user_input",
+                    content = listOf(
+                        InteractionContentBlock(
+                            type = "text",
+                            text = "Identify every food item in this meal photo and estimate grams, macros, and key micronutrients."
+                        ),
+                        InteractionContentBlock(
+                            type = "image",
+                            data = compressed.base64Jpeg,
+                            mimeType = "image/jpeg"
+                        )
+                    )
                 )
             ),
             responseFormat = TextResponseFormat(

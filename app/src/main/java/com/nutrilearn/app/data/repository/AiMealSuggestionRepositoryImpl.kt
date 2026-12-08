@@ -6,6 +6,7 @@ import com.nutrilearn.app.data.remote.gemini.GeminiInteractionsApi
 import com.nutrilearn.app.data.remote.gemini.GeminiMealSuggestionParser
 import com.nutrilearn.app.data.remote.gemini.GeminiVisionParser
 import com.nutrilearn.app.data.remote.gemini.InteractionContentBlock
+import com.nutrilearn.app.data.remote.gemini.InteractionStep
 import com.nutrilearn.app.data.remote.gemini.TextResponseFormat
 import com.nutrilearn.app.domain.model.CompleteMealSuggestion
 import com.nutrilearn.app.domain.model.DailyNutritionSummary
@@ -49,7 +50,12 @@ class AiMealSuggestionRepositoryImpl(
             store = false,
             systemInstruction = GeminiMealSuggestionParser.SYSTEM_PROMPT,
             input = listOf(
-                InteractionContentBlock(type = "text", text = prompt)
+                InteractionStep(
+                    type = "user_input",
+                    content = listOf(
+                        InteractionContentBlock(type = "text", text = prompt)
+                    )
+                )
             ),
             responseFormat = TextResponseFormat(
                 type = "text",

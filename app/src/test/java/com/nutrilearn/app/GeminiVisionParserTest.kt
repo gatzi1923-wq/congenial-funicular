@@ -5,6 +5,7 @@ import com.nutrilearn.app.data.remote.gemini.GeminiMealSuggestionParser
 import com.nutrilearn.app.data.remote.gemini.GeminiVisionParser
 import com.nutrilearn.app.data.remote.gemini.InteractionContentBlock
 import com.nutrilearn.app.data.remote.gemini.InteractionResponse
+import com.nutrilearn.app.data.remote.gemini.InteractionStep
 import com.nutrilearn.app.data.remote.gemini.TextResponseFormat
 import com.nutrilearn.app.domain.model.NutrientType
 import kotlinx.serialization.encodeToString
@@ -77,8 +78,13 @@ class GeminiVisionParserTest {
             store = false,
             systemInstruction = "Return JSON.",
             input = listOf(
-                InteractionContentBlock(type = "text", text = "Suggest 3 meals."),
-                InteractionContentBlock(type = "image", data = "AAAA", mimeType = "image/jpeg")
+                InteractionStep(
+                    type = "user_input",
+                    content = listOf(
+                        InteractionContentBlock(type = "text", text = "Suggest 3 meals."),
+                        InteractionContentBlock(type = "image", data = "AAAA", mimeType = "image/jpeg")
+                    )
+                )
             ),
             responseFormat = TextResponseFormat(
                 type = "text",
@@ -88,6 +94,7 @@ class GeminiVisionParserTest {
         )
 
         val serialized = GeminiVisionParser.wireJson.encodeToString(request)
+        assertTrue("v1 input must wrap blocks in user_input step", serialized.contains("\"type\":\"user_input\""))
         assertFalse("Text block must not serialize null data/mime_type", serialized.contains("\"data\":null"))
         assertFalse("Text block must not serialize null mime_type", serialized.contains("\"mime_type\":null"))
         assertFalse("Image block must not serialize null text", serialized.contains("\"text\":null"))
