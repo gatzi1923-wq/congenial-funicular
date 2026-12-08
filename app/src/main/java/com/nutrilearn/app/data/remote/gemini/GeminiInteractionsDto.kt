@@ -4,6 +4,7 @@ import com.nutrilearn.app.domain.model.DetectedMealItem
 import com.nutrilearn.app.domain.model.MealVisionAnalysis
 import com.nutrilearn.app.domain.model.NutrientProfile
 import com.nutrilearn.app.domain.model.NutrientType
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -11,6 +12,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import retrofit2.HttpException
 import java.util.UUID
 import kotlin.math.max
 
@@ -72,10 +74,46 @@ data class MealVisionItemDto(
 )
 
 object GeminiVisionParser {
-    private val json = Json {
+    @OptIn(ExperimentalSerializationApi::class)
+    val wireJson = Json {
         ignoreUnknownKeys = true
         isLenient = true
         coerceInputValues = true
+        encodeDefaults = true
+        explicitNulls = false
+    }
+
+    private val json = wireJson
+
+    /**
+     * Explicit JSON Schema for key_micronutrients (all 24 canonical micronutrient keys as optional numbers).
+     * Avoids `additionalProperties` on empty-properties objects, which Gemini Structured Output rejects with HTTP 400.
+     */
+    val canonicalMicronutrientsSchema: JsonObject = buildJsonObject {
+        put("type", "object")
+        put("properties", buildJsonObject {
+            NutrientType.entries.forEach { type ->
+                val canonicalKey = type.aliases.first()
+                put(canonicalKey, buildJsonObject { put("type", "number") })
+            }
+        })
+    }
+
+    fun formatApiError(throwable: Throwable): String {
+        if (throwable is HttpException) {
+            val code = throwable.code()
+            val body = runCatching { throwable.response()?.errorBody()?.string() }.getOrNull().orEmpty()
+            val message = Regex("\"message\"\\s*:\\s*\"([^\"]+)\"")
+                .find(body)
+                ?.groupValues
+                ?.getOrNull(1)
+            return if (!message.isNullOrBlank()) {
+                "Gemini API error ($code): $message"
+            } else {
+                "Gemini API error (HTTP $code): ${body.take(200).ifBlank { throwable.message() }}"
+            }
+        }
+        return throwable.localizedMessage ?: "Unexpected Gemini API error"
     }
 
     val mealVisionJsonSchema: JsonObject = buildJsonObject {
@@ -95,10 +133,7 @@ object GeminiVisionParser {
                         put("carbs_g", buildJsonObject { put("type", "number") })
                         put("fat_g", buildJsonObject { put("type", "number") })
                         put("fiber_g", buildJsonObject { put("type", "number") })
-                        put("key_micronutrients", buildJsonObject {
-                            put("type", "object")
-                            put("additionalProperties", buildJsonObject { put("type", "number") })
-                        })
+                        put("key_micronutrients", canonicalMicronutrientsSchema)
                     })
                     put("required", buildJsonArray {
                         add(kotlinx.serialization.json.JsonPrimitive("name"))

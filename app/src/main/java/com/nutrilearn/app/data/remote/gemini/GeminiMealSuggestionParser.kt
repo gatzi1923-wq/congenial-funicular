@@ -89,10 +89,7 @@ vitamin_a_mcg, vitamin_b1_mg, vitamin_b2_mg, vitamin_b3_mg, vitamin_b5_mg, vitam
                                     put("carbs_g", buildJsonObject { put("type", "number") })
                                     put("fat_g", buildJsonObject { put("type", "number") })
                                     put("fiber_g", buildJsonObject { put("type", "number") })
-                                    put("key_micronutrients", buildJsonObject {
-                                        put("type", "object")
-                                        put("additionalProperties", buildJsonObject { put("type", "number") })
-                                    })
+                                    put("key_micronutrients", GeminiVisionParser.canonicalMicronutrientsSchema)
                                 })
                                 put("required", buildJsonArray {
                                     add(JsonPrimitive("name"))

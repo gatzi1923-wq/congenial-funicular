@@ -1,11 +1,18 @@
 package com.nutrilearn.app
 
+import com.nutrilearn.app.data.remote.gemini.CreateInteractionRequest
+import com.nutrilearn.app.data.remote.gemini.GeminiMealSuggestionParser
 import com.nutrilearn.app.data.remote.gemini.GeminiVisionParser
+import com.nutrilearn.app.data.remote.gemini.InteractionContentBlock
 import com.nutrilearn.app.data.remote.gemini.InteractionResponse
+import com.nutrilearn.app.data.remote.gemini.TextResponseFormat
 import com.nutrilearn.app.domain.model.NutrientType
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GeminiVisionParserTest {
@@ -61,5 +68,34 @@ class GeminiVisionParserTest {
         val halved = chicken.copy(editedGrams = 110.0)
         assertEquals(253.0, halved.currentNutrients.kcal, 0.01)
         assertEquals(2.1, halved.currentNutrients.amountOf(NutrientType.ZINC), 0.01)
+    }
+
+    @Test
+    fun wireJsonSerialization_omitsNullFieldsAndAvoidsAdditionalProperties() {
+        val request = CreateInteractionRequest(
+            model = "gemini-4-hydrogen",
+            store = false,
+            systemInstruction = "Return JSON.",
+            input = listOf(
+                InteractionContentBlock(type = "text", text = "Suggest 3 meals."),
+                InteractionContentBlock(type = "image", data = "AAAA", mimeType = "image/jpeg")
+            ),
+            responseFormat = TextResponseFormat(
+                type = "text",
+                mimeType = "application/json",
+                schema = GeminiMealSuggestionParser.mealSuggestionsJsonSchema
+            )
+        )
+
+        val serialized = GeminiVisionParser.wireJson.encodeToString(request)
+        assertFalse("Text block must not serialize null data/mime_type", serialized.contains("\"data\":null"))
+        assertFalse("Text block must not serialize null mime_type", serialized.contains("\"mime_type\":null"))
+        assertFalse("Image block must not serialize null text", serialized.contains("\"text\":null"))
+        assertFalse("Schema must not contain additionalProperties", serialized.contains("additionalProperties"))
+        assertTrue("Schema must explicitly list canonical vitamin_d_mcg", serialized.contains("\"vitamin_d_mcg\""))
+        assertTrue("Schema must explicitly list canonical zinc_mg", serialized.contains("\"zinc_mg\""))
+
+        val visionSchemaStr = GeminiVisionParser.wireJson.encodeToString(GeminiVisionParser.mealVisionJsonSchema)
+        assertFalse("Vision schema must not contain additionalProperties", visionSchemaStr.contains("additionalProperties"))
     }
 }

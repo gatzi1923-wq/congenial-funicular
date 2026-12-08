@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.nutrilearn.app.data.remote.gemini.GeminiVisionParser
 import com.nutrilearn.app.domain.model.MealLogEntry
 import com.nutrilearn.app.domain.model.MealSlot
 import com.nutrilearn.app.domain.model.MealVisionAnalysis
@@ -65,7 +66,7 @@ class MealVisionViewModel(
                     _uiState.update {
                         it.copy(
                             isAnalyzing = false,
-                            errorMessage = error.localizedMessage ?: "Failed to analyze meal photo"
+                            errorMessage = GeminiVisionParser.formatApiError(error)
                         )
                     }
                 }

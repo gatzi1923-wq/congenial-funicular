@@ -3,6 +3,7 @@ package com.nutrilearn.app.ui.today
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.nutrilearn.app.data.remote.gemini.GeminiVisionParser
 import com.nutrilearn.app.domain.calculator.MealSuggestionEngine
 import com.nutrilearn.app.domain.calculator.NutritionCalculator
 import com.nutrilearn.app.domain.model.CompleteMealSuggestion
@@ -155,7 +156,7 @@ class TodayViewModel(
                 onFailure = { error ->
                     aiMealState.value = aiMealState.value.copy(
                         isLoading = false,
-                        errorMessage = error.localizedMessage ?: "Failed to generate Gemini meals"
+                        errorMessage = GeminiVisionParser.formatApiError(error)
                     )
                 }
             )
