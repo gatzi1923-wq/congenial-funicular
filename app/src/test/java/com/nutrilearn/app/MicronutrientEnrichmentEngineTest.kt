@@ -226,4 +226,155 @@ class MicronutrientEnrichmentEngineTest {
         assertEquals(mapped.nutrientsPer100.kcal, overridden.nutrientsPer100.kcal, 0.01)
         assertEquals("Matched to Atlantic Salmon (Baked)", overridden.nutrientsPer100.micronutrientNote)
     }
+
+    @Test
+    fun naturalBeverages_coconutWaterJuicesPlantMilksTeaCoffee_enrichMicronutrientsWhilePlainWaterAndSodaStayClean() {
+        // 1. Coconut water (19 kcal, 0g protein, even with broad OFF en:waters parent tag!)
+        val coconutWaterJson = """
+            {
+              "code": "4008400999001",
+              "status": 1,
+              "product": {
+                "product_name_de": "Bio Kokoswasser 100%",
+                "nutrition_data_per": "100ml",
+                "categories_tags": ["en:beverages", "en:waters", "en:coconut-waters", "en:plant-based-beverages"],
+                "nutriments": {
+                  "energy-kcal_100g": 19.0,
+                  "proteins_100g": 0.0,
+                  "carbohydrates_100g": 4.2,
+                  "fat_100g": 0.0
+                }
+              }
+            }
+        """.trimIndent()
+        val coconutWater = OpenFoodFactsMapper.mapToFoodItem(
+            "4008400999001",
+            json.decodeFromString<OpenFoodFactsResponseDto>(coconutWaterJson)
+        )!!
+        assertTrue("Coconut water must include Potassium (~250mg)", coconutWater.nutrientsPer100.amountOf(NutrientType.POTASSIUM) >= 200.0)
+        assertTrue("Coconut water must include Magnesium (~25mg)", coconutWater.nutrientsPer100.amountOf(NutrientType.MAGNESIUM) >= 20.0)
+        assertTrue("Coconut water must include Calcium (~24mg)", coconutWater.nutrientsPer100.amountOf(NutrientType.CALCIUM) >= 20.0)
+        assertTrue("Coconut water must include Vitamin C", coconutWater.nutrientsPer100.amountOf(NutrientType.VITAMIN_C) >= 2.0)
+
+        // 2. Orange juice (< 48 kcal AND tagged en:sweetened-beverages by OFF)
+        val ojJson = """
+            {
+              "code": "4008400999002",
+              "status": 1,
+              "product": {
+                "product_name": "Orangensaft Direktsaft",
+                "nutrition_data_per": "100ml",
+                "categories_tags": ["en:beverages", "en:sweetened-beverages", "en:orange-juices"],
+                "nutriments": {
+                  "energy-kcal_100g": 43.0,
+                  "proteins_100g": 0.5,
+                  "carbohydrates_100g": 9.2,
+                  "fat_100g": 0.1
+                }
+              }
+            }
+        """.trimIndent()
+        val oj = OpenFoodFactsMapper.mapToFoodItem(
+            "4008400999002",
+            json.decodeFromString<OpenFoodFactsResponseDto>(ojJson)
+        )!!
+        assertTrue("Orange juice must provide Vitamin C (~50mg)", oj.nutrientsPer100.amountOf(NutrientType.VITAMIN_C) >= 40.0)
+        assertTrue("Orange juice must provide Potassium (~200mg)", oj.nutrientsPer100.amountOf(NutrientType.POTASSIUM) >= 150.0)
+
+        // 3. Carrot juice (< 48 kcal, rich in Vitamin A & Potassium)
+        val carrotJuiceJson = """
+            {
+              "code": "4008400999003",
+              "status": 1,
+              "product": {
+                "product_name": "Bio Karottensaft",
+                "nutrition_data_per": "100ml",
+                "nutriments": {
+                  "energy-kcal_100g": 36.0,
+                  "proteins_100g": 0.5,
+                  "carbohydrates_100g": 8.0,
+                  "fat_100g": 0.1
+                }
+              }
+            }
+        """.trimIndent()
+        val carrotJuice = OpenFoodFactsMapper.mapToFoodItem(
+            "4008400999003",
+            json.decodeFromString<OpenFoodFactsResponseDto>(carrotJuiceJson)
+        )!!
+        assertTrue("Carrot juice must provide rich Vitamin A", carrotJuice.nutrientsPer100.amountOf(NutrientType.VITAMIN_A) >= 800.0)
+
+        // 4. Apfelschorle (scaled fruit spritzer, not zeroed!)
+        val schorleJson = """
+            {
+              "code": "4008400999004",
+              "status": 1,
+              "product": {
+                "product_name": "Bio Apfelschorle",
+                "nutrition_data_per": "100ml",
+                "categories_tags": ["en:sweetened-beverages", "de:apfelschorlen"],
+                "nutriments": {
+                  "energy-kcal_100g": 24.0,
+                  "proteins_100g": 0.1,
+                  "carbohydrates_100g": 5.8,
+                  "fat_100g": 0.0
+                }
+              }
+            }
+        """.trimIndent()
+        val schorle = OpenFoodFactsMapper.mapToFoodItem(
+            "4008400999004",
+            json.decodeFromString<OpenFoodFactsResponseDto>(schorleJson)
+        )!!
+        assertTrue("Apfelschorle must provide Potassium", schorle.nutrientsPer100.amountOf(NutrientType.POTASSIUM) >= 50.0)
+
+        // 5. Unsweetened Almond Milk (13 kcal)
+        val almondMilkJson = """
+            {
+              "code": "4008400999005",
+              "status": 1,
+              "product": {
+                "product_name": "Mandeldrink ungesüßt",
+                "nutrition_data_per": "100ml",
+                "categories_tags": ["en:almond-milks"],
+                "nutriments": {
+                  "energy-kcal_100g": 13.0,
+                  "proteins_100g": 0.4,
+                  "carbohydrates_100g": 0.1,
+                  "fat_100g": 1.1
+                }
+              }
+            }
+        """.trimIndent()
+        val almondMilk = OpenFoodFactsMapper.mapToFoodItem(
+            "4008400999005",
+            json.decodeFromString<OpenFoodFactsResponseDto>(almondMilkJson)
+        )!!
+        assertTrue("Almond milk must provide Vitamin E", almondMilk.nutrientsPer100.amountOf(NutrientType.VITAMIN_E) >= 1.5)
+        assertTrue("Almond milk must provide Calcium", almondMilk.nutrientsPer100.amountOf(NutrientType.CALCIUM) >= 100.0)
+
+        // 6. Plain Mineral Water: preserves printed Calcium without fabricating vitamins
+        val waterJson = """
+            {
+              "code": "4008400999006",
+              "status": 1,
+              "product": {
+                "product_name": "Gerolsteiner Sprudel",
+                "nutrition_data_per": "100ml",
+                "categories_tags": ["en:mineral-waters"],
+                "nutriments": {
+                  "energy-kcal_100g": 0.0,
+                  "calcium_100g": 0.0348
+                }
+              }
+            }
+        """.trimIndent()
+        val water = OpenFoodFactsMapper.mapToFoodItem(
+            "4008400999006",
+            json.decodeFromString<OpenFoodFactsResponseDto>(waterJson)
+        )!!
+        assertEquals(34.8, water.nutrientsPer100.amountOf(NutrientType.CALCIUM), 0.2)
+        assertEquals(0.0, water.nutrientsPer100.amountOf(NutrientType.VITAMIN_C), 0.001)
+        assertEquals(1, water.nutrientsPer100.micronutrients.size)
+    }
 }

@@ -3,7 +3,9 @@ package com.nutrilearn.app.data.repository
 import com.nutrilearn.app.data.local.dao.FoodDao
 import com.nutrilearn.app.data.local.entity.FoodItemEntity
 import com.nutrilearn.app.data.local.seed.FoodSeedData
+import com.nutrilearn.app.data.remote.openfoodfacts.MicronutrientEnrichmentEngine
 import com.nutrilearn.app.domain.model.FoodItem
+import com.nutrilearn.app.domain.model.FoodSource
 import com.nutrilearn.app.domain.model.NutrientType
 import com.nutrilearn.app.domain.repository.FoodRepository
 import kotlinx.coroutines.flow.Flow
@@ -49,12 +51,30 @@ class FoodRepositoryImpl(
 
     override suspend fun ensureSeeded() {
         seedMutex.withLock {
-            val existingNames = foodDao.getAllSnapshot().map { it.name }.toSet()
+            val snapshot = foodDao.getAllSnapshot()
+            val existingNames = snapshot.map { it.name }.toSet()
             val missingSeeds = FoodSeedData.initialFoods
                 .filter { it.name !in existingNames }
                 .map { FoodItemEntity.fromDomain(it) }
             if (missingSeeds.isNotEmpty()) {
                 foodDao.insertAll(missingSeeds)
+            }
+
+            // Silently re-enrich previously scanned OpenFoodFacts drinks/items that were blocked
+            // by the older low-calorie beverage filter (preserving exact IDs and label macros).
+            val staleScanned = snapshot
+                .filter { it.source == FoodSource.OPEN_FOOD_FACTS }
+                .map { it.toDomain() }
+                .filter { food ->
+                    val note = food.nutrientsPer100.micronutrientNote
+                    food.nutrientsPer100.micronutrients.size <= 2 &&
+                        (note == null || note == "Minimal natural micronutrients" || note == "Label only (beverage / refined)")
+                }
+            staleScanned.forEach { food ->
+                val upgraded = MicronutrientEnrichmentEngine.enrichCachedOffline(food)
+                if (upgraded.nutrientsPer100.micronutrients.size > food.nutrientsPer100.micronutrients.size) {
+                    foodDao.insert(FoodItemEntity.fromDomain(upgraded))
+                }
             }
         }
     }

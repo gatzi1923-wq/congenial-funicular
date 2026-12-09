@@ -124,10 +124,23 @@ object FoodGermanCatalog {
         "Pomegranate Arils" to "Granatapfelkerne",
         "Grapefruit (Pink / Red)" to "Grapefruit (rosa / rot)",
         "Lemon (Fresh Juice & Pulp)" to "Zitrone (frischer Saft & Fruchtfleisch)",
-        "Medjool Dates (Dried)" to "Medjool-Datteln (getrocknet)"
+        "Medjool Dates (Dried)" to "Medjool-Datteln (getrocknet)",
+
+        // Natural beverages & plant milks (10)
+        "Coconut Water (100% Pure)" to "Kokoswasser (100 % pur)",
+        "Orange Juice (100% Fresh)" to "Orangensaft (100 % Direktsaft)",
+        "Carrot Juice (100% Pure)" to "Karottensaft (100 % pur)",
+        "Tomato Juice" to "Tomatensaft",
+        "Beetroot Juice" to "Rote-Bete-Saft",
+        "Oat Milk (Calcium-Fortified)" to "Haferdrink (mit Kalzium)",
+        "Almond Milk (Unsweetened)" to "Mandeldrink (ungesüßt)",
+        "Soy Milk (Unsweetened)" to "Sojadrink (ungesüßt)",
+        "Brewed Black Coffee" to "Filterkaffee (schwarz)",
+        "Green Tea (Brewed)" to "Grüner Tee (aufgebrüht)"
     )
 
     val categoriesDe: Map<String, String> = mapOf(
+        "Beverages" to "Getränke",
         "Dairy" to "Milchprodukte",
         "Eggs & Seafood" to "Eier & Fisch",
         "Fruits" to "Obst",

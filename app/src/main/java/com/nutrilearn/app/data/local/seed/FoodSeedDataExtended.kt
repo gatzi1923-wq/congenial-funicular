@@ -1012,6 +1012,148 @@ object FoodSeedDataExtended {
                 CALCIUM to 64.0, PHOSPHORUS to 62.0, POTASSIUM to 696.0, SODIUM to 1.0, MAGNESIUM to 54.0,
                 IRON to 0.90, ZINC to 0.44, IODINE to 1.5, SELENIUM to 1.9, COPPER to 0.36, MANGANESE to 0.30
             )
+        ),
+
+        // ============================================================
+        // NATURAL BEVERAGES & PLANT MILKS (10)
+        // ============================================================
+        food(
+            name = "Coconut Water (100% Pure)",
+            category = "Beverages",
+            unit = "ml",
+            servingLabel = "1 bottle (330 ml)",
+            servingGrams = 330.0,
+            kcal = 19.0, p = 0.7, c = 3.7, f = 0.2, fiber = 1.1,
+            micros = mapOf(
+                VITAMIN_B1 to 0.03, VITAMIN_B2 to 0.06, VITAMIN_B3 to 0.08, VITAMIN_B5 to 0.04,
+                VITAMIN_B6 to 0.03, VITAMIN_B9 to 3.0, VITAMIN_C to 2.4,
+                CALCIUM to 24.0, PHOSPHORUS to 20.0, POTASSIUM to 250.0, SODIUM to 105.0, MAGNESIUM to 25.0,
+                IRON to 0.29, ZINC to 0.10, SELENIUM to 1.0, COPPER to 0.04, MANGANESE to 0.14
+            )
+        ),
+        food(
+            name = "Orange Juice (100% Fresh)",
+            category = "Beverages",
+            unit = "ml",
+            servingLabel = "1 glass (250 ml)",
+            servingGrams = 250.0,
+            kcal = 45.0, p = 0.7, c = 10.4, f = 0.2, fiber = 0.2,
+            micros = mapOf(
+                VITAMIN_A to 10.0, VITAMIN_B1 to 0.09, VITAMIN_B2 to 0.03, VITAMIN_B3 to 0.40,
+                VITAMIN_B5 to 0.19, VITAMIN_B6 to 0.04, VITAMIN_B9 to 30.0, VITAMIN_C to 50.0,
+                VITAMIN_E to 0.04, CALCIUM to 11.0, PHOSPHORUS to 17.0, POTASSIUM to 200.0,
+                SODIUM to 1.0, MAGNESIUM to 11.0, IRON to 0.20, ZINC to 0.05, COPPER to 0.04, MANGANESE to 0.01
+            )
+        ),
+        food(
+            name = "Carrot Juice (100% Pure)",
+            category = "Beverages",
+            unit = "ml",
+            servingLabel = "1 glass (250 ml)",
+            servingGrams = 250.0,
+            kcal = 40.0, p = 0.9, c = 9.3, f = 0.15, fiber = 0.8,
+            micros = mapOf(
+                VITAMIN_A to 956.0, VITAMIN_B1 to 0.09, VITAMIN_B2 to 0.05, VITAMIN_B3 to 0.39,
+                VITAMIN_B5 to 0.23, VITAMIN_B6 to 0.22, VITAMIN_B9 to 4.0, VITAMIN_C to 8.5,
+                VITAMIN_E to 1.16, VITAMIN_K to 15.5, CALCIUM to 24.0, PHOSPHORUS to 42.0,
+                POTASSIUM to 292.0, SODIUM to 66.0, MAGNESIUM to 14.0, IRON to 0.46,
+                ZINC to 0.18, SELENIUM to 0.6, COPPER to 0.05, MANGANESE to 0.13
+            )
+        ),
+        food(
+            name = "Tomato Juice",
+            category = "Beverages",
+            unit = "ml",
+            servingLabel = "1 glass (250 ml)",
+            servingGrams = 250.0,
+            kcal = 17.0, p = 0.8, c = 3.5, f = 0.1, fiber = 0.4,
+            micros = mapOf(
+                VITAMIN_A to 23.0, VITAMIN_B1 to 0.05, VITAMIN_B2 to 0.03, VITAMIN_B3 to 0.67,
+                VITAMIN_B5 to 0.25, VITAMIN_B6 to 0.11, VITAMIN_B9 to 20.0, VITAMIN_C to 18.3,
+                VITAMIN_E to 0.32, VITAMIN_K to 2.3, CALCIUM to 10.0, PHOSPHORUS to 18.0,
+                POTASSIUM to 217.0, SODIUM to 250.0, MAGNESIUM to 11.0, IRON to 0.43,
+                ZINC to 0.15, COPPER to 0.06, MANGANESE to 0.07
+            )
+        ),
+        food(
+            name = "Beetroot Juice",
+            category = "Beverages",
+            unit = "ml",
+            servingLabel = "1 glass (200 ml)",
+            servingGrams = 200.0,
+            kcal = 38.0, p = 1.2, c = 8.4, f = 0.1, fiber = 0.5,
+            micros = mapOf(
+                VITAMIN_A to 2.0, VITAMIN_B1 to 0.03, VITAMIN_B2 to 0.04, VITAMIN_B3 to 0.30,
+                VITAMIN_B5 to 0.14, VITAMIN_B6 to 0.06, VITAMIN_B9 to 80.0, VITAMIN_C to 4.5,
+                CALCIUM to 16.0, PHOSPHORUS to 36.0, POTASSIUM to 290.0, SODIUM to 65.0,
+                MAGNESIUM to 21.0, IRON to 0.75, ZINC to 0.30, COPPER to 0.07, MANGANESE to 0.30
+            )
+        ),
+        food(
+            name = "Oat Milk (Calcium-Fortified)",
+            category = "Beverages",
+            unit = "ml",
+            servingLabel = "1 glass (250 ml)",
+            servingGrams = 250.0,
+            kcal = 46.0, p = 1.0, c = 6.7, f = 1.5, fiber = 0.8,
+            micros = mapOf(
+                VITAMIN_B1 to 0.04, VITAMIN_B2 to 0.12, VITAMIN_B5 to 0.12, VITAMIN_B9 to 10.0,
+                VITAMIN_B12 to 0.38, VITAMIN_D to 0.75, VITAMIN_E to 0.25,
+                CALCIUM to 120.0, PHOSPHORUS to 50.0, POTASSIUM to 85.0, SODIUM to 40.0,
+                MAGNESIUM to 12.0, IRON to 0.25, ZINC to 0.20, SELENIUM to 1.5, MANGANESE to 0.20
+            )
+        ),
+        food(
+            name = "Almond Milk (Unsweetened)",
+            category = "Beverages",
+            unit = "ml",
+            servingLabel = "1 glass (250 ml)",
+            servingGrams = 250.0,
+            kcal = 15.0, p = 0.5, c = 0.3, f = 1.2, fiber = 0.3,
+            micros = mapOf(
+                VITAMIN_B2 to 0.14, VITAMIN_B12 to 0.38, VITAMIN_D to 0.75, VITAMIN_E to 1.80,
+                CALCIUM to 120.0, PHOSPHORUS to 24.0, POTASSIUM to 65.0, SODIUM to 45.0,
+                MAGNESIUM to 8.0, IRON to 0.25, ZINC to 0.15, SELENIUM to 1.0, COPPER to 0.04, MANGANESE to 0.07
+            )
+        ),
+        food(
+            name = "Soy Milk (Unsweetened)",
+            category = "Beverages",
+            unit = "ml",
+            servingLabel = "1 glass (250 ml)",
+            servingGrams = 250.0,
+            kcal = 33.0, p = 3.3, c = 0.8, f = 1.8, fiber = 0.6,
+            micros = mapOf(
+                VITAMIN_B1 to 0.05, VITAMIN_B2 to 0.18, VITAMIN_B3 to 0.35, VITAMIN_B6 to 0.05,
+                VITAMIN_B9 to 18.0, VITAMIN_B12 to 0.38, VITAMIN_D to 0.75, VITAMIN_E to 0.60,
+                CALCIUM to 120.0, PHOSPHORUS to 55.0, POTASSIUM to 118.0, SODIUM to 35.0,
+                MAGNESIUM to 19.0, IRON to 0.45, ZINC to 0.25, COPPER to 0.11, MANGANESE to 0.17
+            )
+        ),
+        food(
+            name = "Brewed Black Coffee",
+            category = "Beverages",
+            unit = "ml",
+            servingLabel = "1 cup (240 ml)",
+            servingGrams = 240.0,
+            kcal = 2.0, p = 0.1, c = 0.0, f = 0.0, fiber = 0.0,
+            micros = mapOf(
+                VITAMIN_B2 to 0.08, VITAMIN_B3 to 0.19, VITAMIN_B5 to 0.25, VITAMIN_B9 to 2.0,
+                CALCIUM to 2.0, PHOSPHORUS to 3.0, POTASSIUM to 49.0, SODIUM to 2.0,
+                MAGNESIUM to 3.0, MANGANESE to 0.02
+            )
+        ),
+        food(
+            name = "Green Tea (Brewed)",
+            category = "Beverages",
+            unit = "ml",
+            servingLabel = "1 cup (250 ml)",
+            servingGrams = 250.0,
+            kcal = 1.0, p = 0.0, c = 0.0, f = 0.0, fiber = 0.0,
+            micros = mapOf(
+                VITAMIN_B2 to 0.06, VITAMIN_B9 to 5.0,
+                POTASSIUM to 18.0, SODIUM to 1.0, MAGNESIUM to 2.0, MANGANESE to 0.22
+            )
         )
     )
 }

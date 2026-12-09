@@ -173,6 +173,49 @@ class MealEditAndBarcodeCatalogTest {
         assertTrue(FoodGermanCatalog.matchesQuery(scannedItem, "gescannte"))
         assertTrue(FoodGermanCatalog.matchesQuery(scannedItem, "alpro"))
     }
+
+    @Test
+    fun `stale cached coconut water with Minimal natural micronutrients is automatically upgraded on rescan`() = runBlocking {
+        val fakeFoodDao = InMemoryFoodDao()
+        val fakeScannedDao = InMemoryScannedProductDao()
+        val staleCoconutWater = FoodItem(
+            name = "Bio Kokoswasser 100%",
+            brand = "dmBio",
+            category = "Scanned Products",
+            per100Unit = "ml",
+            barcode = "4058172555111",
+            source = FoodSource.OPEN_FOOD_FACTS,
+            nutrientsPer100 = NutrientProfile(
+                kcal = 19.0,
+                proteinG = 0.0,
+                carbsG = 4.2,
+                fatG = 0.0,
+                micronutrients = emptyMap(),
+                micronutrientNote = "Minimal natural micronutrients"
+            )
+        )
+        fakeScannedDao.upsert(ScannedProductEntity.fromFoodItem(staleCoconutWater))
+
+        val offlineApi = object : OpenFoodFactsApi {
+            override suspend fun getProduct(barcode: String, userAgent: String): OpenFoodFactsResponseDto {
+                throw java.io.IOException("Offline")
+            }
+        }
+        val repo = BarcodeRepositoryImpl(offlineApi, fakeScannedDao, fakeFoodDao)
+        val result = repo.lookupBarcode("4058172555111")
+        assertTrue(result is BarcodeLookupResult.Found)
+        val upgraded = (result as BarcodeLookupResult.Found).food
+        assertTrue(
+            "Upgraded cached coconut water must gain Potassium (~250mg)",
+            upgraded.nutrientsPer100.amountOf(NutrientType.POTASSIUM) >= 200.0
+        )
+        assertTrue(
+            "Upgraded cached coconut water must gain Magnesium (~25mg)",
+            upgraded.nutrientsPer100.amountOf(NutrientType.MAGNESIUM) >= 20.0
+        )
+        val syncedCatalog = fakeFoodDao.getByBarcode("4058172555111")!!.toDomain()
+        assertTrue(syncedCatalog.nutrientsPer100.amountOf(NutrientType.POTASSIUM) >= 200.0)
+    }
 }
 
 private class InMemoryFoodDao : FoodDao {

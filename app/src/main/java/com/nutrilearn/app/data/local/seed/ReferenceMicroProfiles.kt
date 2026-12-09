@@ -141,6 +141,25 @@ enum class GenericFoodGroup(
             CALCIUM to 45.0, PHOSPHORUS to 145.0, POTASSIUM to 240.0, MAGNESIUM to 68.0,
             IRON to 3.2, ZINC to 1.2, SELENIUM to 6.0, COPPER to 0.42, MANGANESE to 0.65
         )
+    ),
+    VEGETABLE_JUICE(
+        label = "Vegetable Juice & Broth",
+        microsPer100 = mapOf(
+            VITAMIN_A to 180.0, VITAMIN_B1 to 0.05, VITAMIN_B2 to 0.04, VITAMIN_B3 to 0.65,
+            VITAMIN_B5 to 0.22, VITAMIN_B6 to 0.14, VITAMIN_B9 to 26.0, VITAMIN_C to 14.0,
+            VITAMIN_E to 0.45, VITAMIN_K to 8.0, CALCIUM to 18.0, PHOSPHORUS to 26.0,
+            POTASSIUM to 230.0, SODIUM to 120.0, MAGNESIUM to 13.0, IRON to 0.45,
+            ZINC to 0.16, COPPER to 0.06, MANGANESE to 0.12
+        )
+    ),
+    FRUIT_SPRITZER(
+        label = "Fruit Spritzer (Schorle)",
+        microsPer100 = mapOf(
+            VITAMIN_A to 2.0, VITAMIN_B1 to 0.02, VITAMIN_B2 to 0.02, VITAMIN_B3 to 0.10,
+            VITAMIN_B5 to 0.06, VITAMIN_B6 to 0.03, VITAMIN_B9 to 6.0, VITAMIN_C to 9.0,
+            CALCIUM to 8.0, PHOSPHORUS to 8.0, POTASSIUM to 72.0, SODIUM to 4.0,
+            MAGNESIUM to 5.0, IRON to 0.08, ZINC to 0.03, COPPER to 0.02, MANGANESE to 0.03
+        )
     )
 }
 
@@ -494,13 +513,45 @@ object ReferenceMicroProfiles {
         ReferenceMicroProfile(
             id = "soy_milk",
             displayName = "Soy Milk (Sojadrink)",
-            categoryTags = listOf("en:soy-milks", "en:almond-milks", "en:plant-based-milk-substitutes"),
-            keywords = listOf("sojadrink", "sojamilch", "soy milk", "mandeldrink", "almond milk"),
+            categoryTags = listOf("en:soy-milks", "en:plant-based-milk-substitutes"),
+            keywords = listOf("sojadrink", "sojamilch", "soy milk", "soy drink"),
             microsPer100 = mapOf(
                 VITAMIN_B1 to 0.05, VITAMIN_B2 to 0.18, VITAMIN_B3 to 0.35, VITAMIN_B6 to 0.05,
                 VITAMIN_B9 to 18.0, VITAMIN_B12 to 0.38, VITAMIN_D to 0.75, VITAMIN_E to 0.60,
                 CALCIUM to 120.0, PHOSPHORUS to 55.0, POTASSIUM to 118.0, SODIUM to 35.0,
                 MAGNESIUM to 19.0, IRON to 0.45, ZINC to 0.25, COPPER to 0.11, MANGANESE to 0.17
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "almond_coconut_drink",
+            displayName = "Almond / Coconut / Rice Drink",
+            categoryTags = listOf("en:almond-milks", "en:coconut-milks", "en:rice-milks"),
+            keywords = listOf(
+                "mandeldrink", "mandelmilch", "almond milk", "almond drink",
+                "kokosdrink", "kokosmilch", "coconut drink", "coconut milk",
+                "reisdrink", "reismilch", "rice milk", "rice drink"
+            ),
+            microsPer100 = mapOf(
+                VITAMIN_B2 to 0.14, VITAMIN_B12 to 0.38, VITAMIN_D to 0.75, VITAMIN_E to 1.80,
+                CALCIUM to 120.0, PHOSPHORUS to 24.0, POTASSIUM to 65.0, SODIUM to 45.0,
+                MAGNESIUM to 8.0, IRON to 0.25, ZINC to 0.15, SELENIUM to 1.0,
+                COPPER to 0.04, MANGANESE to 0.07
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "coconut_water",
+            displayName = "Coconut Water (Kokoswasser)",
+            categoryTags = listOf("en:coconut-waters", "en:coconut-water", "de:kokoswasser"),
+            keywords = listOf(
+                "coconut water", "kokoswasser", "kokosnusswasser", "coco water",
+                "eau de coco", "agua de coco", "kokosnuss wasser"
+            ),
+            microsPer100 = mapOf(
+                VITAMIN_B1 to 0.03, VITAMIN_B2 to 0.06, VITAMIN_B3 to 0.08, VITAMIN_B5 to 0.04,
+                VITAMIN_B6 to 0.03, VITAMIN_B9 to 3.0, VITAMIN_C to 2.4,
+                CALCIUM to 24.0, PHOSPHORUS to 20.0, POTASSIUM to 250.0, SODIUM to 105.0,
+                MAGNESIUM to 25.0, IRON to 0.29, ZINC to 0.10, SELENIUM to 1.0,
+                COPPER to 0.04, MANGANESE to 0.14
             )
         ),
         ReferenceMicroProfile(
@@ -734,6 +785,150 @@ object ReferenceMicroProfiles {
                 VITAMIN_E to 0.15, VITAMIN_K to 45.0, CALCIUM to 24.0, PHOSPHORUS to 28.0,
                 POTASSIUM to 195.0, SODIUM to 8.0, MAGNESIUM to 15.0, IRON to 0.45,
                 ZINC to 0.22, IODINE to 2.0, SELENIUM to 0.3, COPPER to 0.05, MANGANESE to 0.13
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "tomato_juice",
+            displayName = "Tomato / Vegetable Juice (Tomatensaft)",
+            categoryTags = listOf("en:tomato-juices", "en:vegetable-juices"),
+            keywords = listOf("tomato juice", "tomatensaft", "gemüsesaft", "gemuesesaft", "vegetable juice"),
+            microsPer100 = mapOf(
+                VITAMIN_A to 23.0, VITAMIN_B1 to 0.05, VITAMIN_B2 to 0.03, VITAMIN_B3 to 0.67,
+                VITAMIN_B5 to 0.25, VITAMIN_B6 to 0.11, VITAMIN_B9 to 20.0, VITAMIN_C to 18.3,
+                VITAMIN_E to 0.32, VITAMIN_K to 2.3, CALCIUM to 10.0, PHOSPHORUS to 18.0,
+                POTASSIUM to 217.0, SODIUM to 250.0, MAGNESIUM to 11.0, IRON to 0.43,
+                ZINC to 0.15, COPPER to 0.06, MANGANESE to 0.07
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "carrot_juice",
+            displayName = "Carrot Juice (Karottensaft)",
+            categoryTags = listOf("en:carrot-juices"),
+            keywords = listOf("carrot juice", "karottensaft", "möhrensaft", "moehrensaft"),
+            microsPer100 = mapOf(
+                VITAMIN_A to 956.0, VITAMIN_B1 to 0.09, VITAMIN_B2 to 0.05, VITAMIN_B3 to 0.39,
+                VITAMIN_B5 to 0.23, VITAMIN_B6 to 0.22, VITAMIN_B9 to 4.0, VITAMIN_C to 8.5,
+                VITAMIN_E to 1.16, VITAMIN_K to 15.5, CALCIUM to 24.0, PHOSPHORUS to 42.0,
+                POTASSIUM to 292.0, SODIUM to 66.0, MAGNESIUM to 14.0, IRON to 0.46,
+                ZINC to 0.18, SELENIUM to 0.6, COPPER to 0.05, MANGANESE to 0.13
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "beetroot_juice",
+            displayName = "Beetroot Juice (Rote-Bete-Saft)",
+            categoryTags = listOf("en:beetroot-juices", "en:beet-juices"),
+            keywords = listOf("beetroot juice", "beet juice", "rote bete saft", "rote-bete-saft", "rote betesaft", "randensaft"),
+            microsPer100 = mapOf(
+                VITAMIN_A to 2.0, VITAMIN_B1 to 0.03, VITAMIN_B2 to 0.04, VITAMIN_B3 to 0.30,
+                VITAMIN_B5 to 0.14, VITAMIN_B6 to 0.06, VITAMIN_B9 to 80.0, VITAMIN_C to 4.5,
+                CALCIUM to 16.0, PHOSPHORUS to 36.0, POTASSIUM to 290.0, SODIUM to 65.0,
+                MAGNESIUM to 21.0, IRON to 0.75, ZINC to 0.30, COPPER to 0.07, MANGANESE to 0.30
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "berry_pomegranate_grape_juice",
+            displayName = "Berry / Pomegranate / Grape Juice",
+            categoryTags = listOf(
+                "en:grape-juices", "en:cranberry-juices", "en:pomegranate-juices",
+                "en:berry-juices", "en:blackcurrant-juices", "en:cherry-juices"
+            ),
+            keywords = listOf(
+                "grape juice", "traubensaft", "pomegranate juice", "granatapfelsaft",
+                "cranberry juice", "cranberrysaft", "johannisbeersaft", "kirschsaft",
+                "holundersaft", "aroniasaft", "heidelbeersaft", "beerensaft", "sauerkirschsaft"
+            ),
+            microsPer100 = mapOf(
+                VITAMIN_A to 3.0, VITAMIN_B1 to 0.02, VITAMIN_B2 to 0.02, VITAMIN_B3 to 0.25,
+                VITAMIN_B5 to 0.10, VITAMIN_B6 to 0.05, VITAMIN_B9 to 16.0, VITAMIN_C to 24.0,
+                VITAMIN_E to 0.18, VITAMIN_K to 8.0, CALCIUM to 11.0, PHOSPHORUS to 14.0,
+                POTASSIUM to 175.0, SODIUM to 5.0, MAGNESIUM to 9.0, IRON to 0.24,
+                ZINC to 0.09, COPPER to 0.05, MANGANESE to 0.18
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "tropical_smoothie_juice",
+            displayName = "Fruit Smoothie / Direct Juice (Smoothie / Direktsaft)",
+            categoryTags = listOf(
+                "en:smoothies", "en:fruit-smoothies", "en:pineapple-juices",
+                "en:mango-juices", "en:fruit-juices", "en:squeezed-juices", "en:multifruit-juices"
+            ),
+            keywords = listOf(
+                "smoothie", "ananassaft", "pineapple juice", "mangosaft", "mango juice",
+                "maracujasaft", "passion fruit juice", "direktsaft", "fruchtsaft",
+                "mehrfruchtsaft", "multisaft", "birnensaft", "pfirsichsaft"
+            ),
+            microsPer100 = mapOf(
+                VITAMIN_A to 32.0, VITAMIN_B1 to 0.05, VITAMIN_B2 to 0.03, VITAMIN_B3 to 0.35,
+                VITAMIN_B5 to 0.15, VITAMIN_B6 to 0.10, VITAMIN_B9 to 22.0, VITAMIN_C to 34.0,
+                VITAMIN_E to 0.35, VITAMIN_K to 3.5, CALCIUM to 14.0, PHOSPHORUS to 16.0,
+                POTASSIUM to 185.0, SODIUM to 3.0, MAGNESIUM to 13.0, IRON to 0.28,
+                ZINC to 0.10, COPPER to 0.06, MANGANESE to 0.25
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "fruit_spritzer_schorle",
+            displayName = "Fruit Spritzer (Schorle)",
+            categoryTags = listOf("en:apple-spritzers", "en:fruit-spritzers", "de:schorlen", "de:apfelschorlen"),
+            keywords = listOf(
+                "apfelschorle", "saftschorle", "johannisbeerschorle", "maracujaschorle",
+                "rhabarberschorle", "traubenschorle", "schorle", "spritzer"
+            ),
+            microsPer100 = mapOf(
+                VITAMIN_A to 2.0, VITAMIN_B1 to 0.02, VITAMIN_B2 to 0.02, VITAMIN_B3 to 0.08,
+                VITAMIN_B5 to 0.05, VITAMIN_B6 to 0.03, VITAMIN_B9 to 5.0, VITAMIN_C to 7.0,
+                CALCIUM to 7.0, PHOSPHORUS to 7.0, POTASSIUM to 65.0, SODIUM to 4.0,
+                MAGNESIUM to 4.5, IRON to 0.08, ZINC to 0.03, COPPER to 0.02, MANGANESE to 0.03
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "brewed_coffee",
+            displayName = "Brewed Coffee / Espresso (Kaffee)",
+            categoryTags = listOf("en:coffees", "en:brewed-coffees", "en:espressos", "en:iced-coffees"),
+            keywords = listOf("coffee", "kaffee", "espresso", "cold brew", "americano", "filterkaffee"),
+            microsPer100 = mapOf(
+                VITAMIN_B2 to 0.08, VITAMIN_B3 to 0.19, VITAMIN_B5 to 0.25, VITAMIN_B9 to 2.0,
+                CALCIUM to 2.0, PHOSPHORUS to 3.0, POTASSIUM to 49.0, SODIUM to 2.0,
+                MAGNESIUM to 3.0, MANGANESE to 0.02
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "green_black_tea",
+            displayName = "Green / Black Tea & Matcha (Tee)",
+            categoryTags = listOf("en:green-teas", "en:black-teas", "en:teas", "en:herbal-teas", "en:matcha", "en:kombucha"),
+            keywords = listOf(
+                "green tea", "grüner tee", "gruener tee", "grüntee", "gruentee",
+                "matcha", "black tea", "schwarztee", "kräutertee", "kraeutertee", "kombucha"
+            ),
+            microsPer100 = mapOf(
+                VITAMIN_B2 to 0.06, VITAMIN_B9 to 5.0,
+                POTASSIUM to 18.0, SODIUM to 1.0, MAGNESIUM to 2.0, MANGANESE to 0.22
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "vegetable_broth",
+            displayName = "Vegetable / Bone Broth (Brühe)",
+            categoryTags = listOf("en:broths", "en:vegetable-broths", "en:bouillons"),
+            keywords = listOf(
+                "broth", "brühe", "bruehe", "gemüsebrühe", "gemuesebruehe",
+                "knochenbrühe", "knochenbruehe", "bouillon", "hühnerbrühe", "rinderbrühe"
+            ),
+            microsPer100 = mapOf(
+                VITAMIN_A to 18.0, VITAMIN_B3 to 0.35, VITAMIN_B6 to 0.04, VITAMIN_B9 to 4.0,
+                CALCIUM to 10.0, PHOSPHORUS to 14.0, POTASSIUM to 85.0, SODIUM to 360.0,
+                MAGNESIUM to 6.0, IRON to 0.20, ZINC to 0.10, SELENIUM to 1.5
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "cocoa_milk_drink",
+            displayName = "Chocolate Milk / Cocoa Drink (Kakao)",
+            categoryTags = listOf("en:chocolate-milks", "en:cocoa-drinks"),
+            keywords = listOf("chocolate milk", "schokomilch", "kakaodrink", "trinkschokolade", "kakao", "cocoa drink"),
+            microsPer100 = mapOf(
+                VITAMIN_A to 28.0, VITAMIN_B1 to 0.04, VITAMIN_B2 to 0.17, VITAMIN_B3 to 0.18,
+                VITAMIN_B5 to 0.34, VITAMIN_B6 to 0.05, VITAMIN_B9 to 7.0, VITAMIN_B12 to 0.38,
+                VITAMIN_D to 0.5, CALCIUM to 112.0, PHOSPHORUS to 105.0, POTASSIUM to 168.0,
+                SODIUM to 52.0, MAGNESIUM to 18.0, IRON to 0.35, ZINC to 0.50,
+                IODINE to 22.0, SELENIUM to 4.0, COPPER to 0.07, MANGANESE to 0.05
             )
         )
     )

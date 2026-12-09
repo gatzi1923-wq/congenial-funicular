@@ -27,9 +27,10 @@ class BarcodeRepositoryImpl(
         // 1. Offline-first: check scanned cache and local custom foods
         scannedProductDao.getByBarcode(cleanCode)?.let { cachedEntity ->
             val cachedFood = cachedEntity.toFoodItem()
+            val note = cachedFood.nutrientsPer100.micronutrientNote
             val isStaleUnenriched = cachedFood.source == FoodSource.OPEN_FOOD_FACTS &&
                 cachedFood.nutrientsPer100.micronutrients.size <= 2 &&
-                cachedFood.nutrientsPer100.micronutrientNote == null
+                (note == null || note == "Minimal natural micronutrients" || note == "Label only (beverage / refined)")
 
             if (!isStaleUnenriched) {
                 val synced = upsertIntoFoodCatalog(cachedFood)

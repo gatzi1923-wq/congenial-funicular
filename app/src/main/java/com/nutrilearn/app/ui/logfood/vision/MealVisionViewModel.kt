@@ -22,6 +22,8 @@ import kotlinx.coroutines.launch
 data class MealVisionUiState(
     val isLiveApiConfigured: Boolean = false,
     val isAnalyzing: Boolean = false,
+    val contextNote: String = "",
+    val lastPhotoUri: Uri? = null,
     val analysis: MealVisionAnalysis? = null,
     val selectedMealSlot: MealSlot = MealSlot.DINNER,
     val errorMessage: String? = null,
@@ -53,11 +55,27 @@ class MealVisionViewModel(
         }
     }
 
+    fun updateContextNote(note: String) {
+        _uiState.update { it.copy(contextNote = note) }
+    }
+
     fun analyzeImage(uri: Uri) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isAnalyzing = true, errorMessage = null, loggedSuccess = false) }
+            val currentContext = _uiState.value.contextNote.trim()
+            _uiState.update {
+                it.copy(
+                    lastPhotoUri = uri,
+                    isAnalyzing = true,
+                    errorMessage = null,
+                    loggedSuccess = false
+                )
+            }
             val forceDemo = userPreferencesRepository.observeUserProfile().first().forceDemoVision
-            val result = mealVisionRepository.analyzeMealPhoto(uri, forceDemo = forceDemo)
+            val result = mealVisionRepository.analyzeMealPhoto(
+                imageUri = uri,
+                userContext = currentContext,
+                forceDemo = forceDemo
+            )
             result.fold(
                 onSuccess = { analysis ->
                     _uiState.update { it.copy(isAnalyzing = false, analysis = analysis) }
@@ -72,6 +90,11 @@ class MealVisionViewModel(
                 }
             )
         }
+    }
+
+    fun reanalyzeWithContext() {
+        val uri = _uiState.value.lastPhotoUri ?: return
+        analyzeImage(uri)
     }
 
     fun runInstantDemo() {

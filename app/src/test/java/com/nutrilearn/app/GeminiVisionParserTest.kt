@@ -8,6 +8,7 @@ import com.nutrilearn.app.data.remote.gemini.InteractionGenerationConfig
 import com.nutrilearn.app.data.remote.gemini.InteractionResponse
 import com.nutrilearn.app.data.remote.gemini.InteractionStep
 import com.nutrilearn.app.data.remote.gemini.TextResponseFormat
+import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.NutrientType
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -111,5 +112,25 @@ class GeminiVisionParserTest {
 
         val timeoutMsg = GeminiVisionParser.formatApiError(SocketTimeoutException("timeout"))
         assertTrue(timeoutMsg.contains("Ultra-Fast"))
+    }
+
+    @Test
+    fun buildUserPrompt_injectsOptionalContextInEnglishAndGermanAndOmitsWhenBlank() {
+        val enBlank = GeminiVisionParser.buildUserPrompt(AppLanguage.ENGLISH, "   ")
+        assertFalse("Blank context must not append user context header", enBlank.contains("User-provided meal context"))
+
+        val enWithSoup = GeminiVisionParser.buildUserPrompt(
+            AppLanguage.ENGLISH,
+            "This is red lentil soup with carrots and olive oil"
+        )
+        assertTrue(enWithSoup.contains("User-provided meal context:"))
+        assertTrue(enWithSoup.contains("This is red lentil soup with carrots and olive oil"))
+
+        val deWithSoup = GeminiVisionParser.buildUserPrompt(
+            AppLanguage.GERMAN,
+            "Das ist eine rote Linsensuppe"
+        )
+        assertTrue(deWithSoup.contains("German (Deutsch)"))
+        assertTrue(deWithSoup.contains("Das ist eine rote Linsensuppe"))
     }
 }

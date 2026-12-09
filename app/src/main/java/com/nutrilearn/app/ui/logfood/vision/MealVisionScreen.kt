@@ -34,8 +34,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -44,10 +47,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -241,12 +246,67 @@ fun MealVisionScreen(
                         }
                         Text(
                             text = tr(
-                                "Snap a photo or pick one from your gallery. Images are compressed locally, broken into individual ingredients with gram estimates, macros, and key micronutrients.",
-                                "Fotografiere deine Mahlzeit oder wähle ein Bild aus der Galerie. Die KI zerlegt es in Zutaten mit Grammschätzung, Makros und wichtigen Mikronährstoffen."
+                                "Snap a photo or pick one from your gallery. Add an optional hint below for soups, smoothies, or sauces so the AI identifies hidden ingredients accurately.",
+                                "Fotografiere deine Mahlzeit oder wähle ein Bild aus der Galerie. Gib optional einen Hinweis für Suppen, Smoothies oder Soßen an, damit die KI versteckte Zutaten genau erkennt."
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+
+                        OutlinedTextField(
+                            value = state.contextNote,
+                            onValueChange = viewModel::updateContextNote,
+                            label = {
+                                Text(
+                                    tr(
+                                        "Optional photo context (e.g. \"Lentil soup with carrots\")",
+                                        "Optionaler Hinweis zum Foto (z. B. „Linsensuppe mit Karotten“)"
+                                    )
+                                )
+                            },
+                            placeholder = {
+                                Text(
+                                    tr(
+                                        "e.g. Red lentil soup, homemade oat smoothie, cooked in olive oil",
+                                        "z. B. Rote Linsensuppe, Hafer-Smoothie, in Olivenöl gebraten"
+                                    )
+                                )
+                            },
+                            trailingIcon = {
+                                if (state.contextNote.isNotEmpty()) {
+                                    IconButton(onClick = { viewModel.updateContextNote("") }) {
+                                        Icon(
+                                            Icons.Filled.Close,
+                                            contentDescription = tr("Clear description", "Beschreibung löschen")
+                                        )
+                                    }
+                                }
+                            },
+                            enabled = !state.isAnalyzing,
+                            maxLines = 3,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        val exampleHints = listOf(
+                            tr("Lentil soup", "Linsensuppe"),
+                            tr("Homemade smoothie", "Smoothie"),
+                            tr("Protein shake", "Protein-Shake"),
+                            tr("Cooked in olive oil", "Mit Olivenöl")
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            exampleHints.forEach { hint ->
+                                AssistChip(
+                                    onClick = {
+                                        val next = if (state.contextNote.isBlank()) hint
+                                        else if (state.contextNote.contains(hint, ignoreCase = true)) state.contextNote
+                                        else "${state.contextNote.trim()}, $hint"
+                                        viewModel.updateContextNote(next)
+                                    },
+                                    enabled = !state.isAnalyzing,
+                                    label = { Text(hint, style = MaterialTheme.typography.labelSmall) }
+                                )
+                            }
+                        }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(
@@ -380,6 +440,53 @@ fun MealVisionScreen(
                                         onClick = { viewModel.selectMealSlot(slot) },
                                         label = { Text(slot.localizedLabel(lang)) }
                                     )
+                                }
+                            }
+
+                            if (state.lastPhotoUri != null) {
+                                HorizontalDivider()
+                                Text(
+                                    text = tr(
+                                        "Wrong dish or missing ingredients? Describe it and re-analyze this photo:",
+                                        "Falsches Gericht oder fehlende Zutaten? Beschreibe es und analysiere das Foto erneut:"
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                OutlinedTextField(
+                                    value = state.contextNote,
+                                    onValueChange = viewModel::updateContextNote,
+                                    label = {
+                                        Text(
+                                            tr(
+                                                "Meal description / context",
+                                                "Beschreibung / Hinweis zur Mahlzeit"
+                                            )
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        if (state.contextNote.isNotEmpty()) {
+                                            IconButton(onClick = { viewModel.updateContextNote("") }) {
+                                                Icon(
+                                                    Icons.Filled.Close,
+                                                    contentDescription = tr("Clear description", "Beschreibung löschen")
+                                                )
+                                            }
+                                        }
+                                    },
+                                    enabled = !state.isAnalyzing,
+                                    maxLines = 3,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                FilledTonalButton(
+                                    onClick = viewModel::reanalyzeWithContext,
+                                    enabled = !state.isAnalyzing && state.contextNote.isNotBlank(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(tr("Re-analyze Photo with Context", "Foto mit Hinweis neu analysieren"))
                                 }
                             }
                         }

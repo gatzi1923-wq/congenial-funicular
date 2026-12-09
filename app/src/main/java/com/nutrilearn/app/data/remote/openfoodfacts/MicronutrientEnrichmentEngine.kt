@@ -18,12 +18,13 @@ object MicronutrientEnrichmentEngine {
     private const val INGREDIENT_MIN_COVERAGE_PERCENT = 25.0
     private const val MACRO_FALLBACK_SCALE = 0.70
 
-    private val nonNutritiveCategorySignals = listOf(
-        "en:waters",
+    private val hardNonNutritiveCategorySignals = listOf(
         "en:spring-waters",
         "en:mineral-waters",
+        "en:flavored-waters",
+        "en:still-waters",
+        "en:sparkling-waters",
         "en:sodas",
-        "en:sweetened-beverages",
         "en:artificially-sweetened-beverages",
         "en:colas",
         "en:energy-drinks",
@@ -34,15 +35,14 @@ object MicronutrientEnrichmentEngine {
         "en:alcoholic-beverages",
         "en:beers",
         "en:wines",
-        "en:spirits",
-        "en:coffees",
-        "en:teas"
+        "en:spirits"
     )
 
-    private val nonNutritiveKeywords = listOf(
-        "cola", "fanta", "sprite", "limonade", "energy drink", "mineralwasser",
-        "sprudel", "trinkwasser", "gummibären", "gummibaeren", "haribo",
-        "zucker", "kristallzucker", "kaugummi", "bonbon", "vodka", "bier", "wein"
+    private val hardNonNutritiveKeywords = listOf(
+        "cola", "pepsi", "fanta", "sprite", "limonade", "energy drink", "red bull",
+        "mineralwasser", "tafelwasser", "trinkwasser", "still water", "sparkling water",
+        "spring water", "sprudel", "selters", "gummibären", "gummibaeren", "haribo",
+        "kristallzucker", "kaugummi", "bonbon", "vodka", "whisky", "bier", "wein", "prosecco", "sekt"
     )
 
     fun enrich(
@@ -70,15 +70,16 @@ object MicronutrientEnrichmentEngine {
             .joinToString(" ")
             .lowercase()
 
-        // Guard: do not fabricate vitamins for water, soda, pure sugar, candy, or alcohol
-        if (isNonNutritiveProduct(normalizedTags, combinedText, pnnsGroups2, baseMacros, per100Unit)) {
+        // Hard guard: never fabricate vitamins for soda, cola, energy drinks, plain/mineral water, pure sugar, candy, or alcohol
+        if (isHardNonNutritiveProduct(normalizedTags, combinedText, pnnsGroups2, baseMacros)) {
             return EnrichmentOutput(
                 mergedMicros = labelMicros,
                 provenanceNote = if (labelMicros.isNotEmpty()) "Label only (beverage / refined)" else "Minimal natural micronutrients"
             )
         }
 
-        // Stage A: Specific whole-food match (73 EN/DE USDA profiles)
+        // Stage A: Specific whole-food & natural beverage match (84+ EN/DE USDA profiles)
+        // Runs BEFORE soft beverage guards so coconut water, juices, plant milks, smoothies, tea & coffee always enrich!
         findBestSpecificMatch(normalizedTags, combinedText)?.let { matched ->
             val merged = mergePreservingLabel(labelMicros, matched.microsPer100)
             return EnrichmentOutput(
@@ -93,6 +94,15 @@ object MicronutrientEnrichmentEngine {
             return EnrichmentOutput(
                 mergedMicros = merged,
                 provenanceNote = buildNote("Est. from ingredients ($ingredientSummary)", labelMicros.isNotEmpty())
+            )
+        }
+
+        // Soft guard: if neither Stage A nor Stage B recognized a real food/natural drink,
+        // avoid fabricating vitamins for unknown sweetened soft drinks or zero/ultra-low-cal waters.
+        if (isSoftNonNutritiveProduct(normalizedTags, pnnsGroups2, baseMacros, per100Unit)) {
+            return EnrichmentOutput(
+                mergedMicros = labelMicros,
+                provenanceNote = if (labelMicros.isNotEmpty()) "Label only (beverage / refined)" else "Minimal natural micronutrients"
             )
         }
 
@@ -188,23 +198,39 @@ object MicronutrientEnrichmentEngine {
     private fun buildNote(detail: String, hadLabelMicros: Boolean): String =
         if (hadLabelMicros) "Label + $detail" else detail
 
-    private fun isNonNutritiveProduct(
+    private fun isHardNonNutritiveProduct(
         tags: Set<String>,
         text: String,
+        pnns2: String?,
+        macros: NutrientProfile
+    ): Boolean {
+        if (tags.any { tag -> hardNonNutritiveCategorySignals.any { tag.contains(it) } }) return true
+        val p2 = pnns2?.lowercase().orEmpty()
+        if (p2.contains("alcoholic")) return true
+        if (hardNonNutritiveKeywords.any { kw -> containsWordOrPhrase(text, kw) }) return true
+
+        // Pure sugar / candy signature
+        if (macros.carbsG >= 80.0 && macros.proteinG < 1.5 && macros.fiberG < 1.0 && macros.fatG < 2.0) return true
+        return false
+    }
+
+    private fun isSoftNonNutritiveProduct(
+        tags: Set<String>,
         pnns2: String?,
         macros: NutrientProfile,
         unit: String
     ): Boolean {
-        if (tags.any { tag -> nonNutritiveCategorySignals.any { tag.contains(it) } }) return true
         val p2 = pnns2?.lowercase().orEmpty()
-        if (p2.contains("sweetened beverages") || p2.contains("waters") || p2.contains("alcoholic")) {
+        if (tags.any { it.contains("en:sweetened-beverages") } || p2.contains("sweetened beverages")) {
             return true
         }
-        if (nonNutritiveKeywords.any { kw -> containsWordOrPhrase(text, kw) }) return true
-
-        // Pure water / zero-cal drink / pure sugar candy signature
-        if (unit == "ml" && macros.kcal < 48.0 && macros.proteinG < 0.6 && macros.fatG < 0.5) return true
-        if (macros.carbsG >= 80.0 && macros.proteinG < 1.5 && macros.fiberG < 1.0 && macros.fatG < 2.0) return true
+        if (p2.contains("waters") && tags.none { it.contains("coconut") }) {
+            return true
+        }
+        // Unknown zero/ultra-low-cal liquid (e.g., plain/flavored water, zero-cal soda)
+        if (unit == "ml" && macros.kcal <= 8.0 && macros.proteinG < 0.5 && macros.fatG < 0.5) {
+            return true
+        }
         return false
     }
 
@@ -310,6 +336,10 @@ object MicronutrientEnrichmentEngine {
                 GenericFoodGroup.WHOLE_GRAINS_BREAD
             blob.contains("cereals") || blob.contains("bread") || blob.contains("pasta") || blob.contains("noodles") || blob.contains("getreide") ->
                 GenericFoodGroup.REFINED_GRAINS_PASTA
+            blob.contains("vegetable-juice") || blob.contains("gemüsesaft") || blob.contains("gemuesesaft") || blob.contains("broth") || blob.contains("brühe") ->
+                GenericFoodGroup.VEGETABLE_JUICE
+            blob.contains("schorle") || blob.contains("spritzer") || blob.contains("nectar") || blob.contains("nektar") ->
+                GenericFoodGroup.FRUIT_SPRITZER
             blob.contains("vegetable") || blob.contains("gemüse") || blob.contains("gemuese") || blob.contains("soup") ->
                 GenericFoodGroup.VEGETABLES
             blob.contains("fruit") || blob.contains("obst") || blob.contains("juice") || blob.contains("saft") || blob.contains("smoothie") ->

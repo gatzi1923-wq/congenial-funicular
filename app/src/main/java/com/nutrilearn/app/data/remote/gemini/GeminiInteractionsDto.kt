@@ -1,5 +1,6 @@
 package com.nutrilearn.app.data.remote.gemini
 
+import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.DetectedMealItem
 import com.nutrilearn.app.domain.model.MealVisionAnalysis
 import com.nutrilearn.app.domain.model.NutrientProfile
@@ -166,9 +167,21 @@ object GeminiVisionParser {
 
     const val SYSTEM_PROMPT = """You are a clinical nutritionist and food-vision analyst.
 Inspect the meal photo carefully and return ONLY valid JSON matching the schema.
+If the user provides an optional description or context note (e.g., naming a soup, stew, smoothie, sauce, milk type, or cooking oil), treat it as authoritative guidance for identifying visually ambiguous or blended ingredients while still estimating realistic portion sizes from the photo.
 Break the meal down into individual recognizable ingredients with realistic cooked or raw gram estimates, confidence scores (0.0 to 1.0), macros (kcal, protein_g, carbs_g, fat_g, fiber_g), and key_micronutrients using canonical keys such as:
 vitamin_a_mcg, vitamin_b1_mg, vitamin_b2_mg, vitamin_b3_mg, vitamin_b5_mg, vitamin_b6_mg, vitamin_b7_mcg, vitamin_b9_mcg, vitamin_b12_mcg, vitamin_c_mg, vitamin_d_mcg, vitamin_e_mg, vitamin_k_mcg, calcium_mg, phosphorus_mg, potassium_mg, sodium_mg, magnesium_mg, iron_mg, zinc_mg, iodine_mcg, selenium_mcg, copper_mg, manganese_mg.
 Do not wrap the JSON in markdown fences or include prose."""
+
+    fun buildUserPrompt(language: AppLanguage, userContext: String = ""): String {
+        val cleanedContext = userContext.trim()
+        val base = if (language == AppLanguage.GERMAN) {
+            "Identify each food item in this meal photo with grams, macros, and top 5-8 key micronutrients. Write meal_title and every item name in natural German (Deutsch), while keeping all JSON property names and key_micronutrients keys in their exact English schema format."
+        } else {
+            "Identify each food item in this meal photo with grams, macros, and top 5-8 key micronutrients."
+        }
+        if (cleanedContext.isBlank()) return base
+        return "$base\n\nUser-provided meal context: \"$cleanedContext\"\nUse this description as authoritative context to accurately identify visually ambiguous, blended, or hidden ingredients (such as soup bases, legumes, smoothies, sauces, milk types, or cooking oils) while estimating portion grams from the photo."
+    }
 
     fun extractModelOutputText(response: InteractionResponse): String? {
         val outputStep = response.steps.lastOrNull { it.type == "model_output" } ?: return null

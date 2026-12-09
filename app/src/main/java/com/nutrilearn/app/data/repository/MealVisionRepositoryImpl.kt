@@ -36,6 +36,7 @@ class MealVisionRepositoryImpl(
 
     override suspend fun analyzeMealPhoto(
         imageUri: Uri,
+        userContext: String,
         forceDemo: Boolean
     ): Result<MealVisionAnalysis> = runCatching {
         val compressed = imageCompressor.compressForUpload(
@@ -57,11 +58,10 @@ class MealVisionRepositoryImpl(
 
         val speedMode = profile.aiSpeedMode
         val activeModel = speedMode.modelId
-        val visionPrompt = if (profile.language == AppLanguage.GERMAN) {
-            "Identify each food item in this meal photo with grams, macros, and top 5-8 key micronutrients. Write meal_title and every item name in natural German (Deutsch), while keeping all JSON property names and key_micronutrients keys in their exact English schema format."
-        } else {
-            "Identify each food item in this meal photo with grams, macros, and top 5-8 key micronutrients."
-        }
+        val visionPrompt = GeminiVisionParser.buildUserPrompt(
+            language = profile.language,
+            userContext = userContext
+        )
 
         val request = CreateInteractionRequest(
             model = activeModel,
