@@ -19,6 +19,9 @@ interface MealLogDao {
     @Query("SELECT * FROM meal_logs ORDER BY epochDay ASC, loggedAtMillis ASC")
     suspend fun getAllSnapshot(): List<MealLogEntity>
 
+    @Query("SELECT * FROM meal_logs WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): MealLogEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entity: MealLogEntity): Long
 

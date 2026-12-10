@@ -29,8 +29,8 @@ android {
         applicationId = "com.nutrilearn.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.6.0"
+        versionCode = 8
+        versionName = "1.7.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -39,6 +39,8 @@ android {
 
         buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
         buildConfigField("String", "GEMINI_MODEL", "\"gemini-4-hydrogen\"")
+        buildConfigField("String", "SUPABASE_URL", "\"https://pphtrepypwunuosnvcoa.supabase.co\"")
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_otKCccBdLswgsZohnAhxhA_lO5FAyGx\"")
     }
 
     signingConfigs {

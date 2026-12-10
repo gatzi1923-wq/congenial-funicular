@@ -18,6 +18,7 @@ class NutriLearnApplication : Application() {
         container = AppContainer(this)
         appScope.launch {
             container.foodRepository.ensureSeeded()
+            container.cloudSyncRepository.syncIfStale(minIntervalMillis = 0L)
         }
     }
 }

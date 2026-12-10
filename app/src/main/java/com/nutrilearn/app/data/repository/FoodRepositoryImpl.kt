@@ -14,7 +14,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class FoodRepositoryImpl(
-    private val foodDao: FoodDao
+    private val foodDao: FoodDao,
+    private val onFoodSaved: suspend () -> Unit = {}
 ) : FoodRepository {
 
     private val seedMutex = Mutex()
@@ -37,8 +38,11 @@ class FoodRepositoryImpl(
     override suspend fun getFoodByBarcode(barcode: String): FoodItem? =
         foodDao.getByBarcode(barcode)?.toDomain()
 
-    override suspend fun saveCustomFood(food: FoodItem): Long =
-        foodDao.insert(FoodItemEntity.fromDomain(food))
+    override suspend fun saveCustomFood(food: FoodItem): Long {
+        val id = foodDao.insert(FoodItemEntity.fromDomain(food))
+        onFoodSaved()
+        return id
+    }
 
     override suspend fun getTopFoodsForNutrient(type: NutrientType, limit: Int): List<FoodItem> {
         ensureSeeded()

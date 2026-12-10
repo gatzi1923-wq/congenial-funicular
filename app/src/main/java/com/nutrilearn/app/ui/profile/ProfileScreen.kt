@@ -19,17 +19,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -41,8 +47,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,7 +80,10 @@ import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -100,6 +111,11 @@ fun ProfileScreen(
 
     var apiKeyInput by remember(state.profile.geminiApiKey) { mutableStateOf(state.profile.geminiApiKey) }
     var showApiKey by remember { mutableStateOf(false) }
+
+    var cloudEmail by remember { mutableStateOf("") }
+    var cloudPassword by remember { mutableStateOf("") }
+    var showCloudPassword by remember { mutableStateOf(false) }
+    var isCreateAccountMode by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
 
@@ -195,6 +211,258 @@ fun ProfileScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                    }
+                }
+            }
+
+            // Cloud Account & Multi-Device Sync Card (Supabase Auth + RLS)
+            if (state.cloudSync.isConfigured) {
+                item(key = "cloud_sync_card") {
+                    val cloud = state.cloudSync
+                    Card(shape = RoundedCornerShape(18.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (cloud.isSignedIn) Icons.Filled.CloudDone else Icons.Filled.CloudSync,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = tr("Cloud Account & Multi-Device Sync", "Cloud-Konto & Geräte-Synchronisierung"),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+
+                            if (cloud.isSignedIn) {
+                                Text(
+                                    text = tr(
+                                        "Signed in as ${cloud.userEmail.orEmpty()}",
+                                        "Angemeldet als ${cloud.userEmail.orEmpty()}"
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                val syncedLabel = cloud.lastSyncedAtMillis?.let { ts ->
+                                    val formatted = Instant.ofEpochMilli(ts)
+                                        .atZone(ZoneId.systemDefault())
+                                        .format(DateTimeFormatter.ofPattern("dd.MM. HH:mm"))
+                                    tr("Last synced: $formatted", "Zuletzt synchronisiert: $formatted")
+                                } ?: tr("Ready to sync", "Bereit zum Synchronisieren")
+                                Text(
+                                    text = if (cloud.isSyncing) {
+                                        tr("Syncing meals, foods & targets...", "Synchronisiere Mahlzeiten, Lebensmittel & Ziele...")
+                                    } else {
+                                        syncedLabel
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = tr(
+                                        "Your meals, custom foods, scanned products, targets, and learning progress sync automatically across all devices signed into this account. Your Gemini API key stays strictly local on each device.",
+                                        "Deine Mahlzeiten, eigenen & gescannten Lebensmittel, Ziele und dein Lernfortschritt synchronisieren automatisch über alle Geräte dieses Kontos. Dein Gemini API-Schlüssel bleibt streng lokal auf jedem Gerät."
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                cloud.lastError?.let { err ->
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.errorContainer,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = err,
+                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            modifier = Modifier.padding(10.dp)
+                                        )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Button(
+                                        onClick = viewModel::syncCloudNow,
+                                        enabled = !cloud.isSyncing,
+                                        modifier = Modifier.weight(1.3f)
+                                    ) {
+                                        if (cloud.isSyncing) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(16.dp),
+                                                strokeWidth = 2.dp
+                                            )
+                                        } else {
+                                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        }
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(tr("Sync Now", "Jetzt synchronisieren"))
+                                    }
+                                    OutlinedButton(
+                                        onClick = viewModel::signOutCloudAccount,
+                                        enabled = !cloud.isSyncing,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(tr("Sign Out", "Abmelden"))
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    text = tr(
+                                        "Optional: create a free account to automatically sync your meals, scanned foods, and targets across multiple devices. Existing local data is safely merged on sign-in.",
+                                        "Optional: Erstelle ein kostenloses Konto, um Mahlzeiten, gescannte Produkte und Ziele automatisch über mehrere Geräte zu synchronisieren. Lokale Daten werden beim Anmelden sicher zusammengeführt."
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(
+                                        selected = !isCreateAccountMode,
+                                        onClick = { isCreateAccountMode = false },
+                                        label = { Text(tr("Sign In", "Anmelden")) }
+                                    )
+                                    FilterChip(
+                                        selected = isCreateAccountMode,
+                                        onClick = { isCreateAccountMode = true },
+                                        label = { Text(tr("Create Account", "Konto erstellen")) }
+                                    )
+                                }
+
+                                cloud.pendingEmailConfirmation?.let { pendingEmail ->
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(Icons.Filled.Email, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Text(
+                                                    text = tr("Confirm your email", "E-Mail bestätigen"),
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                            Text(
+                                                text = tr(
+                                                    "We sent a confirmation link to $pendingEmail. Tap the link in your inbox, then tap Sign In below.",
+                                                    "Wir haben einen Bestätigungslink an $pendingEmail gesendet. Klicke auf den Link im Postfach und melde dich danach unten an."
+                                                ),
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                            TextButton(
+                                                onClick = { viewModel.resendConfirmationEmail(pendingEmail) },
+                                                enabled = !cloud.isSyncing
+                                            ) {
+                                                Text(tr("Resend confirmation email", "Bestätigungs-E-Mail erneut senden"))
+                                            }
+                                        }
+                                    }
+                                }
+
+                                cloud.lastError?.let { err ->
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.errorContainer,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = err,
+                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            modifier = Modifier.padding(10.dp)
+                                        )
+                                    }
+                                }
+
+                                OutlinedTextField(
+                                    value = cloudEmail,
+                                    onValueChange = { cloudEmail = it },
+                                    label = { Text(tr("Email address", "E-Mail-Adresse")) },
+                                    singleLine = true,
+                                    enabled = !cloud.isSyncing,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+
+                                OutlinedTextField(
+                                    value = cloudPassword,
+                                    onValueChange = { cloudPassword = it },
+                                    label = {
+                                        Text(
+                                            if (isCreateAccountMode) {
+                                                tr("Password (min. 6 characters)", "Passwort (mind. 6 Zeichen)")
+                                            } else {
+                                                tr("Password", "Passwort")
+                                            }
+                                        )
+                                    },
+                                    singleLine = true,
+                                    enabled = !cloud.isSyncing,
+                                    visualTransformation = if (showCloudPassword) {
+                                        VisualTransformation.None
+                                    } else {
+                                        PasswordVisualTransformation()
+                                    },
+                                    trailingIcon = {
+                                        IconButton(onClick = { showCloudPassword = !showCloudPassword }) {
+                                            Icon(
+                                                imageVector = if (showCloudPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                                contentDescription = tr("Toggle password visibility", "Passwort anzeigen/verbergen")
+                                            )
+                                        }
+                                    },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+
+                                Button(
+                                    onClick = {
+                                        if (isCreateAccountMode) {
+                                            viewModel.signUpCloudAccount(cloudEmail, cloudPassword)
+                                        } else {
+                                            viewModel.signInCloudAccount(cloudEmail, cloudPassword)
+                                        }
+                                    },
+                                    enabled = !cloud.isSyncing && cloudEmail.isNotBlank() && cloudPassword.length >= 6,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    if (cloud.isSyncing) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                    }
+                                    Text(
+                                        if (isCreateAccountMode) {
+                                            tr("Create Account", "Konto erstellen")
+                                        } else {
+                                            tr("Sign In & Sync", "Anmelden & Synchronisieren")
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }

@@ -1,15 +1,20 @@
 package com.nutrilearn.app.di
 
 import android.content.Context
+import com.nutrilearn.app.BuildConfig
 import com.nutrilearn.app.data.local.NutriLearnDatabase
+import com.nutrilearn.app.data.local.datastore.CloudSyncDataStore
 import com.nutrilearn.app.data.local.datastore.UserPreferencesDataStore
 import com.nutrilearn.app.data.remote.gemini.GeminiInteractionsApi
 import com.nutrilearn.app.data.remote.gemini.GeminiMicroEstimator
 import com.nutrilearn.app.data.remote.gemini.ImageCompressor
 import com.nutrilearn.app.data.remote.openfoodfacts.OpenFoodFactsApi
+import com.nutrilearn.app.data.remote.supabase.SupabaseAuthApi
+import com.nutrilearn.app.data.remote.supabase.SupabaseSyncApi
 import com.nutrilearn.app.data.repository.AiMealSuggestionRepositoryImpl
 import com.nutrilearn.app.data.repository.BackupRepositoryImpl
 import com.nutrilearn.app.data.repository.BarcodeRepositoryImpl
+import com.nutrilearn.app.data.repository.CloudSyncRepositoryImpl
 import com.nutrilearn.app.data.repository.FoodRepositoryImpl
 import com.nutrilearn.app.data.repository.LearningRepositoryImpl
 import com.nutrilearn.app.data.repository.MealLogRepositoryImpl
@@ -18,6 +23,7 @@ import com.nutrilearn.app.data.repository.UserPreferencesRepositoryImpl
 import com.nutrilearn.app.domain.repository.AiMealSuggestionRepository
 import com.nutrilearn.app.domain.repository.BackupRepository
 import com.nutrilearn.app.domain.repository.BarcodeRepository
+import com.nutrilearn.app.domain.repository.CloudSyncRepository
 import com.nutrilearn.app.domain.repository.FoodRepository
 import com.nutrilearn.app.domain.repository.LearningRepository
 import com.nutrilearn.app.domain.repository.MealLogRepository
@@ -79,6 +85,31 @@ class AppContainer(context: Context) {
             .create(GeminiInteractionsApi::class.java)
     }
 
+    private val supabaseJson = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+        encodeDefaults = true
+    }
+
+    private val supabaseRetrofit: Retrofit by lazy {
+        val rawUrl = BuildConfig.SUPABASE_URL.trim().ifBlank { "https://localhost/" }
+        val normalizedUrl = if (rawUrl.endsWith("/")) rawUrl else "$rawUrl/"
+        Retrofit.Builder()
+            .baseUrl(normalizedUrl)
+            .client(okHttpClient)
+            .addConverterFactory(supabaseJson.asConverterFactory(contentType))
+            .build()
+    }
+
+    private val supabaseAuthApi: SupabaseAuthApi by lazy {
+        supabaseRetrofit.create(SupabaseAuthApi::class.java)
+    }
+
+    private val supabaseSyncApi: SupabaseSyncApi by lazy {
+        supabaseRetrofit.create(SupabaseSyncApi::class.java)
+    }
+
     private val database: NutriLearnDatabase by lazy {
         NutriLearnDatabase.build(appContext)
     }
@@ -87,17 +118,42 @@ class AppContainer(context: Context) {
         UserPreferencesDataStore(appContext)
     }
 
+    private val cloudSyncDataStore: CloudSyncDataStore by lazy {
+        CloudSyncDataStore(appContext)
+    }
+
     val selectedDayStore: SelectedDayStore = SelectedDayStore()
 
+    val cloudSyncRepository: CloudSyncRepository by lazy {
+        CloudSyncRepositoryImpl(
+            authApi = supabaseAuthApi,
+            syncApi = supabaseSyncApi,
+            syncDataStore = cloudSyncDataStore,
+            userPreferencesDataStore = userPreferencesDataStore,
+            mealLogDao = database.mealLogDao(),
+            foodDao = database.foodDao(),
+            scannedProductDao = database.scannedProductDao(),
+            dailyTargetDao = database.dailyTargetDao(),
+            learningProgressDao = database.learningProgressDao(),
+            onRemoteDataApplied = { NutriLearnWidgetUpdater.updateAll(appContext) }
+        )
+    }
+
     val foodRepository: FoodRepository by lazy {
-        FoodRepositoryImpl(database.foodDao())
+        FoodRepositoryImpl(
+            foodDao = database.foodDao(),
+            onFoodSaved = { cloudSyncRepository.onLocalFoodsOrProgressChanged() }
+        )
     }
 
     val mealLogRepository: MealLogRepository by lazy {
         MealLogRepositoryImpl(
             mealLogDao = database.mealLogDao(),
             dailyTargetDao = database.dailyTargetDao(),
-            onDataChanged = { NutriLearnWidgetUpdater.updateAll(appContext) }
+            onDataChanged = { NutriLearnWidgetUpdater.updateAll(appContext) },
+            onMealUpserted = { entry -> cloudSyncRepository.onLocalMealUpserted(entry) },
+            onMealDeleted = { entry -> cloudSyncRepository.onLocalMealDeleted(entry) },
+            onTargetsChanged = { cloudSyncRepository.onLocalProfileOrTargetsChanged() }
         )
     }
 
@@ -135,7 +191,10 @@ class AppContainer(context: Context) {
     val learningRepository: LearningRepository by lazy {
         LearningRepositoryImpl(
             progressDao = database.learningProgressDao(),
-            onProgressChanged = { NutriLearnWidgetUpdater.updateAll(appContext) }
+            onProgressChanged = {
+                NutriLearnWidgetUpdater.updateAll(appContext)
+                cloudSyncRepository.onLocalFoodsOrProgressChanged()
+            }
         )
     }
 
@@ -143,7 +202,8 @@ class AppContainer(context: Context) {
         UserPreferencesRepositoryImpl(
             dataStore = userPreferencesDataStore,
             mealLogRepository = mealLogRepository,
-            onLanguageChanged = { NutriLearnWidgetUpdater.updateAll(appContext) }
+            onLanguageChanged = { NutriLearnWidgetUpdater.updateAll(appContext) },
+            onProfileChanged = { cloudSyncRepository.onLocalProfileOrTargetsChanged() }
         )
     }
 
@@ -155,7 +215,10 @@ class AppContainer(context: Context) {
             dailyTargetDao = database.dailyTargetDao(),
             learningProgressDao = database.learningProgressDao(),
             userPreferencesRepository = userPreferencesRepository,
-            onRestored = { NutriLearnWidgetUpdater.updateAll(appContext) }
+            onRestored = {
+                NutriLearnWidgetUpdater.updateAll(appContext)
+                cloudSyncRepository.scheduleBackgroundSync()
+            }
         )
     }
 }

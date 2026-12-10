@@ -13,7 +13,10 @@ import kotlinx.coroutines.flow.map
 class MealLogRepositoryImpl(
     private val mealLogDao: MealLogDao,
     private val dailyTargetDao: DailyTargetDao,
-    private val onDataChanged: suspend () -> Unit = {}
+    private val onDataChanged: suspend () -> Unit = {},
+    private val onMealUpserted: suspend (MealLogEntry) -> Unit = {},
+    private val onMealDeleted: suspend (MealLogEntry) -> Unit = {},
+    private val onTargetsChanged: suspend () -> Unit = {}
 ) : MealLogRepository {
 
     override fun observeMealsForDay(epochDay: Long): Flow<List<MealLogEntry>> =
@@ -24,6 +27,7 @@ class MealLogRepositoryImpl(
 
     override suspend fun logMeal(entry: MealLogEntry): Long {
         val id = mealLogDao.insert(MealLogEntity.fromDomain(entry))
+        onMealUpserted(entry.copy(id = id))
         onDataChanged()
         return id
     }
@@ -31,17 +35,23 @@ class MealLogRepositoryImpl(
     override suspend fun logMeals(entries: List<MealLogEntry>) {
         if (entries.isNotEmpty()) {
             mealLogDao.insertAll(entries.map { MealLogEntity.fromDomain(it) })
+            entries.forEach { onMealUpserted(it) }
             onDataChanged()
         }
     }
 
     override suspend fun updateMeal(entry: MealLogEntry) {
         mealLogDao.update(MealLogEntity.fromDomain(entry))
+        onMealUpserted(entry)
         onDataChanged()
     }
 
     override suspend fun deleteMeal(entryId: Long) {
+        val existing = mealLogDao.getById(entryId)?.toDomain()
         mealLogDao.deleteById(entryId)
+        if (existing != null) {
+            onMealDeleted(existing)
+        }
         onDataChanged()
     }
 
@@ -50,6 +60,7 @@ class MealLogRepositoryImpl(
 
     override suspend fun saveDailyTargets(targets: DailyTargets) {
         dailyTargetDao.upsert(DailyTargetEntity(targets = targets))
+        onTargetsChanged()
         onDataChanged()
     }
 }

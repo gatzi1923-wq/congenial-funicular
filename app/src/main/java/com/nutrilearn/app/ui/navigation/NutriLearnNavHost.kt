@@ -335,7 +335,8 @@ fun NutriLearnAppShell(
                         appContainer.mealLogRepository,
                         appContainer.learningRepository,
                         appContainer.mealVisionRepository,
-                        appContainer.backupRepository
+                        appContainer.backupRepository,
+                        appContainer.cloudSyncRepository
                     )
                 )
                 ProfileScreen(

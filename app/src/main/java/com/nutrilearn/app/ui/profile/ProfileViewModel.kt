@@ -8,10 +8,13 @@ import com.nutrilearn.app.domain.i18n.localizedLabel
 import com.nutrilearn.app.domain.i18n.t
 import com.nutrilearn.app.domain.model.AiSpeedMode
 import com.nutrilearn.app.domain.model.AppLanguage
+import com.nutrilearn.app.domain.model.CloudSyncState
 import com.nutrilearn.app.domain.model.DailyTargets
+import com.nutrilearn.app.domain.model.SignUpOutcome
 import com.nutrilearn.app.domain.model.ThemeMode
 import com.nutrilearn.app.domain.model.UserProfile
 import com.nutrilearn.app.domain.repository.BackupRepository
+import com.nutrilearn.app.domain.repository.CloudSyncRepository
 import com.nutrilearn.app.domain.repository.LearningRepository
 import com.nutrilearn.app.domain.repository.MealLogRepository
 import com.nutrilearn.app.domain.repository.MealVisionRepository
@@ -29,6 +32,7 @@ data class ProfileUiState(
     val masteredNutrients: Int = 0,
     val totalNutrients: Int = 24,
     val isLiveGeminiConfigured: Boolean = false,
+    val cloudSync: CloudSyncState = CloudSyncState(),
     val snackbarMessage: String? = null
 )
 
@@ -37,7 +41,8 @@ class ProfileViewModel(
     private val mealLogRepository: MealLogRepository,
     private val learningRepository: LearningRepository,
     private val mealVisionRepository: MealVisionRepository,
-    private val backupRepository: BackupRepository
+    private val backupRepository: BackupRepository,
+    private val cloudSyncRepository: CloudSyncRepository
 ) : ViewModel() {
 
     private val snackbar = MutableStateFlow<String?>(null)
@@ -46,21 +51,24 @@ class ProfileViewModel(
         userPreferencesRepository.observeUserProfile(),
         mealLogRepository.observeDailyTargets(),
         learningRepository.observeProgress(),
+        cloudSyncRepository.observeSyncState(),
         snackbar
-    ) { profile, targets, progress, msg ->
+    ) { profile, targets, progress, cloudSync, msg ->
         ProfileUiState(
             profile = profile,
             targets = targets,
             masteredNutrients = progress.values.count { it.isMastered },
             totalNutrients = learningRepository.getAllArticles().size,
             isLiveGeminiConfigured = profile.geminiApiKey.isNotBlank() || mealVisionRepository.isBuildApiConfigured(),
+            cloudSync = cloudSync,
             snackbarMessage = msg
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = ProfileUiState(
-            isLiveGeminiConfigured = mealVisionRepository.isBuildApiConfigured()
+            isLiveGeminiConfigured = mealVisionRepository.isBuildApiConfigured(),
+            cloudSync = cloudSyncRepository.observeSyncState().value
         )
     )
 
@@ -197,6 +205,96 @@ class ProfileViewModel(
         }
     }
 
+    fun signUpCloudAccount(email: String, password: String) {
+        viewModelScope.launch {
+            val lang = uiState.value.profile.language
+            cloudSyncRepository.signUp(email, password).fold(
+                onSuccess = { outcome ->
+                    snackbar.value = when (outcome) {
+                        is SignUpOutcome.ConfirmationEmailSent -> lang.t(
+                            "Confirmation email sent to ${outcome.email}! Tap the link in your inbox, then sign in.",
+                            "Bestätigungs-E-Mail an ${outcome.email} gesendet! Klicke auf den Link im Postfach und melde dich danach an."
+                        )
+                        is SignUpOutcome.SignedIn -> lang.t(
+                            "Account created & synced (${outcome.summary.mealsPushed} meals uploaded)!",
+                            "Konto erstellt & synchronisiert (${outcome.summary.mealsPushed} Mahlzeiten hochgeladen)!"
+                        )
+                    }
+                },
+                onFailure = {
+                    snackbar.value = uiState.value.cloudSync.lastError ?: lang.t("Sign-up failed", "Registrierung fehlgeschlagen")
+                }
+            )
+        }
+    }
+
+    fun signInCloudAccount(email: String, password: String) {
+        viewModelScope.launch {
+            val lang = uiState.value.profile.language
+            cloudSyncRepository.signIn(email, password).fold(
+                onSuccess = { summary ->
+                    snackbar.value = lang.t(
+                        "Signed in & synced! Pulled ${summary.mealsPulled}, uploaded ${summary.mealsPushed} meals.",
+                        "Angemeldet & synchronisiert! ${summary.mealsPulled} geladen, ${summary.mealsPushed} hochgeladen."
+                    )
+                },
+                onFailure = {
+                    snackbar.value = uiState.value.cloudSync.lastError ?: lang.t("Sign-in failed", "Anmeldung fehlgeschlagen")
+                }
+            )
+        }
+    }
+
+    fun resendConfirmationEmail(email: String) {
+        viewModelScope.launch {
+            val lang = uiState.value.profile.language
+            cloudSyncRepository.resendConfirmationEmail(email).fold(
+                onSuccess = {
+                    snackbar.value = lang.t(
+                        "Confirmation email re-sent! Check your inbox and spam folder.",
+                        "Bestätigungs-E-Mail erneut gesendet! Prüfe dein Postfach und den Spam-Ordner."
+                    )
+                },
+                onFailure = {
+                    snackbar.value = uiState.value.cloudSync.lastError ?: lang.t("Could not resend email", "E-Mail konnte nicht gesendet werden")
+                }
+            )
+        }
+    }
+
+    fun syncCloudNow() {
+        viewModelScope.launch {
+            val lang = uiState.value.profile.language
+            cloudSyncRepository.syncNow().fold(
+                onSuccess = { summary ->
+                    val changes = summary.mealsPulled + summary.mealsPushed + summary.mealsDeleted + summary.foodsSynced
+                    snackbar.value = if (changes == 0) {
+                        lang.t("Already up to date!", "Alles bereits auf dem neuesten Stand!")
+                    } else {
+                        lang.t(
+                            "Synced! ${summary.mealsPulled} pulled, ${summary.mealsPushed} uploaded.",
+                            "Synchronisiert! ${summary.mealsPulled} geladen, ${summary.mealsPushed} hochgeladen."
+                        )
+                    }
+                },
+                onFailure = {
+                    snackbar.value = uiState.value.cloudSync.lastError ?: lang.t("Sync failed", "Synchronisierung fehlgeschlagen")
+                }
+            )
+        }
+    }
+
+    fun signOutCloudAccount() {
+        viewModelScope.launch {
+            val lang = uiState.value.profile.language
+            cloudSyncRepository.signOut()
+            snackbar.value = lang.t(
+                "Signed out (your local meals remain safely on this device).",
+                "Abgemeldet (deine lokalen Mahlzeiten bleiben sicher auf diesem Gerät)."
+            )
+        }
+    }
+
     fun showMessage(message: String) {
         snackbar.value = message
     }
@@ -210,7 +308,8 @@ class ProfileViewModel(
         private val mealLogRepository: MealLogRepository,
         private val learningRepository: LearningRepository,
         private val mealVisionRepository: MealVisionRepository,
-        private val backupRepository: BackupRepository
+        private val backupRepository: BackupRepository,
+        private val cloudSyncRepository: CloudSyncRepository
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -219,7 +318,8 @@ class ProfileViewModel(
                 mealLogRepository,
                 learningRepository,
                 mealVisionRepository,
-                backupRepository
+                backupRepository,
+                cloudSyncRepository
             ) as T
     }
 }
