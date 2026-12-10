@@ -72,7 +72,7 @@ fun MealSuggestionsSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val lang = LocalAppLanguage.current
-    var selectedSlot by remember { mutableStateOf(MealSlot.DINNER) }
+    var selectedSlot by remember { mutableStateOf(MealSlot.forNow()) }
     var userNote by remember { mutableStateOf("") }
 
     ModalBottomSheet(

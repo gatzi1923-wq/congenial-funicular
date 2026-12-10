@@ -269,6 +269,33 @@ class MealEditAndBarcodeCatalogTest {
         assertEquals(25.0, parsed[NutrientType.MAGNESIUM] ?: 0.0, 0.01)
         assertEquals(12.5, parsed[NutrientType.VITAMIN_C] ?: 0.0, 0.01)
     }
+
+    @Test
+    fun `MealSlot forHour and forTimestamp classify all 24 hours and displayOrder is Breakfast Lunch Snack Dinner`() {
+        for (h in 5..10) assertEquals("Hour $h -> BREAKFAST", MealSlot.BREAKFAST, MealSlot.forHour(h))
+        for (h in 11..14) assertEquals("Hour $h -> LUNCH", MealSlot.LUNCH, MealSlot.forHour(h))
+        for (h in 15..17) assertEquals("Hour $h -> SNACK", MealSlot.SNACK, MealSlot.forHour(h))
+        for (h in 18..21) assertEquals("Hour $h -> DINNER", MealSlot.DINNER, MealSlot.forHour(h))
+        for (h in listOf(22, 23, 0, 1, 2, 3, 4)) {
+            assertEquals("Hour $h -> SNACK", MealSlot.SNACK, MealSlot.forHour(h))
+        }
+
+        val berlin = java.time.ZoneId.of("Europe/Berlin")
+        val breakfastMillis = java.time.ZonedDateTime.of(2026, 12, 10, 8, 30, 0, 0, berlin).toInstant().toEpochMilli()
+        val lunchMillis = java.time.ZonedDateTime.of(2026, 12, 10, 12, 45, 0, 0, berlin).toInstant().toEpochMilli()
+        val snackMillis = java.time.ZonedDateTime.of(2026, 12, 10, 16, 15, 0, 0, berlin).toInstant().toEpochMilli()
+        val dinnerMillis = java.time.ZonedDateTime.of(2026, 12, 10, 19, 30, 0, 0, berlin).toInstant().toEpochMilli()
+
+        assertEquals(MealSlot.BREAKFAST, MealSlot.forTimestamp(breakfastMillis, berlin))
+        assertEquals(MealSlot.LUNCH, MealSlot.forTimestamp(lunchMillis, berlin))
+        assertEquals(MealSlot.SNACK, MealSlot.forTimestamp(snackMillis, berlin))
+        assertEquals(MealSlot.DINNER, MealSlot.forTimestamp(dinnerMillis, berlin))
+
+        assertEquals(
+            listOf(MealSlot.BREAKFAST, MealSlot.LUNCH, MealSlot.SNACK, MealSlot.DINNER),
+            MealSlot.displayOrder
+        )
+    }
 }
 
 private class InMemoryFoodDao : FoodDao {

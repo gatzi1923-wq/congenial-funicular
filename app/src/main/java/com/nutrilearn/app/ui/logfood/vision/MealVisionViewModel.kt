@@ -25,7 +25,7 @@ data class MealVisionUiState(
     val contextNote: String = "",
     val lastPhotoUri: Uri? = null,
     val analysis: MealVisionAnalysis? = null,
-    val selectedMealSlot: MealSlot = MealSlot.DINNER,
+    val selectedMealSlot: MealSlot = MealSlot.forNow(),
     val errorMessage: String? = null,
     val loggedSuccess: Boolean = false
 )
@@ -43,6 +43,7 @@ class MealVisionViewModel(
     val uiState: StateFlow<MealVisionUiState> = _uiState.asStateFlow()
 
     private var demoCounter = 0
+    private var hasManuallySelectedSlot = false
 
     init {
         viewModelScope.launch {
@@ -66,6 +67,7 @@ class MealVisionViewModel(
                 it.copy(
                     lastPhotoUri = uri,
                     isAnalyzing = true,
+                    selectedMealSlot = if (hasManuallySelectedSlot) it.selectedMealSlot else MealSlot.forNow(),
                     errorMessage = null,
                     loggedSuccess = false
                 )
@@ -106,6 +108,7 @@ class MealVisionViewModel(
     }
 
     fun selectMealSlot(slot: MealSlot) {
+        hasManuallySelectedSlot = true
         _uiState.update { it.copy(selectedMealSlot = slot) }
     }
 

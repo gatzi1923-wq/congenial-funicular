@@ -19,11 +19,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Cookie
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.HealthAndSafety
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -57,6 +61,7 @@ import com.nutrilearn.app.domain.i18n.FoodGermanCatalog
 import com.nutrilearn.app.domain.i18n.localizedLabel
 import com.nutrilearn.app.domain.model.DeficiencyRiskLevel
 import com.nutrilearn.app.domain.model.MealLogEntry
+import com.nutrilearn.app.domain.model.MealSlot
 import com.nutrilearn.app.domain.model.NutrientCategory
 import com.nutrilearn.app.domain.model.NutrientStatus
 import com.nutrilearn.app.domain.model.NutrientType
@@ -73,6 +78,9 @@ import com.nutrilearn.app.ui.theme.FatAccent
 import com.nutrilearn.app.ui.theme.ProteinAccent
 import com.nutrilearn.app.ui.theme.StatusHighColor
 import com.nutrilearn.app.ui.theme.StatusLowColor
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -215,13 +223,27 @@ fun TodayScreen(
                     }
                 }
             } else {
-                items(summary.entries, key = { "meal_${it.id}" }) { entry ->
-                    LoggedMealCard(
-                        entry = entry,
-                        onClick = { entryToEdit = entry },
-                        onDelete = { viewModel.deleteMeal(entry.id) },
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
+                val groupedBySlot = summary.entries.groupBy { it.mealSlot }
+                MealSlot.displayOrder.forEach { slot ->
+                    val slotEntries = groupedBySlot[slot]
+                        ?.sortedBy { it.loggedAtMillis }
+                        .orEmpty()
+                    if (slotEntries.isNotEmpty()) {
+                        item(key = "slot_header_${slot.name}") {
+                            MealSlotSectionHeader(
+                                slot = slot,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                            )
+                        }
+                        items(slotEntries, key = { "meal_${it.id}" }) { entry ->
+                            LoggedMealCard(
+                                entry = entry,
+                                onClick = { entryToEdit = entry },
+                                onDelete = { viewModel.deleteMeal(entry.id) },
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -524,6 +546,42 @@ private fun MacroOverviewCard(
     }
 }
 
+private val mealTimeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+@Composable
+private fun MealSlotSectionHeader(
+    slot: MealSlot,
+    modifier: Modifier = Modifier
+) {
+    val lang = LocalAppLanguage.current
+    val icon = when (slot) {
+        MealSlot.BREAKFAST -> Icons.Filled.WbTwilight
+        MealSlot.LUNCH -> Icons.Filled.WbSunny
+        MealSlot.SNACK -> Icons.Filled.Cookie
+        MealSlot.DINNER -> Icons.Filled.NightsStay
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = slot.localizedLabel(lang),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
 @Composable
 private fun LoggedMealCard(
     entry: MealLogEntry,
@@ -533,6 +591,13 @@ private fun LoggedMealCard(
 ) {
     val lang = LocalAppLanguage.current
     val displayFoodName = FoodGermanCatalog.localizeFoodName(entry.foodName, lang)
+    val loggedTimeText = remember(entry.loggedAtMillis) {
+        runCatching {
+            Instant.ofEpochMilli(entry.loggedAtMillis)
+                .atZone(ZoneId.systemDefault())
+                .format(mealTimeFormatter)
+        }.getOrNull()
+    }
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -561,25 +626,20 @@ private fun LoggedMealCard(
             }
 
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = entry.mealSlot.localizedLabel(lang).uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "• ${NutrientFormatters.formatNumber(entry.gramsOrMl)} ${entry.unit}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
                 Text(
                     text = displayFoodName,
                     style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    text = buildString {
+                        if (!loggedTimeText.isNullOrBlank()) {
+                            append(loggedTimeText)
+                            append("  •  ")
+                        }
+                        append("${NutrientFormatters.formatNumber(entry.gramsOrMl)} ${entry.unit}")
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (!entry.mixSummary.isNullOrBlank()) {
                     Text(

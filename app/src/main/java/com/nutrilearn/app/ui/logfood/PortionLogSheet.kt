@@ -62,7 +62,7 @@ fun PortionLogSheet(
     val lang = LocalAppLanguage.current
     val localizedFoodName = FoodGermanCatalog.localizeFoodName(food.name, lang)
     var mode by remember { mutableStateOf(PortionInputMode.STANDARD) }
-    var mealSlot by remember { mutableStateOf(MealSlot.LUNCH) }
+    var mealSlot by remember(food) { mutableStateOf(MealSlot.forNow()) }
 
     // Standard portion state
     var gramsText by remember(food) {
