@@ -17,20 +17,25 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cookie
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.HealthAndSafety
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.NightsStay
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
@@ -59,7 +64,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.nutrilearn.app.domain.i18n.FoodGermanCatalog
 import com.nutrilearn.app.domain.i18n.localizedLabel
+import com.nutrilearn.app.domain.model.DailyEnergyBalance
+import com.nutrilearn.app.domain.model.DailyHealthActivity
 import com.nutrilearn.app.domain.model.DeficiencyRiskLevel
+import com.nutrilearn.app.domain.model.EnergyBalanceTone
 import com.nutrilearn.app.domain.model.MealLogEntry
 import com.nutrilearn.app.domain.model.MealSlot
 import com.nutrilearn.app.domain.model.NutrientCategory
@@ -167,6 +175,18 @@ fun TodayScreen(
                     summary = summary,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
+            }
+
+            if (state.healthConnectConnected) {
+                item(key = "health_energy_balance") {
+                    HealthEnergyBalanceCard(
+                        activity = state.healthActivity,
+                        balance = state.energyBalance,
+                        isRefreshing = state.isRefreshingHealth,
+                        onRefresh = viewModel::refreshHealthActivity,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
             }
 
             item(key = "logged_meals_header") {
@@ -673,6 +693,205 @@ private fun LoggedMealCard(
                     contentDescription = tr("Delete meal entry", "Mahlzeit löschen"),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HealthEnergyBalanceCard(
+    activity: DailyHealthActivity?,
+    balance: DailyEnergyBalance?,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = tr("Energy Balance • Health Connect", "Energiebilanz • Health Connect"),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                IconButton(
+                    onClick = onRefresh,
+                    enabled = !isRefreshing,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    if (isRefreshing) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = tr("Refresh activity", "Aktivität aktualisieren"),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            if (balance == null || (activity?.hasAnyData != true)) {
+                Text(
+                    text = tr(
+                        "No activity recorded yet in Health Connect for this day.",
+                        "Für diesen Tag wurden in Health Connect noch keine Aktivitätsdaten gefunden."
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = tr("Eaten", "Gegessen"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "${balance.eatenKcal.roundToInt()} kcal",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (balance.isTotalBurn) tr("Burned", "Verbrannt") else tr("Active Burn", "Aktiv verbrannt"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = balance.burnedKcal?.let { "${it.roundToInt()} kcal" } ?: "—",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (balance.isTotalBurn && balance.activeBurnKcal != null && balance.activeBurnKcal > 0.0) {
+                            Text(
+                                text = tr(
+                                    "${balance.activeBurnKcal.roundToInt()} active",
+                                    "${balance.activeBurnKcal.roundToInt()} aktiv"
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        Text(
+                            text = tr("Net", "Bilanz"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        val netVal = balance.netBalanceKcal
+                        val netColor = when (balance.tone) {
+                            EnergyBalanceTone.ON_TRACK -> MaterialTheme.colorScheme.primary
+                            EnergyBalanceTone.SLIGHT_DRIFT -> StatusLowColor
+                            EnergyBalanceTone.OFF_TARGET -> StatusHighColor
+                        }
+                        if (netVal != null) {
+                            val rounded = netVal.roundToInt()
+                            val sign = if (rounded > 0) "+" else ""
+                            Text(
+                                text = "$sign$rounded kcal",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = netColor
+                            )
+                            Text(
+                                text = if (rounded <= 0) tr("Deficit", "Defizit") else tr("Surplus", "Überschuss"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = netColor
+                            )
+                        } else {
+                            Text(
+                                text = "—",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                val steps = activity.steps?.takeIf { it > 0L }
+                val workoutMin = activity.exerciseMinutes?.takeIf { it > 0L }
+                if (steps != null || workoutMin != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (steps != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.DirectionsWalk,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "$steps ${tr("steps", "Schritte")}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        if (workoutMin != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.FitnessCenter,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "$workoutMin ${tr("min workout", "Min. Training")}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

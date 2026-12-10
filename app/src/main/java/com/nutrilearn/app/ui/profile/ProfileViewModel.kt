@@ -10,11 +10,13 @@ import com.nutrilearn.app.domain.model.AiSpeedMode
 import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.CloudSyncState
 import com.nutrilearn.app.domain.model.DailyTargets
+import com.nutrilearn.app.domain.model.HealthConnectConnectionState
 import com.nutrilearn.app.domain.model.SignUpOutcome
 import com.nutrilearn.app.domain.model.ThemeMode
 import com.nutrilearn.app.domain.model.UserProfile
 import com.nutrilearn.app.domain.repository.BackupRepository
 import com.nutrilearn.app.domain.repository.CloudSyncRepository
+import com.nutrilearn.app.domain.repository.HealthConnectRepository
 import com.nutrilearn.app.domain.repository.LearningRepository
 import com.nutrilearn.app.domain.repository.MealLogRepository
 import com.nutrilearn.app.domain.repository.MealVisionRepository
@@ -23,8 +25,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 data class ProfileUiState(
     val profile: UserProfile = UserProfile(),
@@ -33,6 +37,7 @@ data class ProfileUiState(
     val totalNutrients: Int = 24,
     val isLiveGeminiConfigured: Boolean = false,
     val cloudSync: CloudSyncState = CloudSyncState(),
+    val healthConnect: HealthConnectConnectionState = HealthConnectConnectionState(),
     val snackbarMessage: String? = null
 )
 
@@ -42,25 +47,43 @@ class ProfileViewModel(
     private val learningRepository: LearningRepository,
     private val mealVisionRepository: MealVisionRepository,
     private val backupRepository: BackupRepository,
-    private val cloudSyncRepository: CloudSyncRepository
+    private val cloudSyncRepository: CloudSyncRepository,
+    private val healthConnectRepository: HealthConnectRepository
 ) : ViewModel() {
+
+    val healthConnectPermissions: Set<String> = healthConnectRepository.requiredPermissions
 
     private val snackbar = MutableStateFlow<String?>(null)
 
-    val uiState: StateFlow<ProfileUiState> = combine(
+    init {
+        viewModelScope.launch {
+            healthConnectRepository.refreshConnectionState()
+        }
+    }
+
+    private val coreFlow = combine(
         userPreferencesRepository.observeUserProfile(),
         mealLogRepository.observeDailyTargets(),
         learningRepository.observeProgress(),
-        cloudSyncRepository.observeSyncState(),
-        snackbar
-    ) { profile, targets, progress, cloudSync, msg ->
+        cloudSyncRepository.observeSyncState()
+    ) { profile, targets, progress, cloudSync ->
         ProfileUiState(
             profile = profile,
             targets = targets,
             masteredNutrients = progress.values.count { it.isMastered },
             totalNutrients = learningRepository.getAllArticles().size,
             isLiveGeminiConfigured = profile.geminiApiKey.isNotBlank() || mealVisionRepository.isBuildApiConfigured(),
-            cloudSync = cloudSync,
+            cloudSync = cloudSync
+        )
+    }
+
+    val uiState: StateFlow<ProfileUiState> = combine(
+        coreFlow,
+        healthConnectRepository.observeConnectionState(),
+        snackbar
+    ) { core, hcState, msg ->
+        core.copy(
+            healthConnect = hcState,
             snackbarMessage = msg
         )
     }.stateIn(
@@ -68,7 +91,8 @@ class ProfileViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = ProfileUiState(
             isLiveGeminiConfigured = mealVisionRepository.isBuildApiConfigured(),
-            cloudSync = cloudSyncRepository.observeSyncState().value
+            cloudSync = cloudSyncRepository.observeSyncState().value,
+            healthConnect = healthConnectRepository.observeConnectionState().value
         )
     )
 
@@ -295,6 +319,67 @@ class ProfileViewModel(
         }
     }
 
+    fun onHealthConnectPermissionsResult() {
+        viewModelScope.launch {
+            val lang = uiState.value.profile.language
+            val next = healthConnectRepository.refreshConnectionState()
+            if (next.isConnected) {
+                if (next.hasWriteNutritionPermission) {
+                    val todayMeals = mealLogRepository.observeMealsForDay(LocalDate.now().toEpochDay()).first()
+                    healthConnectRepository.writeMeals(todayMeals)
+                }
+                snackbar.value = lang.t(
+                    "Health Connect linked! Today's activity & meals will now sync two-way.",
+                    "Health Connect verbunden! Heutige Aktivität & Mahlzeiten werden nun beidseitig synchronisiert."
+                )
+            } else {
+                snackbar.value = lang.t(
+                    "No Health Connect permissions were granted.",
+                    "Es wurden keine Health-Connect-Berechtigungen erteilt."
+                )
+            }
+        }
+    }
+
+    fun syncTodayMealsToHealthConnect() {
+        viewModelScope.launch {
+            val lang = uiState.value.profile.language
+            val todayMeals = mealLogRepository.observeMealsForDay(LocalDate.now().toEpochDay()).first()
+            healthConnectRepository.writeMeals(todayMeals).fold(
+                onSuccess = { count ->
+                    snackbar.value = lang.t(
+                        "Synced $count meals from today to Health Connect!",
+                        "$count heutige Mahlzeiten an Health Connect übertragen!"
+                    )
+                },
+                onFailure = { err ->
+                    snackbar.value = lang.t(
+                        "Could not write meals to Health Connect: ${err.localizedMessage ?: "error"}",
+                        "Mahlzeiten konnten nicht an Health Connect übertragen werden: ${err.localizedMessage ?: "Fehler"}"
+                    )
+                }
+            )
+        }
+    }
+
+    fun updateAddActiveBurnToTarget(enabled: Boolean) {
+        viewModelScope.launch {
+            val lang = uiState.value.profile.language
+            userPreferencesRepository.updateAddActiveBurnToTarget(enabled)
+            snackbar.value = if (enabled) {
+                lang.t(
+                    "Active calories burned will be added to your daily calorie target.",
+                    "Aktiv verbrannte Kalorien werden zu deinem täglichen Kalorienziel addiert."
+                )
+            } else {
+                lang.t(
+                    "Switched back to comparison-only mode (static daily calorie target).",
+                    "Zurück im Vergleichsmodus (festes tägliches Kalorienziel)."
+                )
+            }
+        }
+    }
+
     fun showMessage(message: String) {
         snackbar.value = message
     }
@@ -309,7 +394,8 @@ class ProfileViewModel(
         private val learningRepository: LearningRepository,
         private val mealVisionRepository: MealVisionRepository,
         private val backupRepository: BackupRepository,
-        private val cloudSyncRepository: CloudSyncRepository
+        private val cloudSyncRepository: CloudSyncRepository,
+        private val healthConnectRepository: HealthConnectRepository
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -319,7 +405,8 @@ class ProfileViewModel(
                 learningRepository,
                 mealVisionRepository,
                 backupRepository,
-                cloudSyncRepository
+                cloudSyncRepository,
+                healthConnectRepository
             ) as T
     }
 }

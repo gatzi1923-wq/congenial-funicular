@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.nutrilearn.app.domain.model.UserProfile
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.navigation.NutriLearnAppShell
@@ -71,7 +72,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        (application as? NutriLearnApplication)?.container?.cloudSyncRepository?.syncIfStale()
+        val container = (application as? NutriLearnApplication)?.container ?: return
+        container.cloudSyncRepository.syncIfStale()
+        lifecycleScope.launch {
+            container.healthConnectRepository.refreshConnectionState()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

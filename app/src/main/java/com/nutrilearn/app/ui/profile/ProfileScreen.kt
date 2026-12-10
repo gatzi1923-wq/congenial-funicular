@@ -2,6 +2,7 @@ package com.nutrilearn.app.ui.profile
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.health.connect.client.PermissionController
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SaveAlt
@@ -74,6 +76,7 @@ import com.nutrilearn.app.domain.model.ActivityLevel
 import com.nutrilearn.app.domain.model.AiSpeedMode
 import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.BiologicalSex
+import com.nutrilearn.app.domain.model.HealthConnectAvailability
 import com.nutrilearn.app.domain.model.NutritionGoal
 import com.nutrilearn.app.domain.model.ThemeMode
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
@@ -118,6 +121,12 @@ fun ProfileScreen(
     var isCreateAccountMode by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
+
+    val healthConnectPermissionLauncher = rememberLauncherForActivityResult(
+        contract = PermissionController.createRequestPermissionResultContract()
+    ) {
+        viewModel.onHealthConnectPermissionsResult()
+    }
 
     val exportBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -461,6 +470,162 @@ fun ProfileScreen(
                                             tr("Sign In & Sync", "Anmelden & Synchronisieren")
                                         }
                                     )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Health Connect Integration Card (Google Fit, Mi Fitness, Samsung Health, Garmin, etc.)
+            item(key = "health_connect_card") {
+                val hc = state.healthConnect
+                Card(shape = RoundedCornerShape(18.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.MonitorHeart,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = tr("Health Connect (Google Fit, Mi Fitness)", "Health Connect (Google Fit, Mi Fitness)"),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+
+                        when (hc.availability) {
+                            HealthConnectAvailability.NOT_SUPPORTED -> {
+                                Text(
+                                    text = tr(
+                                        "Health Connect is not supported on this Android device.",
+                                        "Health Connect wird auf diesem Android-Gerät nicht unterstützt."
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            HealthConnectAvailability.PROVIDER_UPDATE_REQUIRED -> {
+                                Text(
+                                    text = tr(
+                                        "Install or update the free official Health Connect app from Google Play to sync burned calories, steps, workouts, and meals with Google Fit & Mi Fitness.",
+                                        "Installiere oder aktualisiere die kostenlose offizielle Health-Connect-App aus dem Google Play Store, um verbrannte Kalorien, Schritte, Trainings und Mahlzeiten mit Google Fit & Mi Fitness zu synchronisieren."
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Button(
+                                    onClick = {
+                                        uriHandler.openUri("https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata")
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(tr("Install Health Connect", "Health Connect installieren"))
+                                }
+                            }
+                            HealthConnectAvailability.AVAILABLE -> {
+                                Text(
+                                    text = if (hc.isConnected) {
+                                        tr(
+                                            "Connected — two-way sync active (reads burned calories, steps & workouts; writes logged meals & 24 micronutrients).",
+                                            "Verbunden – beidseitige Synchronisierung aktiv (liest verbrannte Kalorien, Schritte & Trainings; schreibt Mahlzeiten & 24 Mikronährstoffe)."
+                                        )
+                                    } else {
+                                        tr(
+                                            "Link Health Connect to compare today's intake against burned calories, steps & workouts from Mi Fitness, Google Fit, Samsung Health or Garmin — and send your logged meals back.",
+                                            "Verbinde Health Connect, um deine Kalorienaufnahme mit verbrannten Kalorien, Schritten & Trainings aus Mi Fitness, Google Fit, Samsung Health oder Garmin zu vergleichen – und Mahlzeiten zurückzusenden."
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (hc.isConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                Text(
+                                    text = tr(
+                                        "Tip: Enable Health Connect sync inside Mi Fitness (Profile → Third-party data) or Google Fit (Settings → Sync with Health Connect).",
+                                        "Tipp: Aktiviere Health Connect in Mi Fitness (Profil → Drittanbieterdaten) oder Google Fit (Einstellungen → Mit Health Connect synchronisieren)."
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                if (hc.isConnected) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = tr("Add active burn to daily target", "Aktive Kalorien zum Tagesziel addieren"),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            Text(
+                                                text = tr(
+                                                    "Off = comparison only (static calorie goal)",
+                                                    "Aus = nur Vergleich (festes Kalorienziel)"
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Switch(
+                                            checked = state.profile.addActiveBurnToTarget,
+                                            onCheckedChange = viewModel::updateAddActiveBurnToTarget
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        if (hc.hasWriteNutritionPermission) {
+                                            FilledTonalButton(
+                                                onClick = viewModel::syncTodayMealsToHealthConnect,
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(tr("Sync Meals", "Mahlzeiten senden"))
+                                            }
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                healthConnectPermissionLauncher.launch(viewModel.healthConnectPermissions)
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text(
+                                                if (hc.isFullyConnected) {
+                                                    tr("Permissions", "Berechtigungen")
+                                                } else {
+                                                    tr("Grant All", "Alle erlauben")
+                                                }
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Button(
+                                        onClick = {
+                                            healthConnectPermissionLauncher.launch(viewModel.healthConnectPermissions)
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(Icons.Filled.MonitorHeart, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(tr("Connect Health Connect", "Health Connect verbinden"))
+                                    }
                                 }
                             }
                         }

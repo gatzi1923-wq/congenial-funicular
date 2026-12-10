@@ -8,8 +8,11 @@ import com.nutrilearn.app.domain.calculator.LongTermNutrientAnalyzer
 import com.nutrilearn.app.domain.calculator.MealSuggestionEngine
 import com.nutrilearn.app.domain.calculator.NutritionCalculator
 import com.nutrilearn.app.domain.model.CompleteMealSuggestion
+import com.nutrilearn.app.domain.model.DailyEnergyBalance
+import com.nutrilearn.app.domain.model.DailyHealthActivity
 import com.nutrilearn.app.domain.model.DailyNutritionSummary
 import com.nutrilearn.app.domain.model.DailyTargets
+import com.nutrilearn.app.domain.model.HealthBalanceCalculator
 import com.nutrilearn.app.domain.model.MealLogEntry
 import com.nutrilearn.app.domain.model.MealSlot
 import com.nutrilearn.app.domain.model.MealSuggestionResult
@@ -18,6 +21,7 @@ import com.nutrilearn.app.domain.model.NutrientTrendReport
 import com.nutrilearn.app.domain.model.TrendWindow
 import com.nutrilearn.app.domain.repository.AiMealSuggestionRepository
 import com.nutrilearn.app.domain.repository.FoodRepository
+import com.nutrilearn.app.domain.repository.HealthConnectRepository
 import com.nutrilearn.app.domain.repository.MealLogRepository
 import com.nutrilearn.app.domain.repository.MealVisionRepository
 import com.nutrilearn.app.domain.repository.UserPreferencesRepository
@@ -49,6 +53,10 @@ data class TodayUiState(
         suggestions = emptyList()
     ),
     val isGeminiConfigured: Boolean = false,
+    val healthConnectConnected: Boolean = false,
+    val healthActivity: DailyHealthActivity? = null,
+    val energyBalance: DailyEnergyBalance? = null,
+    val isRefreshingHealth: Boolean = false,
     val aiMealState: AiMealSuggestionState = AiMealSuggestionState(),
     val snackbarMessage: String? = null
 )
@@ -60,12 +68,35 @@ class TodayViewModel(
     private val aiMealSuggestionRepository: AiMealSuggestionRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
     private val mealVisionRepository: MealVisionRepository,
+    private val healthConnectRepository: HealthConnectRepository,
     private val selectedDayStore: SelectedDayStore
 ) : ViewModel() {
 
     private val statusFilter = MutableStateFlow<NutrientStatus?>(null)
     private val snackbarMessage = MutableStateFlow<String?>(null)
     private val aiMealState = MutableStateFlow(AiMealSuggestionState())
+    private val healthActivity = MutableStateFlow<DailyHealthActivity?>(null)
+    private val isRefreshingHealth = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            combine(
+                selectedDayStore.selectedEpochDay,
+                healthConnectRepository.observeConnectionState()
+            ) { epochDay, hcState ->
+                epochDay to hcState.hasAnyReadPermission
+            }.collect { (epochDay, hasRead) ->
+                if (hasRead) {
+                    isRefreshingHealth.value = true
+                    healthActivity.value = healthConnectRepository.readDailyActivity(epochDay)
+                    isRefreshingHealth.value = false
+                } else {
+                    healthActivity.value = null
+                    isRefreshingHealth.value = false
+                }
+            }
+        }
+    }
 
     private val entriesForDay = selectedDayStore.selectedEpochDay.flatMapLatest { epochDay ->
         mealLogRepository.observeMealsForDay(epochDay)
@@ -121,12 +152,55 @@ class TodayViewModel(
         )
     }
 
+    private val healthBundleFlow = combine(
+        healthConnectRepository.observeConnectionState(),
+        healthActivity,
+        isRefreshingHealth,
+        userPreferencesRepository.observeUserProfile()
+    ) { hcState, activity, refreshing, profile ->
+        HealthBundle(hcState.hasAnyReadPermission, activity, refreshing, profile.goal, profile.addActiveBurnToTarget)
+    }
+
+    private data class HealthBundle(
+        val hasReadPermission: Boolean,
+        val activity: DailyHealthActivity?,
+        val refreshing: Boolean,
+        val goal: com.nutrilearn.app.domain.model.NutritionGoal,
+        val addActiveBurnToTarget: Boolean
+    )
+
     val uiState: StateFlow<TodayUiState> = combine(
         baseFlow,
+        healthBundleFlow,
         aiMealState,
         snackbarMessage
-    ) { base, aiState, msg ->
+    ) { base, health, aiState, msg ->
+        val dayActivity = health.activity?.takeIf { it.epochDay == base.selectedEpochDay }
+        val effectiveTargetKcal = HealthBalanceCalculator.effectiveCalorieTarget(
+            baseTargetKcal = base.summary.targets.kcal,
+            activity = dayActivity,
+            addActiveBurnToTarget = health.addActiveBurnToTarget
+        )
+        val adjustedSummary = if (effectiveTargetKcal != base.summary.targets.kcal) {
+            base.summary.copy(targets = base.summary.targets.copy(kcal = effectiveTargetKcal))
+        } else {
+            base.summary
+        }
+        val balance = if (health.hasReadPermission) {
+            HealthBalanceCalculator.computeBalance(
+                eatenKcal = adjustedSummary.totals.kcal,
+                activity = dayActivity,
+                goal = health.goal
+            )
+        } else {
+            null
+        }
         base.copy(
+            summary = adjustedSummary,
+            healthConnectConnected = health.hasReadPermission,
+            healthActivity = dayActivity,
+            energyBalance = balance,
+            isRefreshingHealth = health.refreshing,
             aiMealState = aiState,
             snackbarMessage = msg
         )
@@ -143,6 +217,14 @@ class TodayViewModel(
             isGeminiConfigured = mealVisionRepository.isBuildApiConfigured()
         )
     )
+
+    fun refreshHealthActivity() {
+        viewModelScope.launch {
+            isRefreshingHealth.value = true
+            healthActivity.value = healthConnectRepository.readDailyActivity(selectedDayStore.selectedEpochDay.value)
+            isRefreshingHealth.value = false
+        }
+    }
 
     fun selectDay(epochDay: Long) {
         selectedDayStore.selectDay(epochDay)
@@ -230,6 +312,7 @@ class TodayViewModel(
         private val aiMealSuggestionRepository: AiMealSuggestionRepository,
         private val userPreferencesRepository: UserPreferencesRepository,
         private val mealVisionRepository: MealVisionRepository,
+        private val healthConnectRepository: HealthConnectRepository,
         private val selectedDayStore: SelectedDayStore
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -240,6 +323,7 @@ class TodayViewModel(
                 aiMealSuggestionRepository,
                 userPreferencesRepository,
                 mealVisionRepository,
+                healthConnectRepository,
                 selectedDayStore
             ) as T
     }

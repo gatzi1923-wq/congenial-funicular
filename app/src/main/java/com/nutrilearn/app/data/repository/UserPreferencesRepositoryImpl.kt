@@ -55,4 +55,8 @@ class UserPreferencesRepositoryImpl(
         onLanguageChanged()
         onProfileChanged()
     }
+
+    override suspend fun updateAddActiveBurnToTarget(enabled: Boolean) {
+        dataStore.updateAddActiveBurnToTarget(enabled)
+    }
 }

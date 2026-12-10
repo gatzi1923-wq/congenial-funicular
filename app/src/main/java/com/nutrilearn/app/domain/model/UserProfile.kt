@@ -69,6 +69,7 @@ data class UserProfile(
     val geminiApiKey: String = "",
     val aiSpeedMode: AiSpeedMode = AiSpeedMode.BALANCED,
     val language: AppLanguage = AppLanguage.ENGLISH,
+    val addActiveBurnToTarget: Boolean = false,
     val onboardingCompleted: Boolean = false
 )
 

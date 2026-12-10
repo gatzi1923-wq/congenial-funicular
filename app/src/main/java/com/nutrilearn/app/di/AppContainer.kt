@@ -16,6 +16,7 @@ import com.nutrilearn.app.data.repository.BackupRepositoryImpl
 import com.nutrilearn.app.data.repository.BarcodeRepositoryImpl
 import com.nutrilearn.app.data.repository.CloudSyncRepositoryImpl
 import com.nutrilearn.app.data.repository.FoodRepositoryImpl
+import com.nutrilearn.app.data.repository.HealthConnectRepositoryImpl
 import com.nutrilearn.app.data.repository.LearningRepositoryImpl
 import com.nutrilearn.app.data.repository.MealLogRepositoryImpl
 import com.nutrilearn.app.data.repository.MealVisionRepositoryImpl
@@ -25,6 +26,7 @@ import com.nutrilearn.app.domain.repository.BackupRepository
 import com.nutrilearn.app.domain.repository.BarcodeRepository
 import com.nutrilearn.app.domain.repository.CloudSyncRepository
 import com.nutrilearn.app.domain.repository.FoodRepository
+import com.nutrilearn.app.domain.repository.HealthConnectRepository
 import com.nutrilearn.app.domain.repository.LearningRepository
 import com.nutrilearn.app.domain.repository.MealLogRepository
 import com.nutrilearn.app.domain.repository.MealVisionRepository
@@ -124,6 +126,10 @@ class AppContainer(context: Context) {
 
     val selectedDayStore: SelectedDayStore = SelectedDayStore()
 
+    val healthConnectRepository: HealthConnectRepository by lazy {
+        HealthConnectRepositoryImpl(appContext)
+    }
+
     val cloudSyncRepository: CloudSyncRepository by lazy {
         CloudSyncRepositoryImpl(
             authApi = supabaseAuthApi,
@@ -151,8 +157,14 @@ class AppContainer(context: Context) {
             mealLogDao = database.mealLogDao(),
             dailyTargetDao = database.dailyTargetDao(),
             onDataChanged = { NutriLearnWidgetUpdater.updateAll(appContext) },
-            onMealUpserted = { entry -> cloudSyncRepository.onLocalMealUpserted(entry) },
-            onMealDeleted = { entry -> cloudSyncRepository.onLocalMealDeleted(entry) },
+            onMealUpserted = { entry ->
+                cloudSyncRepository.onLocalMealUpserted(entry)
+                healthConnectRepository.writeMeal(entry)
+            },
+            onMealDeleted = { entry ->
+                cloudSyncRepository.onLocalMealDeleted(entry)
+                healthConnectRepository.deleteMeal(entry)
+            },
             onTargetsChanged = { cloudSyncRepository.onLocalProfileOrTargetsChanged() }
         )
     }

@@ -15,4 +15,5 @@ interface UserPreferencesRepository {
     suspend fun updateGeminiApiKey(apiKey: String)
     suspend fun updateAiSpeedMode(mode: AiSpeedMode)
     suspend fun updateLanguage(language: AppLanguage)
+    suspend fun updateAddActiveBurnToTarget(enabled: Boolean)
 }

@@ -40,6 +40,7 @@ class UserPreferencesDataStore(context: Context) {
         val GEMINI_API_KEY = stringPreferencesKey("gemini_api_key")
         val AI_SPEED_MODE = stringPreferencesKey("ai_speed_mode")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
+        val ADD_ACTIVE_BURN_TO_TARGET = booleanPreferencesKey("add_active_burn_to_target")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
@@ -70,6 +71,7 @@ class UserPreferencesDataStore(context: Context) {
             language = prefs[Keys.APP_LANGUAGE]
                 ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
                 ?: AppLanguage.ENGLISH,
+            addActiveBurnToTarget = prefs[Keys.ADD_ACTIVE_BURN_TO_TARGET] ?: false,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false
         )
     }
@@ -89,7 +91,14 @@ class UserPreferencesDataStore(context: Context) {
             prefs[Keys.GEMINI_API_KEY] = profile.geminiApiKey
             prefs[Keys.AI_SPEED_MODE] = profile.aiSpeedMode.name
             prefs[Keys.APP_LANGUAGE] = profile.language.name
+            prefs[Keys.ADD_ACTIVE_BURN_TO_TARGET] = profile.addActiveBurnToTarget
             prefs[Keys.ONBOARDING_COMPLETED] = profile.onboardingCompleted
+        }
+    }
+
+    suspend fun updateAddActiveBurnToTarget(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.ADD_ACTIVE_BURN_TO_TARGET] = enabled
         }
     }
 
