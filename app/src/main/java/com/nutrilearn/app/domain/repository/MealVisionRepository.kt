@@ -11,5 +11,9 @@ interface MealVisionRepository {
         userContext: String = "",
         forceDemo: Boolean = false
     ): Result<MealVisionAnalysis>
+    suspend fun analyzeMealDescription(
+        description: String,
+        forceDemo: Boolean = false
+    ): Result<MealVisionAnalysis>
     suspend fun runInstantDemo(sampleIndex: Int = 0): MealVisionAnalysis
 }

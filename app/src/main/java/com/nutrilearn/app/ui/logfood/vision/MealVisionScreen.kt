@@ -1,8 +1,12 @@
 package com.nutrilearn.app.ui.logfood.vision
 
 import android.Manifest
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,6 +39,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
@@ -76,6 +81,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.nutrilearn.app.domain.i18n.localizedLabel
+import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.DetectedMealItem
 import com.nutrilearn.app.domain.model.MealSlot
 import com.nutrilearn.app.ui.components.NutrientFormatters
@@ -114,6 +120,42 @@ fun MealVisionScreen(
         }
     }
 
+    val speechRecognizerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+            if (!spoken.isNullOrBlank()) {
+                viewModel.appendDictatedText(spoken)
+            }
+        }
+    }
+
+    val speechLocale = if (lang == AppLanguage.GERMAN) "de-DE" else "en-US"
+    val speechPrompt = tr(
+        "Describe what you ate...",
+        "Beschreibe, was du gegessen hast..."
+    )
+    val noSpeechRecognizerMsg = tr(
+        "Voice input is not available on this device. You can still type your meal description.",
+        "Spracheingabe ist auf diesem Gerät nicht verfügbar. Du kannst deine Mahlzeit weiterhin eintippen."
+    )
+    val launchVoiceDictation: () -> Unit = {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLocale)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, speechLocale)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, speechPrompt)
+        }
+        try {
+            speechRecognizerLauncher.launch(intent)
+        } catch (_: ActivityNotFoundException) {
+            viewModel.reportError(noSpeechRecognizerMsg)
+        }
+    }
+
     LaunchedEffect(state.loggedSuccess) {
         if (state.loggedSuccess) {
             onMealLogged()
@@ -123,7 +165,7 @@ fun MealVisionScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(tr("AI Meal Vision", "KI-Fotoanalyse"), fontWeight = FontWeight.Bold) },
+                title = { Text(tr("AI Meal Analyzer", "KI-Mahlzeitenanalyse"), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back", "Zurück"))
@@ -238,7 +280,7 @@ fun MealVisionScreen(
                         ) {
                             Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Text(
-                                text = if (state.isLiveApiConfigured) tr("Gemini AI Vision Active", "Gemini KI-Fotoanalyse aktiv")
+                                text = if (state.isLiveApiConfigured) tr("Gemini AI Active", "Gemini KI aktiv")
                                 else tr("Demo Mode — Paste free Gemini key in Profile", "Demo-Modus — kostenlosen Gemini-Schlüssel im Profil einfügen"),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
@@ -246,8 +288,8 @@ fun MealVisionScreen(
                         }
                         Text(
                             text = tr(
-                                "Snap a photo or pick one from your gallery. Add an optional hint below for soups, smoothies, or sauces so the AI identifies hidden ingredients accurately.",
-                                "Fotografiere deine Mahlzeit oder wähle ein Bild aus der Galerie. Gib optional einen Hinweis für Suppen, Smoothies oder Soßen an, damit die KI versteckte Zutaten genau erkennt."
+                                "Type or dictate what you ate for an instant AI estimate — no photo needed. Or pair your description with a photo from your camera or gallery for extra accuracy.",
+                                "Schreibe oder diktiere, was du gegessen hast – auch ganz ohne Foto. Oder kombiniere die Beschreibung mit einem Foto für noch höhere Genauigkeit."
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -259,31 +301,47 @@ fun MealVisionScreen(
                             label = {
                                 Text(
                                     tr(
-                                        "Optional photo context (e.g. \"Lentil soup with carrots\")",
-                                        "Optionaler Hinweis zum Foto (z. B. „Linsensuppe mit Karotten“)"
+                                        "Describe your meal (works with or without a photo)",
+                                        "Mahlzeit beschreiben (mit oder ohne Foto)"
                                     )
                                 )
                             },
                             placeholder = {
                                 Text(
                                     tr(
-                                        "e.g. Red lentil soup, homemade oat smoothie, cooked in olive oil",
-                                        "z. B. Rote Linsensuppe, Hafer-Smoothie, in Olivenöl gebraten"
+                                        "e.g. Bowl of red lentil soup, 2 slices of sourdough bread, glass of orange juice",
+                                        "z. B. Schüssel rote Linsensuppe, 2 Scheiben Sauerteigbrot, Glas Orangensaft"
                                     )
                                 )
                             },
                             trailingIcon = {
-                                if (state.contextNote.isNotEmpty()) {
-                                    IconButton(onClick = { viewModel.updateContextNote("") }) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (state.contextNote.isNotEmpty()) {
+                                        IconButton(
+                                            onClick = { viewModel.updateContextNote("") },
+                                            enabled = !state.isAnalyzing
+                                        ) {
+                                            Icon(
+                                                Icons.Filled.Close,
+                                                contentDescription = tr("Clear description", "Beschreibung löschen")
+                                            )
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = launchVoiceDictation,
+                                        enabled = !state.isAnalyzing
+                                    ) {
                                         Icon(
-                                            Icons.Filled.Close,
-                                            contentDescription = tr("Clear description", "Beschreibung löschen")
+                                            Icons.Filled.Mic,
+                                            contentDescription = tr("Dictate meal description", "Mahlzeit einsprechen"),
+                                            tint = MaterialTheme.colorScheme.primary
                                         )
                                     }
                                 }
                             },
                             enabled = !state.isAnalyzing,
-                            maxLines = 3,
+                            minLines = 2,
+                            maxLines = 4,
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -308,8 +366,18 @@ fun MealVisionScreen(
                             }
                         }
 
+                        Button(
+                            onClick = viewModel::analyzeDescription,
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !state.isAnalyzing && state.contextNote.isNotBlank()
+                        ) {
+                            Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(tr("Estimate Meal from Description", "Mahlzeit aus Beschreibung schätzen"))
+                        }
+
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(
+                            FilledTonalButton(
                                 onClick = {
                                     val granted = ContextCompat.checkSelfPermission(
                                         context,
@@ -443,51 +511,78 @@ fun MealVisionScreen(
                                 }
                             }
 
-                            if (state.lastPhotoUri != null) {
-                                HorizontalDivider()
-                                Text(
-                                    text = tr(
-                                        "Wrong dish or missing ingredients? Describe it and re-analyze this photo:",
-                                        "Falsches Gericht oder fehlende Zutaten? Beschreibe es und analysiere das Foto erneut:"
-                                    ),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                OutlinedTextField(
-                                    value = state.contextNote,
-                                    onValueChange = viewModel::updateContextNote,
-                                    label = {
-                                        Text(
-                                            tr(
-                                                "Meal description / context",
-                                                "Beschreibung / Hinweis zur Mahlzeit"
-                                            )
+                            val hasPhoto = state.lastPhotoUri != null
+                            HorizontalDivider()
+                            Text(
+                                text = if (hasPhoto) {
+                                    tr(
+                                        "Wrong dish or missing ingredients? Describe or dictate changes and re-analyze this photo:",
+                                        "Falsches Gericht oder fehlende Zutaten? Beschreibe oder diktiere Ergänzungen und analysiere das Foto erneut:"
+                                    )
+                                } else {
+                                    tr(
+                                        "Missing details or different portion? Edit or dictate updates and re-analyze:",
+                                        "Fehlende Details oder andere Portion? Bearbeite oder diktiere Ergänzungen und analysiere erneut:"
+                                    )
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedTextField(
+                                value = state.contextNote,
+                                onValueChange = viewModel::updateContextNote,
+                                label = {
+                                    Text(
+                                        tr(
+                                            "Meal description / context",
+                                            "Beschreibung / Hinweis zur Mahlzeit"
                                         )
-                                    },
-                                    trailingIcon = {
+                                    )
+                                },
+                                trailingIcon = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
                                         if (state.contextNote.isNotEmpty()) {
-                                            IconButton(onClick = { viewModel.updateContextNote("") }) {
+                                            IconButton(
+                                                onClick = { viewModel.updateContextNote("") },
+                                                enabled = !state.isAnalyzing
+                                            ) {
                                                 Icon(
                                                     Icons.Filled.Close,
                                                     contentDescription = tr("Clear description", "Beschreibung löschen")
                                                 )
                                             }
                                         }
-                                    },
-                                    enabled = !state.isAnalyzing,
-                                    maxLines = 3,
-                                    modifier = Modifier.fillMaxWidth()
+                                        IconButton(
+                                            onClick = launchVoiceDictation,
+                                            enabled = !state.isAnalyzing
+                                        ) {
+                                            Icon(
+                                                Icons.Filled.Mic,
+                                                contentDescription = tr("Dictate meal description", "Mahlzeit einsprechen"),
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                },
+                                enabled = !state.isAnalyzing,
+                                maxLines = 3,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            FilledTonalButton(
+                                onClick = viewModel::reanalyzeWithContext,
+                                enabled = !state.isAnalyzing && state.contextNote.isNotBlank(),
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    if (hasPhoto) {
+                                        tr("Re-analyze Photo with Context", "Foto mit Hinweis neu analysieren")
+                                    } else {
+                                        tr("Re-analyze Description", "Beschreibung neu analysieren")
+                                    }
                                 )
-                                FilledTonalButton(
-                                    onClick = viewModel::reanalyzeWithContext,
-                                    enabled = !state.isAnalyzing && state.contextNote.isNotBlank(),
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(tr("Re-analyze Photo with Context", "Foto mit Hinweis neu analysieren"))
-                                }
                             }
                         }
                     }

@@ -10,6 +10,7 @@ import com.nutrilearn.app.data.remote.gemini.InteractionStep
 import com.nutrilearn.app.data.remote.gemini.TextResponseFormat
 import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.NutrientType
+import com.nutrilearn.app.ui.logfood.vision.MealVisionViewModel
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -132,5 +133,67 @@ class GeminiVisionParserTest {
         )
         assertTrue(deWithSoup.contains("German (Deutsch)"))
         assertTrue(deWithSoup.contains("Das ist eine rote Linsensuppe"))
+    }
+
+    @Test
+    fun buildTextOnlyPrompt_andWireRequest_workWithoutImageInEnglishAndGerman() {
+        val enPrompt = GeminiVisionParser.buildTextOnlyPrompt(
+            AppLanguage.ENGLISH,
+            "  Two scrambled eggs, sourdough toast with butter, and a large oat latte  "
+        )
+        assertTrue(enPrompt.contains("User meal description:"))
+        assertTrue(enPrompt.contains("Two scrambled eggs, sourdough toast with butter, and a large oat latte"))
+        assertFalse(enPrompt.contains("meal photo"))
+
+        val dePrompt = GeminiVisionParser.buildTextOnlyPrompt(
+            AppLanguage.GERMAN,
+            "Eine Schüssel rote Linsensuppe mit zwei Scheiben Brot"
+        )
+        assertTrue(dePrompt.contains("German (Deutsch)"))
+        assertTrue(dePrompt.contains("Eine Schüssel rote Linsensuppe mit zwei Scheiben Brot"))
+
+        val request = CreateInteractionRequest(
+            model = "gemini-4-hydrogen",
+            store = false,
+            systemInstruction = GeminiVisionParser.TEXT_ONLY_SYSTEM_PROMPT,
+            input = listOf(
+                InteractionStep(
+                    type = "user_input",
+                    content = listOf(
+                        InteractionContentBlock(type = "text", text = enPrompt)
+                    )
+                )
+            ),
+            generationConfig = InteractionGenerationConfig(thinkingLevel = "low"),
+            responseFormat = TextResponseFormat(
+                type = "text",
+                mimeType = "application/json",
+                schema = GeminiVisionParser.mealVisionJsonSchema
+            )
+        )
+        val serialized = GeminiVisionParser.wireJson.encodeToString(request)
+        assertFalse("Text-only request must not contain an image block", serialized.contains("\"type\":\"image\""))
+        assertTrue("Text-only request must contain text block", serialized.contains("\"type\":\"text\""))
+        assertTrue("Text-only system prompt must be serialized", serialized.contains("no photo is attached"))
+    }
+
+    @Test
+    fun mergeDictatedText_appendsCleanlyWithoutDuplicateSpaces() {
+        assertEquals(
+            "Red lentil soup",
+            MealVisionViewModel.mergeDictatedText("", "  Red lentil soup  ")
+        )
+        assertEquals(
+            "Red lentil soup with two slices of bread",
+            MealVisionViewModel.mergeDictatedText("Red lentil soup", "with two slices of bread")
+        )
+        assertEquals(
+            "Red lentil soup and orange juice",
+            MealVisionViewModel.mergeDictatedText("Red lentil soup ", "and orange juice")
+        )
+        assertEquals(
+            "Existing note",
+            MealVisionViewModel.mergeDictatedText("Existing note", "   ")
+        )
     }
 }

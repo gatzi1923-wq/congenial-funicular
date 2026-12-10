@@ -60,6 +60,53 @@ class MealVisionViewModel(
         _uiState.update { it.copy(contextNote = note) }
     }
 
+    fun appendDictatedText(spokenText: String) {
+        _uiState.update { state ->
+            state.copy(
+                contextNote = mergeDictatedText(state.contextNote, spokenText),
+                errorMessage = null
+            )
+        }
+    }
+
+    fun reportError(message: String) {
+        _uiState.update { it.copy(errorMessage = message) }
+    }
+
+    fun analyzeDescription() {
+        val currentContext = _uiState.value.contextNote.trim()
+        if (currentContext.isBlank()) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    lastPhotoUri = null,
+                    isAnalyzing = true,
+                    selectedMealSlot = if (hasManuallySelectedSlot) it.selectedMealSlot else MealSlot.forNow(),
+                    errorMessage = null,
+                    loggedSuccess = false
+                )
+            }
+            val forceDemo = userPreferencesRepository.observeUserProfile().first().forceDemoVision
+            val result = mealVisionRepository.analyzeMealDescription(
+                description = currentContext,
+                forceDemo = forceDemo
+            )
+            result.fold(
+                onSuccess = { analysis ->
+                    _uiState.update { it.copy(isAnalyzing = false, analysis = analysis) }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(
+                            isAnalyzing = false,
+                            errorMessage = GeminiVisionParser.formatApiError(error)
+                        )
+                    }
+                }
+            )
+        }
+    }
+
     fun analyzeImage(uri: Uri) {
         viewModelScope.launch {
             val currentContext = _uiState.value.contextNote.trim()
@@ -95,8 +142,12 @@ class MealVisionViewModel(
     }
 
     fun reanalyzeWithContext() {
-        val uri = _uiState.value.lastPhotoUri ?: return
-        analyzeImage(uri)
+        val uri = _uiState.value.lastPhotoUri
+        if (uri != null) {
+            analyzeImage(uri)
+        } else {
+            analyzeDescription()
+        }
     }
 
     fun runInstantDemo() {
@@ -142,6 +193,7 @@ class MealVisionViewModel(
         viewModelScope.launch {
             val epochDay = selectedDayStore.selectedEpochDay.value
             val now = System.currentTimeMillis()
+            val sourceLabel = if (analysis.photoUri.isNullOrBlank()) "AI Meal Estimate" else "AI Meal Vision"
             val entries = selectedItems.mapIndexed { idx, item ->
                 MealLogEntry(
                     epochDay = epochDay,
@@ -150,7 +202,7 @@ class MealVisionViewModel(
                     foodName = item.name,
                     gramsOrMl = item.editedGrams,
                     unit = "g",
-                    mixSummary = "AI Meal Vision • ${analysis.mealTitle}",
+                    mixSummary = "$sourceLabel • ${analysis.mealTitle}",
                     photoUri = analysis.photoUri,
                     nutrients = item.currentNutrients
                 )
@@ -162,6 +214,19 @@ class MealVisionViewModel(
 
     fun clearAnalysis() {
         _uiState.update { it.copy(analysis = null, errorMessage = null, loggedSuccess = false) }
+    }
+
+    companion object {
+        fun mergeDictatedText(existing: String, spoken: String): String {
+            val cleanedSpoken = spoken.trim()
+            if (cleanedSpoken.isEmpty()) return existing
+            if (existing.isBlank()) return cleanedSpoken
+            return if (existing.last().isWhitespace()) {
+                existing + cleanedSpoken
+            } else {
+                "$existing $cleanedSpoken"
+            }
+        }
     }
 
     class Factory(

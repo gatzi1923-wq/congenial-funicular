@@ -105,6 +105,69 @@ class MealVisionRepositoryImpl(
         )
     }
 
+    override suspend fun analyzeMealDescription(
+        description: String,
+        forceDemo: Boolean
+    ): Result<MealVisionAnalysis> = runCatching {
+        val cleaned = description.trim()
+        require(cleaned.isNotBlank()) { "Meal description cannot be empty" }
+
+        val profile = userPreferencesRepository.observeUserProfile().first()
+        val effectiveKey = profile.geminiApiKey.trim().ifBlank { buildConfigApiKey.trim() }
+
+        if (forceDemo || effectiveKey.isBlank()) {
+            delay(700)
+            return@runCatching buildDemoAnalysis(
+                sampleIndex = (cleaned.hashCode().ushr(1)) % DEMO_JSON_SAMPLES.size,
+                photoUri = null,
+                language = profile.language
+            )
+        }
+
+        val speedMode = profile.aiSpeedMode
+        val activeModel = speedMode.modelId
+        val textPrompt = GeminiVisionParser.buildTextOnlyPrompt(
+            language = profile.language,
+            mealDescription = cleaned
+        )
+
+        val request = CreateInteractionRequest(
+            model = activeModel,
+            store = false,
+            systemInstruction = GeminiVisionParser.TEXT_ONLY_SYSTEM_PROMPT,
+            input = listOf(
+                InteractionStep(
+                    type = "user_input",
+                    content = listOf(
+                        InteractionContentBlock(
+                            type = "text",
+                            text = textPrompt
+                        )
+                    )
+                )
+            ),
+            generationConfig = InteractionGenerationConfig(
+                thinkingLevel = speedMode.thinkingLevel
+            ),
+            responseFormat = TextResponseFormat(
+                type = "text",
+                mimeType = "application/json",
+                schema = GeminiVisionParser.mealVisionJsonSchema
+            )
+        )
+
+        val response = geminiApi.createInteraction(apiKey = effectiveKey, request = request)
+        val rawOutput = GeminiVisionParser.extractModelOutputText(response)
+            ?: error("Gemini returned an empty response")
+
+        GeminiVisionParser.parseMealVisionJson(
+            rawJson = rawOutput,
+            photoUri = null,
+            modelUsed = "$activeModel (${speedMode.thinkingLevel} thinking)",
+            isDemo = false
+        )
+    }
+
     override suspend fun runInstantDemo(sampleIndex: Int): MealVisionAnalysis {
         delay(650)
         val lang = userPreferencesRepository.observeUserProfile().first().language

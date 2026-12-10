@@ -124,8 +124,8 @@ fun LogFoodScreen(
                 )
                 FastInputTile(
                     icon = Icons.Filled.CameraAlt,
-                    title = tr("Snap Photo", "Foto"),
-                    subtitle = tr("AI Vision", "KI-Analyse"),
+                    title = tr("AI Meal", "KI-Mahlzeit"),
+                    subtitle = tr("Photo & Text", "Foto & Text"),
                     highlighted = false,
                     onClick = onOpenMealVision,
                     modifier = Modifier.weight(1f)
