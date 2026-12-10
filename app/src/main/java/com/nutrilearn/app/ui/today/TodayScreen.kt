@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material3.Button
@@ -177,13 +178,14 @@ fun TodayScreen(
                 )
             }
 
-            if (state.healthConnectConnected) {
+            if (state.healthConnectConnected && state.showHealthCardOnToday) {
                 item(key = "health_energy_balance") {
                     HealthEnergyBalanceCard(
                         activity = state.healthActivity,
                         balance = state.energyBalance,
                         isRefreshing = state.isRefreshingHealth,
                         onRefresh = viewModel::refreshHealthActivity,
+                        onHide = viewModel::hideHealthCardOnToday,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
@@ -704,6 +706,7 @@ private fun HealthEnergyBalanceCard(
     balance: DailyEnergyBalance?,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
+    onHide: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -740,18 +743,34 @@ private fun HealthEnergyBalanceCard(
                         fontWeight = FontWeight.Bold
                     )
                 }
-                IconButton(
-                    onClick = onRefresh,
-                    enabled = !isRefreshing,
-                    modifier = Modifier.size(30.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    if (isRefreshing) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    } else {
+                    IconButton(
+                        onClick = onRefresh,
+                        enabled = !isRefreshing,
+                        modifier = Modifier.size(30.dp)
+                    ) {
+                        if (isRefreshing) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = tr("Refresh activity", "Aktivität aktualisieren"),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = onHide,
+                        modifier = Modifier.size(30.dp)
+                    ) {
                         Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = tr("Refresh activity", "Aktivität aktualisieren"),
-                            modifier = Modifier.size(18.dp)
+                            imageVector = Icons.Filled.VisibilityOff,
+                            contentDescription = tr("Hide health card", "Health-Karte ausblenden"),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                 }

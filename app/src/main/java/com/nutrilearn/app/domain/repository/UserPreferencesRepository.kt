@@ -16,4 +16,5 @@ interface UserPreferencesRepository {
     suspend fun updateAiSpeedMode(mode: AiSpeedMode)
     suspend fun updateLanguage(language: AppLanguage)
     suspend fun updateAddActiveBurnToTarget(enabled: Boolean)
+    suspend fun updateShowHealthCardOnToday(show: Boolean)
 }

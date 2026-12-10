@@ -70,6 +70,7 @@ data class UserProfile(
     val aiSpeedMode: AiSpeedMode = AiSpeedMode.BALANCED,
     val language: AppLanguage = AppLanguage.ENGLISH,
     val addActiveBurnToTarget: Boolean = false,
+    val showHealthCardOnToday: Boolean = true,
     val onboardingCompleted: Boolean = false
 )
 

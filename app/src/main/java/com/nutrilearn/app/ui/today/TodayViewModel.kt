@@ -31,9 +31,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.nutrilearn.app.domain.i18n.t
 import java.time.LocalDate
 
 data class AiMealSuggestionState(
@@ -54,6 +56,7 @@ data class TodayUiState(
     ),
     val isGeminiConfigured: Boolean = false,
     val healthConnectConnected: Boolean = false,
+    val showHealthCardOnToday: Boolean = true,
     val healthActivity: DailyHealthActivity? = null,
     val energyBalance: DailyEnergyBalance? = null,
     val isRefreshingHealth: Boolean = false,
@@ -85,16 +88,21 @@ class TodayViewModel(
                 healthConnectRepository.observeConnectionState()
             ) { epochDay, hcState ->
                 epochDay to hcState.hasAnyReadPermission
-            }.collect { (epochDay, hasRead) ->
-                if (hasRead) {
-                    isRefreshingHealth.value = true
-                    healthActivity.value = healthConnectRepository.readDailyActivity(epochDay)
-                    isRefreshingHealth.value = false
-                } else {
-                    healthActivity.value = null
-                    isRefreshingHealth.value = false
-                }
             }
+                .distinctUntilChanged()
+                .collect { (epochDay, hasRead) ->
+                    if (hasRead) {
+                        isRefreshingHealth.value = true
+                        try {
+                            healthActivity.value = healthConnectRepository.readDailyActivity(epochDay)
+                        } finally {
+                            isRefreshingHealth.value = false
+                        }
+                    } else {
+                        healthActivity.value = null
+                        isRefreshingHealth.value = false
+                    }
+                }
         }
     }
 
@@ -158,7 +166,15 @@ class TodayViewModel(
         isRefreshingHealth,
         userPreferencesRepository.observeUserProfile()
     ) { hcState, activity, refreshing, profile ->
-        HealthBundle(hcState.hasAnyReadPermission, activity, refreshing, profile.goal, profile.addActiveBurnToTarget)
+        HealthBundle(
+            hasReadPermission = hcState.hasAnyReadPermission,
+            activity = activity,
+            refreshing = refreshing,
+            goal = profile.goal,
+            addActiveBurnToTarget = profile.addActiveBurnToTarget,
+            showHealthCard = profile.showHealthCardOnToday,
+            language = profile.language
+        )
     }
 
     private data class HealthBundle(
@@ -166,8 +182,12 @@ class TodayViewModel(
         val activity: DailyHealthActivity?,
         val refreshing: Boolean,
         val goal: com.nutrilearn.app.domain.model.NutritionGoal,
-        val addActiveBurnToTarget: Boolean
+        val addActiveBurnToTarget: Boolean,
+        val showHealthCard: Boolean,
+        val language: com.nutrilearn.app.domain.model.AppLanguage
     )
+
+    private var currentLanguage = com.nutrilearn.app.domain.model.AppLanguage.ENGLISH
 
     val uiState: StateFlow<TodayUiState> = combine(
         baseFlow,
@@ -175,6 +195,7 @@ class TodayViewModel(
         aiMealState,
         snackbarMessage
     ) { base, health, aiState, msg ->
+        currentLanguage = health.language
         val dayActivity = health.activity?.takeIf { it.epochDay == base.selectedEpochDay }
         val effectiveTargetKcal = HealthBalanceCalculator.effectiveCalorieTarget(
             baseTargetKcal = base.summary.targets.kcal,
@@ -198,6 +219,7 @@ class TodayViewModel(
         base.copy(
             summary = adjustedSummary,
             healthConnectConnected = health.hasReadPermission,
+            showHealthCardOnToday = health.showHealthCard,
             healthActivity = dayActivity,
             energyBalance = balance,
             isRefreshingHealth = health.refreshing,
@@ -221,8 +243,21 @@ class TodayViewModel(
     fun refreshHealthActivity() {
         viewModelScope.launch {
             isRefreshingHealth.value = true
-            healthActivity.value = healthConnectRepository.readDailyActivity(selectedDayStore.selectedEpochDay.value)
-            isRefreshingHealth.value = false
+            try {
+                healthActivity.value = healthConnectRepository.readDailyActivity(selectedDayStore.selectedEpochDay.value)
+            } finally {
+                isRefreshingHealth.value = false
+            }
+        }
+    }
+
+    fun hideHealthCardOnToday() {
+        viewModelScope.launch {
+            userPreferencesRepository.updateShowHealthCardOnToday(false)
+            snackbarMessage.value = currentLanguage.t(
+                "Health card hidden — re-enable anytime in Profile → Health Connect",
+                "Health-Karte ausgeblendet – jederzeit in Profil → Health Connect wieder einblendbar"
+            )
         }
     }
 

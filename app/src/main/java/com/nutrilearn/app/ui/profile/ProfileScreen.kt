@@ -567,6 +567,32 @@ fun ProfileScreen(
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
+                                                text = tr("Show Energy Balance card on Today", "Energiebilanz-Karte auf Heute anzeigen"),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            Text(
+                                                text = tr(
+                                                    "Off = cleaner Today screen while meal sync stays active",
+                                                    "Aus = aufgeräumter Heute-Bildschirm bei aktiver Synchronisierung"
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Switch(
+                                            checked = state.profile.showHealthCardOnToday,
+                                            onCheckedChange = viewModel::updateShowHealthCardOnToday
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
                                                 text = tr("Add active burn to daily target", "Aktive Kalorien zum Tagesziel addieren"),
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 fontWeight = FontWeight.Medium

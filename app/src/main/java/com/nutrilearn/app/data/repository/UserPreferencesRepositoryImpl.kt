@@ -59,4 +59,8 @@ class UserPreferencesRepositoryImpl(
     override suspend fun updateAddActiveBurnToTarget(enabled: Boolean) {
         dataStore.updateAddActiveBurnToTarget(enabled)
     }
+
+    override suspend fun updateShowHealthCardOnToday(show: Boolean) {
+        dataStore.updateShowHealthCardOnToday(show)
+    }
 }

@@ -380,6 +380,24 @@ class ProfileViewModel(
         }
     }
 
+    fun updateShowHealthCardOnToday(show: Boolean) {
+        viewModelScope.launch {
+            val lang = uiState.value.profile.language
+            userPreferencesRepository.updateShowHealthCardOnToday(show)
+            snackbar.value = if (show) {
+                lang.t(
+                    "Energy Balance card is now shown on Today.",
+                    "Energiebilanz-Karte wird auf Heute angezeigt."
+                )
+            } else {
+                lang.t(
+                    "Energy Balance card hidden on Today (sync still runs in background).",
+                    "Energiebilanz-Karte ausgeblendet (Synchronisierung läuft im Hintergrund weiter)."
+                )
+            }
+        }
+    }
+
     fun showMessage(message: String) {
         snackbar.value = message
     }

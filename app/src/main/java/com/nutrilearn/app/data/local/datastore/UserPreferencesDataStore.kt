@@ -41,6 +41,7 @@ class UserPreferencesDataStore(context: Context) {
         val AI_SPEED_MODE = stringPreferencesKey("ai_speed_mode")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val ADD_ACTIVE_BURN_TO_TARGET = booleanPreferencesKey("add_active_burn_to_target")
+        val SHOW_HEALTH_CARD_ON_TODAY = booleanPreferencesKey("show_health_card_on_today")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
@@ -72,6 +73,7 @@ class UserPreferencesDataStore(context: Context) {
                 ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
                 ?: AppLanguage.ENGLISH,
             addActiveBurnToTarget = prefs[Keys.ADD_ACTIVE_BURN_TO_TARGET] ?: false,
+            showHealthCardOnToday = prefs[Keys.SHOW_HEALTH_CARD_ON_TODAY] ?: true,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false
         )
     }
@@ -92,6 +94,7 @@ class UserPreferencesDataStore(context: Context) {
             prefs[Keys.AI_SPEED_MODE] = profile.aiSpeedMode.name
             prefs[Keys.APP_LANGUAGE] = profile.language.name
             prefs[Keys.ADD_ACTIVE_BURN_TO_TARGET] = profile.addActiveBurnToTarget
+            prefs[Keys.SHOW_HEALTH_CARD_ON_TODAY] = profile.showHealthCardOnToday
             prefs[Keys.ONBOARDING_COMPLETED] = profile.onboardingCompleted
         }
     }
@@ -99,6 +102,12 @@ class UserPreferencesDataStore(context: Context) {
     suspend fun updateAddActiveBurnToTarget(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[Keys.ADD_ACTIVE_BURN_TO_TARGET] = enabled
+        }
+    }
+
+    suspend fun updateShowHealthCardOnToday(show: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.SHOW_HEALTH_CARD_ON_TODAY] = show
         }
     }
 
