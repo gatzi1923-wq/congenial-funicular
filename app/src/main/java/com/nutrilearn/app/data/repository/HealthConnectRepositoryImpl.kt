@@ -280,7 +280,7 @@ class HealthConnectRepositoryImpl(
             selenium = mcg(NutrientType.SELENIUM),
             copper = mg(NutrientType.COPPER),
             manganese = mg(NutrientType.MANGANESE),
-            metadata = Metadata.manualEntry(
+            metadata = Metadata(
                 clientRecordId = HealthBalanceCalculator.healthConnectClientRecordId(this),
                 clientRecordVersion = System.currentTimeMillis()
             )
