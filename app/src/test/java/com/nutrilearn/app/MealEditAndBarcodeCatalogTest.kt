@@ -4,6 +4,8 @@ import com.nutrilearn.app.data.local.dao.FoodDao
 import com.nutrilearn.app.data.local.dao.ScannedProductDao
 import com.nutrilearn.app.data.local.entity.FoodItemEntity
 import com.nutrilearn.app.data.local.entity.ScannedProductEntity
+import com.nutrilearn.app.data.remote.gemini.GeminiMicroEstimator
+import com.nutrilearn.app.data.remote.gemini.GeminiVisionParser
 import com.nutrilearn.app.data.remote.openfoodfacts.OpenFoodFactsApi
 import com.nutrilearn.app.data.remote.openfoodfacts.OpenFoodFactsProductDto
 import com.nutrilearn.app.data.remote.openfoodfacts.OpenFoodFactsResponseDto
@@ -215,6 +217,57 @@ class MealEditAndBarcodeCatalogTest {
         )
         val syncedCatalog = fakeFoodDao.getByBarcode("4058172555111")!!.toDomain()
         assertTrue(syncedCatalog.nutrientsPer100.amountOf(NutrientType.POTASSIUM) >= 200.0)
+    }
+
+    @Test
+    fun `stale cached Label-only sodium-only product upgrades on rescan and GeminiMicroEstimator parses schema cleanly`() = runBlocking {
+        val fakeFoodDao = InMemoryFoodDao()
+        val fakeScannedDao = InMemoryScannedProductDao()
+        val stalePizza = FoodItem(
+            name = "Steinofen Pizza Margherita",
+            brand = "Dr. Oetker",
+            category = "Scanned Products",
+            per100Unit = "g",
+            barcode = "4001724819000",
+            source = FoodSource.OPEN_FOOD_FACTS,
+            nutrientsPer100 = NutrientProfile(
+                kcal = 245.0,
+                proteinG = 10.5,
+                carbsG = 28.0,
+                fatG = 9.5,
+                micronutrients = mapOf(NutrientType.SODIUM to 480.0),
+                micronutrientNote = "Label only (1 micros) — tap Match Base Food"
+            )
+        )
+        fakeScannedDao.upsert(ScannedProductEntity.fromFoodItem(stalePizza))
+
+        val offlineApi = object : OpenFoodFactsApi {
+            override suspend fun getProduct(barcode: String, userAgent: String): OpenFoodFactsResponseDto {
+                throw java.io.IOException("Offline")
+            }
+        }
+        val repo = BarcodeRepositoryImpl(offlineApi, fakeScannedDao, fakeFoodDao)
+        val res = repo.lookupBarcode("4001724819000")
+        assertTrue(res is BarcodeLookupResult.Found)
+        val upgraded = (res as BarcodeLookupResult.Found).food
+        assertEquals(480.0, upgraded.nutrientsPer100.amountOf(NutrientType.SODIUM), 0.1)
+        assertTrue("Upgraded pizza must gain Calcium & Iron", upgraded.nutrientsPer100.amountOf(NutrientType.CALCIUM) >= 120.0)
+        assertTrue(upgraded.nutrientsPer100.micronutrients.size >= 15)
+
+        // Verify GeminiMicroEstimator prompt, schema, and parser
+        val schemaText = GeminiVisionParser.wireJson.encodeToString(
+            kotlinx.serialization.json.JsonObject.serializer(),
+            GeminiMicroEstimator.microEstimateSchema
+        )
+        assertTrue(schemaText.contains("micronutrients_per_100"))
+        assertTrue(!schemaText.contains("additionalProperties"))
+
+        val parsed = GeminiMicroEstimator.parseEstimateJson(
+            """{"micronutrients_per_100":{"potassium_mg":250.0,"magnesium_mg":25.0,"vitamin_c_mg":12.5}}"""
+        )
+        assertEquals(250.0, parsed[NutrientType.POTASSIUM] ?: 0.0, 0.01)
+        assertEquals(25.0, parsed[NutrientType.MAGNESIUM] ?: 0.0, 0.01)
+        assertEquals(12.5, parsed[NutrientType.VITAMIN_C] ?: 0.0, 0.01)
     }
 }
 

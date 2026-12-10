@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
@@ -109,6 +110,8 @@ fun BarcodeScannerScreen(
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val loggedMessage by viewModel.loggedMessage.collectAsStateWithLifecycle()
+    val isAiConfigured by viewModel.isAiConfigured.collectAsStateWithLifecycle()
+    val isEstimatingWithAi by viewModel.isEstimatingWithAi.collectAsStateWithLifecycle()
     val referenceFoods by viewModel.referenceFoods.collectAsStateWithLifecycle()
 
     var hasCameraPermission by remember {
@@ -411,22 +414,56 @@ fun BarcodeScannerScreen(
                                     else MaterialTheme.colorScheme.tertiary
                                 )
                             }
-                            FilledTonalButton(
-                                onClick = { foodToMatchBase = food },
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.AutoFixHigh,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    if (food.nutrientsPer100.micronutrients.size >= 5)
-                                        tr("Change Base Food Match", "Basis-Lebensmittel ändern")
-                                    else tr("Match Base Food for Micronutrients", "Basis-Lebensmittel für Mikronährstoffe zuordnen")
-                                )
+                                FilledTonalButton(
+                                    onClick = { foodToMatchBase = food },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !isEstimatingWithAi,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.AutoFixHigh,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        if (isAiConfigured) tr("Match Base", "Basis wählen")
+                                        else if (food.nutrientsPer100.micronutrients.size >= 5)
+                                            tr("Change Base Food Match", "Basis-Lebensmittel ändern")
+                                        else tr("Match Base Food for Micronutrients", "Basis-Lebensmittel zuordnen"),
+                                        maxLines = 1
+                                    )
+                                }
+                                if (isAiConfigured) {
+                                    FilledTonalButton(
+                                        onClick = { viewModel.estimateWithAi(food) },
+                                        modifier = Modifier.weight(1f),
+                                        enabled = !isEstimatingWithAi,
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                    ) {
+                                        if (isEstimatingWithAi) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(15.dp),
+                                                strokeWidth = 2.dp
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Filled.AutoAwesome,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(
+                                            tr("Estimate with AI", "Mit KI schätzen"),
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OutlinedButton(

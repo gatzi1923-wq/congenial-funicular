@@ -60,16 +60,12 @@ class FoodRepositoryImpl(
                 foodDao.insertAll(missingSeeds)
             }
 
-            // Silently re-enrich previously scanned OpenFoodFacts drinks/items that were blocked
-            // by the older low-calorie beverage filter (preserving exact IDs and label macros).
+            // Silently re-enrich previously scanned OpenFoodFacts items that had <= 2 micros
+            // (including older "Label only (0/1 micros)" and "Minimal natural micronutrients" entries).
             val staleScanned = snapshot
                 .filter { it.source == FoodSource.OPEN_FOOD_FACTS }
                 .map { it.toDomain() }
-                .filter { food ->
-                    val note = food.nutrientsPer100.micronutrientNote
-                    food.nutrientsPer100.micronutrients.size <= 2 &&
-                        (note == null || note == "Minimal natural micronutrients" || note == "Label only (beverage / refined)")
-                }
+                .filter { MicronutrientEnrichmentEngine.isStaleUnenriched(it) }
             staleScanned.forEach { food ->
                 val upgraded = MicronutrientEnrichmentEngine.enrichCachedOffline(food)
                 if (upgraded.nutrientsPer100.micronutrients.size > food.nutrientsPer100.micronutrients.size) {

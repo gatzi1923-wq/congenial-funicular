@@ -4,11 +4,13 @@ import com.nutrilearn.app.data.local.dao.FoodDao
 import com.nutrilearn.app.data.local.dao.ScannedProductDao
 import com.nutrilearn.app.data.local.entity.FoodItemEntity
 import com.nutrilearn.app.data.local.entity.ScannedProductEntity
+import com.nutrilearn.app.data.remote.gemini.GeminiMicroEstimator
 import com.nutrilearn.app.data.remote.openfoodfacts.MicronutrientEnrichmentEngine
 import com.nutrilearn.app.data.remote.openfoodfacts.OpenFoodFactsApi
 import com.nutrilearn.app.data.remote.openfoodfacts.OpenFoodFactsMapper
 import com.nutrilearn.app.domain.model.FoodItem
 import com.nutrilearn.app.domain.model.FoodSource
+import com.nutrilearn.app.domain.model.NutrientType
 import com.nutrilearn.app.domain.repository.BarcodeLookupResult
 import com.nutrilearn.app.domain.repository.BarcodeRepository
 import retrofit2.HttpException
@@ -17,8 +19,12 @@ import java.io.IOException
 class BarcodeRepositoryImpl(
     private val openFoodFactsApi: OpenFoodFactsApi,
     private val scannedProductDao: ScannedProductDao,
-    private val foodDao: FoodDao
+    private val foodDao: FoodDao,
+    private val geminiMicroEstimator: GeminiMicroEstimator? = null
 ) : BarcodeRepository {
+
+    override suspend fun isAiEstimatorConfigured(): Boolean =
+        geminiMicroEstimator?.isConfigured() == true
 
     override suspend fun lookupBarcode(barcode: String): BarcodeLookupResult {
         val cleanCode = barcode.trim()
@@ -27,24 +33,27 @@ class BarcodeRepositoryImpl(
         // 1. Offline-first: check scanned cache and local custom foods
         scannedProductDao.getByBarcode(cleanCode)?.let { cachedEntity ->
             val cachedFood = cachedEntity.toFoodItem()
-            val note = cachedFood.nutrientsPer100.micronutrientNote
-            val isStaleUnenriched = cachedFood.source == FoodSource.OPEN_FOOD_FACTS &&
-                cachedFood.nutrientsPer100.micronutrients.size <= 2 &&
-                (note == null || note == "Minimal natural micronutrients" || note == "Label only (beverage / refined)")
+            val isStaleUnenriched = MicronutrientEnrichmentEngine.isStaleUnenriched(cachedFood)
 
             if (!isStaleUnenriched) {
                 val synced = upsertIntoFoodCatalog(cachedFood)
                 return BarcodeLookupResult.Found(synced, fromCache = true)
             }
 
-            // Transparently upgrade stale pre-enrichment cache (online refresh preferred, offline fallback)
+            // Transparently upgrade stale pre-enrichment / Label-only cache (online refresh preferred, offline fallback)
+            var ingredientsHint: String? = null
             val upgraded = runCatching {
                 val refreshed = openFoodFactsApi.getProduct(cleanCode)
+                ingredientsHint = refreshed.product?.ingredients
+                    ?.mapNotNull { it.text?.takeIf { t -> t.isNotBlank() } }
+                    ?.take(12)
+                    ?.joinToString(", ")
                 OpenFoodFactsMapper.mapToFoodItem(cleanCode, refreshed)
             }.getOrNull() ?: MicronutrientEnrichmentEngine.enrichCachedOffline(cachedFood)
 
-            scannedProductDao.upsert(ScannedProductEntity.fromFoodItem(upgraded))
-            val synced = upsertIntoFoodCatalog(upgraded)
+            val finalFood = maybeApplyAiFallback(upgraded, ingredientsHint)
+            scannedProductDao.upsert(ScannedProductEntity.fromFoodItem(finalFood))
+            val synced = upsertIntoFoodCatalog(finalFood)
             return BarcodeLookupResult.Found(synced, fromCache = false)
         }
 
@@ -52,13 +61,18 @@ class BarcodeRepositoryImpl(
             return BarcodeLookupResult.Found(custom.toDomain(), fromCache = true)
         }
 
-        // 2. Network lookup via OpenFoodFacts v2 (with 4-stage micronutrient enrichment)
+        // 2. Network lookup via OpenFoodFacts v2 (with 4-stage offline + optional Gemini AI enrichment)
         return try {
             val response = openFoodFactsApi.getProduct(cleanCode)
             val mapped = OpenFoodFactsMapper.mapToFoodItem(cleanCode, response)
             if (mapped != null) {
-                scannedProductDao.upsert(ScannedProductEntity.fromFoodItem(mapped))
-                val synced = upsertIntoFoodCatalog(mapped)
+                val ingredientsHint = response.product?.ingredients
+                    ?.mapNotNull { it.text?.takeIf { t -> t.isNotBlank() } }
+                    ?.take(12)
+                    ?.joinToString(", ")
+                val finalFood = maybeApplyAiFallback(mapped, ingredientsHint)
+                scannedProductDao.upsert(ScannedProductEntity.fromFoodItem(finalFood))
+                val synced = upsertIntoFoodCatalog(finalFood)
                 BarcodeLookupResult.Found(synced, fromCache = false)
             } else {
                 BarcodeLookupResult.NotFound(cleanCode)
@@ -100,6 +114,59 @@ class BarcodeRepositoryImpl(
             scannedProductDao.upsert(ScannedProductEntity.fromFoodItem(enriched))
         }
         return upsertIntoFoodCatalog(enriched)
+    }
+
+    override suspend fun enrichBarcodeWithAi(scannedFood: FoodItem): Result<FoodItem> {
+        val estimator = geminiMicroEstimator
+            ?: return Result.failure(IllegalStateException("Gemini AI estimator is not configured"))
+        return estimator.estimateForFood(scannedFood).map { aiMicros ->
+            val updated = applyAiMicronutrientEstimate(scannedFood, aiMicros)
+            if (!updated.barcode.isNullOrBlank()) {
+                scannedProductDao.upsert(ScannedProductEntity.fromFoodItem(updated))
+            }
+            upsertIntoFoodCatalog(updated)
+        }
+    }
+
+    private suspend fun maybeApplyAiFallback(food: FoodItem, ingredientsHint: String?): FoodItem {
+        val estimator = geminiMicroEstimator ?: return food
+        if (food.nutrientsPer100.micronutrients.size > 2) return food
+        if (MicronutrientEnrichmentEngine.isNonNutritiveNote(food.nutrientsPer100.micronutrientNote)) return food
+        if (!estimator.isConfigured()) return food
+
+        val aiMicros = estimator.estimateForFood(food, ingredientsHint).getOrNull() ?: return food
+        if (aiMicros.isEmpty()) return food
+        return applyAiMicronutrientEstimate(food, aiMicros)
+    }
+
+    private fun applyAiMicronutrientEstimate(
+        food: FoodItem,
+        aiMicros: Map<NutrientType, Double>
+    ): FoodItem {
+        val note = food.nutrientsPer100.micronutrientNote.orEmpty()
+        val isPureLabel = note.isBlank() ||
+            note.startsWith("From product label") ||
+            note.startsWith("Label only")
+        val preservedLabel = if (isPureLabel) {
+            food.nutrientsPer100.micronutrients
+        } else {
+            food.nutrientsPer100.micronutrients.filterKeys { it == NutrientType.SODIUM }
+        }
+        val merged = aiMicros.filterValues { it > 0.0 }.toMutableMap()
+        preservedLabel.forEach { (type, value) ->
+            if (value > 0.0) merged[type] = value
+        }
+        val provenance = if (preservedLabel.isNotEmpty()) {
+            "Label + Estimated via Gemini AI"
+        } else {
+            "Estimated via Gemini AI"
+        }
+        return food.copy(
+            nutrientsPer100 = food.nutrientsPer100.copy(
+                micronutrients = merged,
+                micronutrientNote = provenance
+            )
+        )
     }
 
     /**

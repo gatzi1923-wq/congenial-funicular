@@ -4,6 +4,7 @@ import android.content.Context
 import com.nutrilearn.app.data.local.NutriLearnDatabase
 import com.nutrilearn.app.data.local.datastore.UserPreferencesDataStore
 import com.nutrilearn.app.data.remote.gemini.GeminiInteractionsApi
+import com.nutrilearn.app.data.remote.gemini.GeminiMicroEstimator
 import com.nutrilearn.app.data.remote.gemini.ImageCompressor
 import com.nutrilearn.app.data.remote.openfoodfacts.OpenFoodFactsApi
 import com.nutrilearn.app.data.repository.AiMealSuggestionRepositoryImpl
@@ -100,8 +101,20 @@ class AppContainer(context: Context) {
         )
     }
 
+    private val geminiMicroEstimator: GeminiMicroEstimator by lazy {
+        GeminiMicroEstimator(
+            geminiApi = geminiApi,
+            userPreferencesRepository = userPreferencesRepository
+        )
+    }
+
     val barcodeRepository: BarcodeRepository by lazy {
-        BarcodeRepositoryImpl(openFoodFactsApi, database.scannedProductDao(), database.foodDao())
+        BarcodeRepositoryImpl(
+            openFoodFactsApi = openFoodFactsApi,
+            scannedProductDao = database.scannedProductDao(),
+            foodDao = database.foodDao(),
+            geminiMicroEstimator = geminiMicroEstimator
+        )
     }
 
     val mealVisionRepository: MealVisionRepository by lazy {

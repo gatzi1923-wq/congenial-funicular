@@ -160,6 +160,67 @@ enum class GenericFoodGroup(
             CALCIUM to 8.0, PHOSPHORUS to 8.0, POTASSIUM to 72.0, SODIUM to 4.0,
             MAGNESIUM to 5.0, IRON to 0.08, ZINC to 0.03, COPPER to 0.02, MANGANESE to 0.03
         )
+    ),
+    COMPOSITE_MEAL(
+        label = "Prepared Meal / Mixed Dish",
+        microsPer100 = mapOf(
+            VITAMIN_A to 32.0, VITAMIN_B1 to 0.12, VITAMIN_B2 to 0.10, VITAMIN_B3 to 2.2,
+            VITAMIN_B5 to 0.42, VITAMIN_B6 to 0.14, VITAMIN_B7 to 2.0, VITAMIN_B9 to 26.0,
+            VITAMIN_B12 to 0.35, VITAMIN_C to 4.5, VITAMIN_E to 0.65, VITAMIN_K to 7.0,
+            CALCIUM to 62.0, PHOSPHORUS to 125.0, POTASSIUM to 205.0, SODIUM to 420.0,
+            MAGNESIUM to 24.0, IRON to 1.25, ZINC to 1.10, IODINE to 8.0, SELENIUM to 12.0,
+            COPPER to 0.12, MANGANESE to 0.32
+        )
+    ),
+    SAUCES_SPREADS_DIPS(
+        label = "Sauces, Spreads & Dips",
+        microsPer100 = mapOf(
+            VITAMIN_A to 38.0, VITAMIN_B1 to 0.05, VITAMIN_B2 to 0.05, VITAMIN_B3 to 0.85,
+            VITAMIN_B5 to 0.25, VITAMIN_B6 to 0.11, VITAMIN_B9 to 18.0, VITAMIN_C to 8.0,
+            VITAMIN_E to 2.4, VITAMIN_K to 12.0, CALCIUM to 32.0, PHOSPHORUS to 45.0,
+            POTASSIUM to 240.0, SODIUM to 480.0, MAGNESIUM to 19.0, IRON to 0.75,
+            ZINC to 0.35, SELENIUM to 1.5, COPPER to 0.12, MANGANESE to 0.18
+        )
+    ),
+    PROTEIN_BAR_SNACK(
+        label = "Protein Bar / Athletic Snack",
+        microsPer100 = mapOf(
+            VITAMIN_B1 to 0.25, VITAMIN_B2 to 0.35, VITAMIN_B3 to 2.4, VITAMIN_B5 to 1.0,
+            VITAMIN_B6 to 0.28, VITAMIN_B9 to 35.0, VITAMIN_B12 to 0.85, VITAMIN_E to 2.1,
+            CALCIUM to 210.0, PHOSPHORUS to 230.0, POTASSIUM to 280.0, SODIUM to 220.0,
+            MAGNESIUM to 62.0, IRON to 2.4, ZINC to 1.8, IODINE to 18.0, SELENIUM to 12.0,
+            COPPER to 0.28, MANGANESE to 0.55
+        )
+    ),
+    SAVORY_SNACKS(
+        label = "Savory Chips & Snacks",
+        microsPer100 = mapOf(
+            VITAMIN_B1 to 0.14, VITAMIN_B2 to 0.08, VITAMIN_B3 to 3.2, VITAMIN_B5 to 0.52,
+            VITAMIN_B6 to 0.38, VITAMIN_B9 to 28.0, VITAMIN_C to 10.0, VITAMIN_E to 4.5,
+            VITAMIN_K to 12.0, CALCIUM to 30.0, PHOSPHORUS to 145.0, POTASSIUM to 620.0,
+            SODIUM to 520.0, MAGNESIUM to 52.0, IRON to 1.4, ZINC to 0.95,
+            SELENIUM to 8.0, COPPER to 0.22, MANGANESE to 0.42
+        )
+    ),
+    DESSERTS_ICE_CREAM(
+        label = "Dairy Desserts & Pastries",
+        microsPer100 = mapOf(
+            VITAMIN_A to 68.0, VITAMIN_B1 to 0.04, VITAMIN_B2 to 0.16, VITAMIN_B3 to 0.35,
+            VITAMIN_B5 to 0.36, VITAMIN_B6 to 0.04, VITAMIN_B9 to 8.0, VITAMIN_B12 to 0.32,
+            VITAMIN_D to 0.2, VITAMIN_E to 0.45, CALCIUM to 95.0, PHOSPHORUS to 92.0,
+            POTASSIUM to 150.0, SODIUM to 110.0, MAGNESIUM to 14.0, IRON to 0.45,
+            ZINC to 0.45, IODINE to 16.0, SELENIUM to 4.5, COPPER to 0.06, MANGANESE to 0.08
+        )
+    ),
+    DRIED_FRUIT_JAM(
+        label = "Dried Fruit, Jam & Honey",
+        microsPer100 = mapOf(
+            VITAMIN_A to 4.0, VITAMIN_B1 to 0.04, VITAMIN_B2 to 0.05, VITAMIN_B3 to 0.55,
+            VITAMIN_B5 to 0.20, VITAMIN_B6 to 0.12, VITAMIN_B9 to 10.0, VITAMIN_C to 5.0,
+            VITAMIN_K to 2.5, CALCIUM to 28.0, PHOSPHORUS to 42.0, POTASSIUM to 340.0,
+            SODIUM to 12.0, MAGNESIUM to 20.0, IRON to 0.90, ZINC to 0.22,
+            COPPER to 0.16, MANGANESE to 0.18
+        )
     )
 }
 
@@ -929,6 +990,180 @@ object ReferenceMicroProfiles {
                 VITAMIN_D to 0.5, CALCIUM to 112.0, PHOSPHORUS to 105.0, POTASSIUM to 168.0,
                 SODIUM to 52.0, MAGNESIUM to 18.0, IRON to 0.35, ZINC to 0.50,
                 IODINE to 22.0, SELENIUM to 4.0, COPPER to 0.07, MANGANESE to 0.05
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "pizza_flammkuchen",
+            displayName = "Pizza / Flammkuchen",
+            categoryTags = listOf("en:pizzas", "en:frozen-pizzas", "en:flammekueche"),
+            keywords = listOf("pizza", "flammkuchen", "calzone", "pinsa"),
+            microsPer100 = mapOf(
+                VITAMIN_A to 64.0, VITAMIN_B1 to 0.22, VITAMIN_B2 to 0.19, VITAMIN_B3 to 2.6,
+                VITAMIN_B5 to 0.40, VITAMIN_B6 to 0.09, VITAMIN_B9 to 42.0, VITAMIN_B12 to 0.38,
+                VITAMIN_C to 2.5, VITAMIN_E to 0.90, VITAMIN_K to 4.5, CALCIUM to 172.0,
+                PHOSPHORUS to 185.0, POTASSIUM to 175.0, SODIUM to 540.0, MAGNESIUM to 24.0,
+                IRON to 1.85, ZINC to 1.25, IODINE to 14.0, SELENIUM to 18.0, COPPER to 0.11, MANGANESE to 0.34
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "tomato_sauce_passata",
+            displayName = "Tomato Sauce / Passata / Ketchup",
+            categoryTags = listOf("en:tomato-sauces", "en:tomato-purees", "en:ketchups", "en:pasta-sauces"),
+            keywords = listOf(
+                "passata", "tomatensauce", "tomatensoße", "tomatensosse", "tomato sauce",
+                "ketchup", "tomatenmark", "bolognese", "arrabbiata", "napoli", "sugo", "marinara"
+            ),
+            microsPer100 = mapOf(
+                VITAMIN_A to 45.0, VITAMIN_B1 to 0.05, VITAMIN_B2 to 0.06, VITAMIN_B3 to 1.15,
+                VITAMIN_B5 to 0.30, VITAMIN_B6 to 0.15, VITAMIN_B9 to 15.0, VITAMIN_C to 12.0,
+                VITAMIN_E to 1.80, VITAMIN_K to 4.8, CALCIUM to 18.0, PHOSPHORUS to 32.0,
+                POTASSIUM to 355.0, SODIUM to 410.0, MAGNESIUM to 19.0, IRON to 0.90,
+                ZINC to 0.22, COPPER to 0.14, MANGANESE to 0.16
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "pesto",
+            displayName = "Pesto",
+            categoryTags = listOf("en:pestos", "en:basil-pestos", "en:red-pestos"),
+            keywords = listOf("pesto", "pesto genovese", "pesto rosso", "basilikumpesto"),
+            microsPer100 = mapOf(
+                VITAMIN_A to 115.0, VITAMIN_B1 to 0.07, VITAMIN_B2 to 0.14, VITAMIN_B3 to 0.90,
+                VITAMIN_B6 to 0.12, VITAMIN_B9 to 28.0, VITAMIN_B12 to 0.35, VITAMIN_C to 4.0,
+                VITAMIN_E to 8.5, VITAMIN_K to 95.0, CALCIUM to 245.0, PHOSPHORUS to 210.0,
+                POTASSIUM to 240.0, SODIUM to 780.0, MAGNESIUM to 52.0, IRON to 1.65,
+                ZINC to 1.25, SELENIUM to 6.5, COPPER to 0.25, MANGANESE to 0.72
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "protein_bar_pudding",
+            displayName = "Protein Bar / Protein Pudding (Eiweißriegel)",
+            categoryTags = listOf("en:protein-bars", "en:high-protein-desserts", "en:protein-puddings"),
+            keywords = listOf(
+                "protein bar", "proteinriegel", "eiweißriegel", "eiweissriegel",
+                "protein pudding", "high protein pudding", "protein mousse", "protein shake", "protein drink"
+            ),
+            microsPer100 = mapOf(
+                VITAMIN_B1 to 0.25, VITAMIN_B2 to 0.35, VITAMIN_B3 to 2.4, VITAMIN_B5 to 1.0,
+                VITAMIN_B6 to 0.28, VITAMIN_B9 to 35.0, VITAMIN_B12 to 0.90, VITAMIN_E to 2.0,
+                CALCIUM to 215.0, PHOSPHORUS to 235.0, POTASSIUM to 275.0, SODIUM to 220.0,
+                MAGNESIUM to 60.0, IRON to 2.2, ZINC to 1.8, IODINE to 20.0, SELENIUM to 12.0,
+                COPPER to 0.25, MANGANESE to 0.45
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "potato_chips_fries",
+            displayName = "Potato Chips / Fries (Chips / Pommes)",
+            categoryTags = listOf("en:potato-crisps", "en:chips-and-fries", "en:french-fries", "en:tortilla-chips"),
+            keywords = listOf("potato chips", "kartoffelchips", "pommes", "french fries", "tortilla chips", "nachos", "kartoffelpuffer", "rösti", "roesti", "kroketten"),
+            microsPer100 = mapOf(
+                VITAMIN_B1 to 0.16, VITAMIN_B2 to 0.08, VITAMIN_B3 to 3.8, VITAMIN_B5 to 0.62,
+                VITAMIN_B6 to 0.50, VITAMIN_B9 to 34.0, VITAMIN_C to 14.0, VITAMIN_E to 5.2,
+                VITAMIN_K to 15.0, CALCIUM to 22.0, PHOSPHORUS to 148.0, POTASSIUM to 840.0,
+                SODIUM to 480.0, MAGNESIUM to 56.0, IRON to 1.35, ZINC to 0.95,
+                SELENIUM to 6.0, COPPER to 0.24, MANGANESE to 0.40
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "pretzel_laugen",
+            displayName = "Pretzel / Lye Bakery (Brezel / Laugengebäck)",
+            categoryTags = listOf("en:pretzels", "de:laugengebäck", "en:crackers"),
+            keywords = listOf("brezel", "pretzel", "laugenbrötchen", "laugenstange", "laugengebäck", "salzstangen", "cracker", "grissini"),
+            microsPer100 = mapOf(
+                VITAMIN_B1 to 0.24, VITAMIN_B2 to 0.12, VITAMIN_B3 to 2.5, VITAMIN_B5 to 0.45,
+                VITAMIN_B6 to 0.09, VITAMIN_B9 to 32.0, VITAMIN_E to 0.35, CALCIUM to 34.0,
+                PHOSPHORUS to 112.0, POTASSIUM to 155.0, SODIUM to 980.0, MAGNESIUM to 28.0,
+                IRON to 1.65, ZINC to 0.95, SELENIUM to 26.0, COPPER to 0.18, MANGANESE to 0.72
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "dried_fruit_raisins",
+            displayName = "Dried Fruit / Raisins / Dates (Trockenobst)",
+            categoryTags = listOf("en:dried-fruits", "en:raisins", "en:dates", "en:dried-apricots", "en:dried-figs"),
+            keywords = listOf(
+                "raisins", "rosinen", "sultaninen", "datteln", "dates", "trockenobst",
+                "getrocknete aprikosen", "dried apricots", "feigen", "dried figs", "cranberries", "pflaumen getrocknet"
+            ),
+            microsPer100 = mapOf(
+                VITAMIN_A to 18.0, VITAMIN_B1 to 0.08, VITAMIN_B2 to 0.11, VITAMIN_B3 to 1.15,
+                VITAMIN_B5 to 0.45, VITAMIN_B6 to 0.20, VITAMIN_B9 to 10.0, VITAMIN_C to 2.5,
+                VITAMIN_E to 0.35, VITAMIN_K to 4.5, CALCIUM to 58.0, PHOSPHORUS to 85.0,
+                POTASSIUM to 740.0, SODIUM to 14.0, MAGNESIUM to 42.0, IRON to 1.85,
+                ZINC to 0.32, SELENIUM to 1.2, COPPER to 0.32, MANGANESE to 0.30
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "jam_honey",
+            displayName = "Fruit Jam / Honey (Marmelade / Honig)",
+            categoryTags = listOf("en:jams", "en:fruit-preserves", "en:honeys", "en:marmalades", "en:maple-syrups"),
+            keywords = listOf(
+                "marmelade", "konfitüre", "konfituere", "fruchtaufstrich", "jam", "marmalade",
+                "honig", "honey", "blütenhonig", "waldhonig", "ahornsirup", "maple syrup"
+            ),
+            microsPer100 = mapOf(
+                VITAMIN_B2 to 0.04, VITAMIN_B3 to 0.15, VITAMIN_B5 to 0.08, VITAMIN_B6 to 0.04,
+                VITAMIN_B9 to 12.0, VITAMIN_C to 8.0, CALCIUM to 18.0, PHOSPHORUS to 14.0,
+                POTASSIUM to 85.0, SODIUM to 12.0, MAGNESIUM to 8.0, IRON to 0.42,
+                ZINC to 0.15, COPPER to 0.06, MANGANESE to 0.14
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "ice_cream_pudding",
+            displayName = "Ice Cream / Pudding / Milchreis",
+            categoryTags = listOf("en:ice-creams", "en:dairy-desserts", "en:puddings", "en:rice-puddings"),
+            keywords = listOf(
+                "ice cream", "eiscreme", "speiseeis", "vanilleeis", "schokoeis",
+                "pudding", "milchreis", "grießbrei", "griessbrei", "tiramisu", "mousse au chocolat"
+            ),
+            microsPer100 = mapOf(
+                VITAMIN_A to 88.0, VITAMIN_B1 to 0.04, VITAMIN_B2 to 0.21, VITAMIN_B3 to 0.14,
+                VITAMIN_B5 to 0.48, VITAMIN_B6 to 0.04, VITAMIN_B9 to 6.0, VITAMIN_B12 to 0.36,
+                VITAMIN_D to 0.2, VITAMIN_E to 0.28, CALCIUM to 118.0, PHOSPHORUS to 102.0,
+                POTASSIUM to 175.0, SODIUM to 72.0, MAGNESIUM to 14.0, IRON to 0.20,
+                ZINC to 0.55, IODINE to 20.0, SELENIUM to 3.5, COPPER to 0.04, MANGANESE to 0.03
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "vegetable_spread",
+            displayName = "Vegetable / Plant Spread (Brotaufstrich)",
+            categoryTags = listOf("en:vegetable-spreads", "en:plant-based-spreads", "en:savoury-spreads"),
+            keywords = listOf(
+                "aufstrich", "brotaufstrich", "gemüseaufstrich", "streichcreme",
+                "baba ganoush", "guacamole", "avocadocreme", "tzatziki", "zaziki", "obazda", "kräuterquark"
+            ),
+            microsPer100 = mapOf(
+                VITAMIN_A to 62.0, VITAMIN_B1 to 0.08, VITAMIN_B2 to 0.07, VITAMIN_B3 to 1.1,
+                VITAMIN_B5 to 0.32, VITAMIN_B6 to 0.14, VITAMIN_B9 to 36.0, VITAMIN_C to 11.0,
+                VITAMIN_E to 5.4, VITAMIN_K to 18.0, CALCIUM to 44.0, PHOSPHORUS to 88.0,
+                POTASSIUM to 245.0, SODIUM to 430.0, MAGNESIUM to 38.0, IRON to 1.25,
+                ZINC to 0.72, SELENIUM to 4.5, COPPER to 0.24, MANGANESE to 0.38
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "soup_stew",
+            displayName = "Soup / Stew (Suppe / Eintopf)",
+            categoryTags = listOf("en:soups", "en:vegetable-soups", "en:stews", "en:lentil-soups", "en:tomato-soups"),
+            keywords = listOf(
+                "suppe", "eintopf", "soup", "stew", "linsensuppe", "tomatensuppe",
+                "kürbissuppe", "kuerbissuppe", "kartoffelsuppe", "erbsensuppe", "gulaschsuppe", "chili con carne", "chili sin carne"
+            ),
+            microsPer100 = mapOf(
+                VITAMIN_A to 68.0, VITAMIN_B1 to 0.06, VITAMIN_B2 to 0.05, VITAMIN_B3 to 0.85,
+                VITAMIN_B5 to 0.26, VITAMIN_B6 to 0.10, VITAMIN_B9 to 28.0, VITAMIN_C to 7.5,
+                VITAMIN_E to 0.55, VITAMIN_K to 8.5, CALCIUM to 24.0, PHOSPHORUS to 52.0,
+                POTASSIUM to 215.0, SODIUM to 340.0, MAGNESIUM to 18.0, IRON to 0.85,
+                ZINC to 0.42, SELENIUM to 2.5, COPPER to 0.09, MANGANESE to 0.18
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "mayo_dressing",
+            displayName = "Mayonnaise / Salad Dressing",
+            categoryTags = listOf("en:mayonnaises", "en:salad-dressings", "en:remoulades"),
+            keywords = listOf("mayonnaise", "mayo", "remoulade", "salad dressing", "salatdressing", "vinaigrette", "aioli", "senf", "mustard"),
+            microsPer100 = mapOf(
+                VITAMIN_A to 28.0, VITAMIN_B2 to 0.04, VITAMIN_B9 to 6.0, VITAMIN_B12 to 0.14,
+                VITAMIN_D to 0.4, VITAMIN_E to 6.8, VITAMIN_K to 42.0, CALCIUM to 18.0,
+                PHOSPHORUS to 34.0, POTASSIUM to 42.0, SODIUM to 620.0, MAGNESIUM to 6.0,
+                IRON to 0.35, ZINC to 0.22, SELENIUM to 4.5, COPPER to 0.04, MANGANESE to 0.06
             )
         )
     )

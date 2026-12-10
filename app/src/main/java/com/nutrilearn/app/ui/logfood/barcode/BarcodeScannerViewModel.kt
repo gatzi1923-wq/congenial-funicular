@@ -3,6 +3,7 @@ package com.nutrilearn.app.ui.logfood.barcode
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.nutrilearn.app.data.remote.gemini.GeminiVisionParser
 import com.nutrilearn.app.domain.calculator.NutritionCalculator
 import com.nutrilearn.app.domain.model.FoodItem
 import com.nutrilearn.app.domain.model.MealLogEntry
@@ -40,12 +41,24 @@ class BarcodeScannerViewModel(
     private val _loggedMessage = MutableStateFlow<String?>(null)
     val loggedMessage: StateFlow<String?> = _loggedMessage.asStateFlow()
 
+    private val _isAiConfigured = MutableStateFlow(false)
+    val isAiConfigured: StateFlow<Boolean> = _isAiConfigured.asStateFlow()
+
+    private val _isEstimatingWithAi = MutableStateFlow(false)
+    val isEstimatingWithAi: StateFlow<Boolean> = _isEstimatingWithAi.asStateFlow()
+
     val referenceFoods: StateFlow<List<FoodItem>> = foodRepository.observeAllFoods()
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyList()
         )
+
+    init {
+        viewModelScope.launch {
+            _isAiConfigured.value = barcodeRepository.isAiEstimatorConfigured()
+        }
+    }
 
     private var lastDetectedCode: String? = null
     private var lastDetectedAtMs: Long = 0L
@@ -85,6 +98,23 @@ class BarcodeScannerViewModel(
             val enriched = barcodeRepository.enrichBarcodeWithBaseFood(scannedFood, referenceFood)
             _uiState.value = BarcodeScanUiState.ProductFound(enriched, fromCache = true)
             _loggedMessage.value = "Enriched ${enriched.name} using ${referenceFood.name}"
+        }
+    }
+
+    fun estimateWithAi(scannedFood: FoodItem) {
+        if (_isEstimatingWithAi.value) return
+        viewModelScope.launch {
+            _isEstimatingWithAi.value = true
+            barcodeRepository.enrichBarcodeWithAi(scannedFood).fold(
+                onSuccess = { enriched ->
+                    _uiState.value = BarcodeScanUiState.ProductFound(enriched, fromCache = false)
+                    _loggedMessage.value = "Gemini AI estimated ${enriched.nutrientsPer100.micronutrients.size} micronutrients"
+                },
+                onFailure = { error ->
+                    _loggedMessage.value = GeminiVisionParser.formatApiError(error)
+                }
+            )
+            _isEstimatingWithAi.value = false
         }
     }
 

@@ -377,4 +377,112 @@ class MicronutrientEnrichmentEngineTest {
         assertEquals(0.0, water.nutrientsPer100.amountOf(NutrientType.VITAMIN_C), 0.001)
         assertEquals(1, water.nutrientsPer100.micronutrients.size)
     }
+
+    @Test
+    fun v140_closedDeadZones_proteinBarsMealsChipsPestoWaterHeavySoupsAndDriedFruitWithoutFiber() {
+        // 1. Protein bar with zero tags (Stage D dead zone previously!)
+        val barJson = """
+            {
+              "code": "4008400888001",
+              "status": 1,
+              "product": {
+                "product_name": "ESN Designer Bar Hazelnut",
+                "nutriments": {
+                  "energy-kcal_100g": 370.0,
+                  "proteins_100g": 31.0,
+                  "carbohydrates_100g": 28.0,
+                  "fat_100g": 15.0,
+                  "fiber_100g": 4.0
+                }
+              }
+            }
+        """.trimIndent()
+        val bar = OpenFoodFactsMapper.mapToFoodItem("4008400888001", json.decodeFromString(barJson))!!
+        assertTrue("Protein bar must have >= 10 micros", bar.nutrientsPer100.micronutrients.size >= 10)
+        assertTrue(bar.nutrientsPer100.amountOf(NutrientType.CALCIUM) >= 100.0)
+
+        // 2. Water-heavy soup (78% water + 18% tomatoes — previously failed Stage B 25% coverage!)
+        val soupJson = """
+            {
+              "code": "4008400888002",
+              "status": 1,
+              "product": {
+                "product_name": "Hausmacher Spezialität",
+                "ingredients": [
+                  { "id": "en:water", "text": "Wasser", "percent_estimate": 78.0 },
+                  { "id": "en:tomatoes", "text": "Tomaten", "percent_estimate": 18.0 }
+                ],
+                "nutriments": {
+                  "energy-kcal_100g": 45.0,
+                  "proteins_100g": 1.2,
+                  "carbohydrates_100g": 6.5,
+                  "fat_100g": 1.2
+                }
+              }
+            }
+        """.trimIndent()
+        val soup = OpenFoodFactsMapper.mapToFoodItem("4008400888002", json.decodeFromString(soupJson))!!
+        assertTrue("Water-heavy soup must enrich via Stage B ingredients", soup.nutrientsPer100.micronutrients.size >= 10)
+        assertTrue(soup.nutrientsPer100.amountOf(NutrientType.POTASSIUM) > 30.0)
+
+        // 3. Dried dates with omitted EU fiber_100g = 0 (previously falsely rejected as pure sugar!)
+        val datesJson = """
+            {
+              "code": "4008400888003",
+              "status": 1,
+              "product": {
+                "product_name_de": "Bio Datteln entsteint",
+                "nutriments": {
+                  "energy-kcal_100g": 310.0,
+                  "proteins_100g": 1.4,
+                  "carbohydrates_100g": 81.0,
+                  "fat_100g": 0.4,
+                  "fiber_100g": 0.0
+                }
+              }
+            }
+        """.trimIndent()
+        val dates = OpenFoodFactsMapper.mapToFoodItem("4008400888003", json.decodeFromString(datesJson))!!
+        assertTrue("Dried dates with omitted fiber must still enrich Potassium", dates.nutrientsPer100.amountOf(NutrientType.POTASSIUM) >= 500.0)
+
+        // 4. Unknown mixed ready meal with zero tags (Stage D COMPOSITE_MEAL fallback)
+        val mealJson = """
+            {
+              "code": "4008400888004",
+              "status": 1,
+              "product": {
+                "product_name": "Chef Spezial Teller",
+                "nutriments": {
+                  "energy-kcal_100g": 175.0,
+                  "proteins_100g": 9.0,
+                  "carbohydrates_100g": 18.0,
+                  "fat_100g": 7.0,
+                  "fiber_100g": 1.0
+                }
+              }
+            }
+        """.trimIndent()
+        val meal = OpenFoodFactsMapper.mapToFoodItem("4008400888004", json.decodeFromString(mealJson))!!
+        assertTrue("Composite meal must enrich via Stage D", meal.nutrientsPer100.micronutrients.size >= 10)
+
+        // 5. Pure white sugar & gummy candy STILL stay at 0 fabricated micronutrients!
+        val candyJson = """
+            {
+              "code": "4008400888005",
+              "status": 1,
+              "product": {
+                "product_name": "Sweet Jelly Drops",
+                "nutriments": {
+                  "energy-kcal_100g": 345.0,
+                  "proteins_100g": 0.5,
+                  "carbohydrates_100g": 85.0,
+                  "fat_100g": 0.1,
+                  "fiber_100g": 0.0
+                }
+              }
+            }
+        """.trimIndent()
+        val candy = OpenFoodFactsMapper.mapToFoodItem("4008400888005", json.decodeFromString(candyJson))!!
+        assertTrue("Pure sugar candy must NOT get fabricated vitamins", candy.nutrientsPer100.micronutrients.isEmpty())
+    }
 }

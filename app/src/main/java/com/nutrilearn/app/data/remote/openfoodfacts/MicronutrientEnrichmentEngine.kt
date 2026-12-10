@@ -16,7 +16,22 @@ object MicronutrientEnrichmentEngine {
 
     private const val RICH_LABEL_THRESHOLD = 5
     private const val INGREDIENT_MIN_COVERAGE_PERCENT = 25.0
+    private const val WATER_HEAVY_MIN_COVERAGE_PERCENT = 12.0
     private const val MACRO_FALLBACK_SCALE = 0.70
+
+    fun isStaleUnenriched(food: FoodItem): Boolean {
+        if (food.source != com.nutrilearn.app.domain.model.FoodSource.OPEN_FOOD_FACTS) return false
+        if (food.nutrientsPer100.micronutrients.size > 2) return false
+        val note = food.nutrientsPer100.micronutrientNote
+        return note == null ||
+            note == "Minimal natural micronutrients" ||
+            note.startsWith("Label only")
+    }
+
+    fun isNonNutritiveNote(note: String?): Boolean {
+        if (note.isNullOrBlank()) return false
+        return note == "Minimal natural micronutrients" || note == "Label only (beverage / refined)"
+    }
 
     private val hardNonNutritiveCategorySignals = listOf(
         "en:spring-waters",
@@ -208,9 +223,6 @@ object MicronutrientEnrichmentEngine {
         val p2 = pnns2?.lowercase().orEmpty()
         if (p2.contains("alcoholic")) return true
         if (hardNonNutritiveKeywords.any { kw -> containsWordOrPhrase(text, kw) }) return true
-
-        // Pure sugar / candy signature
-        if (macros.carbsG >= 80.0 && macros.proteinG < 1.5 && macros.fiberG < 1.0 && macros.fatG < 2.0) return true
         return false
     }
 
@@ -229,6 +241,10 @@ object MicronutrientEnrichmentEngine {
         }
         // Unknown zero/ultra-low-cal liquid (e.g., plain/flavored water, zero-cal soda)
         if (unit == "ml" && macros.kcal <= 8.0 && macros.proteinG < 0.5 && macros.fatG < 0.5) {
+            return true
+        }
+        // Pure refined sugar / hard candy signature (checked AFTER Stage A & B so dried fruit/honey/rice cakes with omitted fiber still match!)
+        if (macros.carbsG >= 80.0 && macros.proteinG < 1.5 && macros.fiberG < 1.0 && macros.fatG < 2.0) {
             return true
         }
         return false
@@ -268,10 +284,18 @@ object MicronutrientEnrichmentEngine {
         val blended = mutableMapOf<NutrientType, Double>()
         val matchedNames = mutableListOf<String>()
         var coveredPercent = 0.0
+        var waterPercent = 0.0
 
         for (ing in ingredients) {
             val pct = ing.percentEstimate ?: continue
             if (pct <= 1.0) continue
+
+            val idLower = ing.id?.lowercase().orEmpty()
+            val textLower = ing.text?.lowercase()?.trim().orEmpty()
+            if (idLower == "en:water" || textLower == "water" || textLower == "wasser" || textLower == "trinkwasser") {
+                waterPercent += pct
+                continue
+            }
 
             val ingTags = ing.id?.lowercase()?.let { setOf(it) } ?: emptySet()
             val ingText = listOfNotNull(
@@ -290,7 +314,8 @@ object MicronutrientEnrichmentEngine {
             }
         }
 
-        if (coveredPercent < INGREDIENT_MIN_COVERAGE_PERCENT || blended.isEmpty()) {
+        val minRequired = if (waterPercent >= 20.0) WATER_HEAVY_MIN_COVERAGE_PERCENT else INGREDIENT_MIN_COVERAGE_PERCENT
+        if (coveredPercent < minRequired || blended.isEmpty()) {
             return null
         }
 
@@ -344,6 +369,18 @@ object MicronutrientEnrichmentEngine {
                 GenericFoodGroup.VEGETABLES
             blob.contains("fruit") || blob.contains("obst") || blob.contains("juice") || blob.contains("saft") || blob.contains("smoothie") ->
                 GenericFoodGroup.FRUITS
+            blob.contains("protein-bar") || blob.contains("proteinriegel") || blob.contains("eiweißriegel") || blob.contains("high-protein") ->
+                GenericFoodGroup.PROTEIN_BAR_SNACK
+            blob.contains("sauce") || blob.contains("soße") || blob.contains("sosse") || blob.contains("pesto") || blob.contains("spread") || blob.contains("aufstrich") || blob.contains("dip") || blob.contains("dressing") || blob.contains("condiment") ->
+                GenericFoodGroup.SAUCES_SPREADS_DIPS
+            blob.contains("pizza") || blob.contains("meals") || blob.contains("prepared") || blob.contains("fertiggericht") || blob.contains("sandwich") || blob.contains("wrap") || blob.contains("lasagn") || blob.contains("maultasch") || blob.contains("spätzle") || blob.contains("knödel") || blob.contains("eintopf") ->
+                GenericFoodGroup.COMPOSITE_MEAL
+            blob.contains("crisps") || blob.contains("chips") || blob.contains("cracker") || blob.contains("pretzel") || blob.contains("brezel") || blob.contains("popcorn") || blob.contains("salty-snacks") || blob.contains("knabber") ->
+                GenericFoodGroup.SAVORY_SNACKS
+            blob.contains("ice-cream") || blob.contains("pudding") || blob.contains("dessert") || blob.contains("milchreis") || blob.contains("cake") || blob.contains("kuchen") || blob.contains("pastry") || blob.contains("gebäck") ->
+                GenericFoodGroup.DESSERTS_ICE_CREAM
+            blob.contains("dried-fruit") || blob.contains("trockenobst") || blob.contains("jam") || blob.contains("marmelade") || blob.contains("konfitüre") || blob.contains("honey") || blob.contains("honig") ->
+                GenericFoodGroup.DRIED_FRUIT_JAM
             blob.contains("chocolate") || blob.contains("cocoa") || blob.contains("biscuit") || blob.contains("bakery") || blob.contains("keks") || blob.contains("riegel") ->
                 GenericFoodGroup.COCOA_BAKERY
             else -> null
@@ -366,21 +403,36 @@ object MicronutrientEnrichmentEngine {
             // High-protein, low-carb animal/dairy solid (cheese vs meat by fat/sodium/protein)
             macros.proteinG >= 18.0 && macros.carbsG < 6.0 && macros.fiberG < 1.5 ->
                 if (macros.fatG >= 22.0) GenericFoodGroup.CHEESE else GenericFoodGroup.MEAT_POULTRY
+            // High-protein mixed bar / protein snack / protein pudding
+            macros.proteinG >= 15.0 && macros.carbsG >= 6.0 ->
+                GenericFoodGroup.PROTEIN_BAR_SNACK
             // High-fiber whole grain / cereal / muesli
             macros.carbsG >= 38.0 && macros.fiberG >= 5.0 && macros.proteinG >= 7.0 ->
                 GenericFoodGroup.WHOLE_GRAINS_BREAD
             // Legume-like balanced protein + fiber
             macros.proteinG >= 6.0 && macros.carbsG >= 12.0 && macros.fiberG >= 4.5 && macros.fatG < 6.0 ->
                 GenericFoodGroup.LEGUMES
+            // Savory chips / crackers / crunchy snacks
+            unit != "ml" && macros.carbsG >= 40.0 && macros.fatG >= 14.0 ->
+                GenericFoodGroup.SAVORY_SNACKS
             // Liquid dairy / milk-like beverage
             unit == "ml" && macros.proteinG >= 2.5 && macros.carbsG in 2.5..8.0 && macros.fatG <= 5.0 ->
                 GenericFoodGroup.DAIRY_YOGURT
+            // Mixed prepared meal / pizza / wrap / hearty savory dish
+            unit != "ml" && macros.kcal >= 90.0 && macros.proteinG >= 5.0 && macros.carbsG >= 8.0 && macros.fatG >= 2.0 ->
+                GenericFoodGroup.COMPOSITE_MEAL
+            // Dairy dessert / pudding / sweet bakery
+            macros.kcal in 70.0..230.0 && macros.proteinG >= 2.0 && macros.fatG >= 1.5 && macros.carbsG >= 8.0 ->
+                GenericFoodGroup.DESSERTS_ICE_CREAM
             // Produce / fresh fruit-veg solid
             unit != "ml" && macros.kcal in 15.0..95.0 && macros.proteinG < 5.0 && macros.fatG < 3.0 && macros.fiberG >= 1.5 ->
                 GenericFoodGroup.VEGETABLES
             // Refined grain / pasta / bread
             macros.carbsG >= 45.0 && macros.proteinG >= 6.0 && macros.fatG < 12.0 ->
                 GenericFoodGroup.REFINED_GRAINS_PASTA
+            // Savory sauce / spread / soup / vegetable condiment fallback
+            unit != "ml" && macros.kcal in 35.0..380.0 && (macros.fatG >= 4.0 || (macros.carbsG >= 6.0 && macros.proteinG >= 1.0)) ->
+                GenericFoodGroup.SAUCES_SPREADS_DIPS
             else -> null
         }
     }
