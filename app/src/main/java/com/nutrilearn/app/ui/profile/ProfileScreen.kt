@@ -567,14 +567,14 @@ fun ProfileScreen(
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = tr("Show Energy Balance card on Today", "Energiebilanz-Karte auf Heute anzeigen"),
+                                                text = tr("Expand Energy Balance card by default", "Energiebilanz-Karte ausgeklappt anzeigen"),
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 fontWeight = FontWeight.Medium
                                             )
                                             Text(
                                                 text = tr(
-                                                    "Off = cleaner Today screen while meal sync stays active",
-                                                    "Aus = aufgeräumter Heute-Bildschirm bei aktiver Synchronisierung"
+                                                    "Off = starts folded as a slim bar on Today (tap to unfold)",
+                                                    "Aus = startet kompakt eingeklappt auf Heute (zum Aufklappen tippen)"
                                                 ),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant

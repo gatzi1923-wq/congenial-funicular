@@ -386,13 +386,13 @@ class ProfileViewModel(
             userPreferencesRepository.updateShowHealthCardOnToday(show)
             snackbar.value = if (show) {
                 lang.t(
-                    "Energy Balance card is now shown on Today.",
-                    "Energiebilanz-Karte wird auf Heute angezeigt."
+                    "Energy Balance card will appear expanded on Today.",
+                    "Energiebilanz-Karte wird auf Heute ausgeklappt angezeigt."
                 )
             } else {
                 lang.t(
-                    "Energy Balance card hidden on Today (sync still runs in background).",
-                    "Energiebilanz-Karte ausgeblendet (Synchronisierung läuft im Hintergrund weiter)."
+                    "Energy Balance card will start folded on Today (tap to unfold anytime).",
+                    "Energiebilanz-Karte startet eingeklappt auf Heute (jederzeit per Tipp aufklappbar)."
                 )
             }
         }

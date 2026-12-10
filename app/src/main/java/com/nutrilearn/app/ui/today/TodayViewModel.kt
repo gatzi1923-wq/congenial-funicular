@@ -251,13 +251,10 @@ class TodayViewModel(
         }
     }
 
-    fun hideHealthCardOnToday() {
+    fun toggleHealthCardExpanded() {
         viewModelScope.launch {
-            userPreferencesRepository.updateShowHealthCardOnToday(false)
-            snackbarMessage.value = currentLanguage.t(
-                "Health card hidden — re-enable anytime in Profile → Health Connect",
-                "Health-Karte ausgeblendet – jederzeit in Profil → Health Connect wieder einblendbar"
-            )
+            val next = !uiState.value.showHealthCardOnToday
+            userPreferencesRepository.updateShowHealthCardOnToday(next)
         }
     }
 
