@@ -1,5 +1,8 @@
 package com.nutrilearn.app.domain.model
 
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.math.max
 
 enum class HealthConnectAvailability {
@@ -139,4 +142,60 @@ object HealthBalanceCalculator {
 
     fun healthConnectClientRecordId(entry: MealLogEntry): String =
         "nutrilearn_meal_${entry.epochDay}_${entry.loggedAtMillis}"
+
+    /**
+     * Computes the exact [start, end] query window for Health Connect aggregation.
+     * - Past days: full 24h [00:00, next day 00:00).
+     * - Today: [00:00, now] so Health Connect NEVER includes future projected BMR for the rest of the day!
+     * - Future days: returns null (skip querying).
+     */
+    fun dayTimeWindow(
+        epochDay: Long,
+        now: Instant = Instant.now(),
+        zone: ZoneId = ZoneId.systemDefault()
+    ): Pair<Instant, Instant>? {
+        val date = LocalDate.ofEpochDay(epochDay)
+        val today = LocalDate.ofInstant(now, zone)
+        if (date.isAfter(today)) return null
+
+        val start = date.atStartOfDay(zone).toInstant()
+        val fullEnd = date.plusDays(1).atStartOfDay(zone).toInstant()
+        val end = if (date.isEqual(today)) {
+            if (now.isAfter(start)) minOf(fullEnd, now) else start.plusSeconds(1)
+        } else {
+            fullEnd
+        }
+        return start to end
+    }
+
+    private val PREFERRED_CALORIE_ORIGINS = listOf(
+        "com.google.android.apps.fitness", // Google Fit
+        "com.sec.android.app.shealth", // Samsung Health
+        "com.xiaomi.wearable", // Mi Fitness
+        "com.mi.health", // Mi Health / Mi Fitness legacy
+        "com.xiaomi.hm.health", // Zepp Life
+        "com.huami.watch.hmwatchmanager", // Zepp
+        "com.garmin.android.apps.connectmobile", // Garmin Connect
+        "com.fitbit.FitbitMobile", // Fitbit
+        "com.strava" // Strava
+    )
+
+    /**
+     * Prevents multi-app double-counting when e.g. both Google Fit and Mi Fitness write
+     * TotalCaloriesBurned (or ActiveCaloriesBurned) records into Health Connect.
+     * Selects one authoritative origin instead of summing overlapping estimates.
+     */
+    fun selectAuthoritativeCalories(
+        combinedKcal: Double?,
+        perOriginKcal: Map<String, Double>
+    ): Double? {
+        val positive = perOriginKcal.filterValues { it > 0.0 }
+        if (positive.isEmpty()) return combinedKcal
+        if (positive.size == 1) return positive.values.first()
+
+        for (pkg in PREFERRED_CALORIE_ORIGINS) {
+            positive[pkg]?.let { return it }
+        }
+        return positive.entries.minByOrNull { it.key }?.value ?: combinedKcal
+    }
 }

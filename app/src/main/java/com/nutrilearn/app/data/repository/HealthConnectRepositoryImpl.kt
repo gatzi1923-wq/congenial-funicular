@@ -112,10 +112,12 @@ class HealthConnectRepositoryImpl(
         val client = getClientOrNull() ?: return@withContext null
 
         val zone = ZoneId.systemDefault()
-        val date = LocalDate.ofEpochDay(epochDay)
-        val start = date.atStartOfDay(zone).toInstant()
-        val end = date.plusDays(1).atStartOfDay(zone).toInstant()
-        val range = TimeRangeFilter.between(start, end)
+        val window = HealthBalanceCalculator.dayTimeWindow(
+            epochDay = epochDay,
+            now = Instant.now(),
+            zone = zone
+        ) ?: return@withContext DailyHealthActivity(epochDay = epochDay)
+        val range = TimeRangeFilter.between(window.first, window.second)
 
         _connectionState.update { it.copy(isSyncing = true, errorMessage = null) }
 
@@ -128,7 +130,28 @@ class HealthConnectRepositoryImpl(
                             timeRangeFilter = range
                         )
                     )
-                    res[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories
+                    val combined = res[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories
+                    if (res.dataOrigins.size > 1) {
+                        val perOrigin = buildMap {
+                            for (origin in res.dataOrigins) {
+                                val originVal = runCatching {
+                                    client.aggregate(
+                                        AggregateRequest(
+                                            metrics = setOf(TotalCaloriesBurnedRecord.ENERGY_TOTAL),
+                                            timeRangeFilter = range,
+                                            dataOriginFilter = setOf(origin)
+                                        )
+                                    )[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories
+                                }.getOrNull()
+                                if (originVal != null && originVal > 0.0) {
+                                    put(origin.packageName, originVal)
+                                }
+                            }
+                        }
+                        HealthBalanceCalculator.selectAuthoritativeCalories(combined, perOrigin)
+                    } else {
+                        combined
+                    }
                 }.getOrNull()
             } else null
 
@@ -140,7 +163,28 @@ class HealthConnectRepositoryImpl(
                             timeRangeFilter = range
                         )
                     )
-                    res[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
+                    val combined = res[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
+                    if (res.dataOrigins.size > 1) {
+                        val perOrigin = buildMap {
+                            for (origin in res.dataOrigins) {
+                                val originVal = runCatching {
+                                    client.aggregate(
+                                        AggregateRequest(
+                                            metrics = setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL),
+                                            timeRangeFilter = range,
+                                            dataOriginFilter = setOf(origin)
+                                        )
+                                    )[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
+                                }.getOrNull()
+                                if (originVal != null && originVal > 0.0) {
+                                    put(origin.packageName, originVal)
+                                }
+                            }
+                        }
+                        HealthBalanceCalculator.selectAuthoritativeCalories(combined, perOrigin)
+                    } else {
+                        combined
+                    }
                 }.getOrNull()
             } else null
 

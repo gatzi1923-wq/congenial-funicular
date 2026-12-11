@@ -9,8 +9,13 @@ import com.nutrilearn.app.domain.model.NutrientProfile
 import com.nutrilearn.app.domain.model.NutritionGoal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 class HealthConnectCalculatorTest {
 
@@ -98,5 +103,47 @@ class HealthConnectCalculatorTest {
             nutrients = NutrientProfile(kcal = 290.0)
         )
         assertEquals("nutrilearn_meal_20100_1700000123456", HealthBalanceCalculator.healthConnectClientRecordId(meal))
+    }
+
+    @Test
+    fun dayTimeWindow_clampsTodayToNowAndUsesFullDayForPastDates() {
+        val zone = ZoneId.of("Europe/Berlin")
+        val nowAt0948 = ZonedDateTime.of(2026, 12, 11, 9, 48, 0, 0, zone).toInstant()
+        val todayEpoch = LocalDate.of(2026, 12, 11).toEpochDay()
+        val yesterdayEpoch = LocalDate.of(2026, 12, 10).toEpochDay()
+        val tomorrowEpoch = LocalDate.of(2026, 12, 12).toEpochDay()
+
+        val todayWindow = HealthBalanceCalculator.dayTimeWindow(todayEpoch, now = nowAt0948, zone = zone)
+        assertNotNull(todayWindow)
+        assertEquals(ZonedDateTime.of(2026, 12, 11, 0, 0, 0, 0, zone).toInstant(), todayWindow!!.first)
+        assertEquals(nowAt0948, todayWindow.second)
+
+        val yesterdayWindow = HealthBalanceCalculator.dayTimeWindow(yesterdayEpoch, now = nowAt0948, zone = zone)
+        assertNotNull(yesterdayWindow)
+        assertEquals(ZonedDateTime.of(2026, 12, 10, 0, 0, 0, 0, zone).toInstant(), yesterdayWindow!!.first)
+        assertEquals(ZonedDateTime.of(2026, 12, 11, 0, 0, 0, 0, zone).toInstant(), yesterdayWindow.second)
+
+        val tomorrowWindow = HealthBalanceCalculator.dayTimeWindow(tomorrowEpoch, now = nowAt0948, zone = zone)
+        assertNull(tomorrowWindow)
+    }
+
+    @Test
+    fun selectAuthoritativeCalories_preventsMultiAppDoubleCounting() {
+        // Both Google Fit (905 kcal) and Mi Fitness (1037 kcal) wrote TotalCaloriesBurned -> combined was 1942!
+        val deduplicated = HealthBalanceCalculator.selectAuthoritativeCalories(
+            combinedKcal = 1942.0,
+            perOriginKcal = mapOf(
+                "com.xiaomi.wearable" to 1037.0,
+                "com.google.android.apps.fitness" to 905.0
+            )
+        )
+        assertEquals(905.0, deduplicated ?: 0.0, 0.01)
+
+        // Single source (Mi Fitness only) passes through untouched
+        val singleOrigin = HealthBalanceCalculator.selectAuthoritativeCalories(
+            combinedKcal = 905.0,
+            perOriginKcal = mapOf("com.xiaomi.wearable" to 905.0)
+        )
+        assertEquals(905.0, singleOrigin ?: 0.0, 0.01)
     }
 }
