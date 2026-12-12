@@ -71,6 +71,7 @@ class GeminiMicroEstimator(
 
         private const val SYSTEM_PROMPT = """You are a clinical nutritionist using USDA and German BLS food composition databases.
 Given a packaged food or drink's name, brand, macros per 100g/100ml, and optional ingredients, estimate realistic micronutrients per 100g/100ml in valid JSON matching the schema.
+For vitamin_k_mcg, always include BOTH Vitamin K1 (phylloquinone in plant foods/oils) AND Vitamin K2 (menaquinones MK-4 through MK-10 in eggs, aged/soft cheeses, butter, dark poultry, meat, liver, natto, fermented dairy/sauerkraut, or K2-fortified products).
 Return an empty micronutrients_per_100 object ONLY if the product genuinely contains negligible micronutrients (such as pure white sugar, plain water, diet soda, or cola).
 Never invent absurdly high values; stay realistic for a 100g/100ml serving. Do not include markdown fences or prose."""
 
@@ -112,9 +113,11 @@ Never invent absurdly high values; stay realistic for a 100g/100ml serving. Do n
             dto.micronutrientsPer100.forEach { (key, value) ->
                 val type = NutrientType.fromAlias(key)
                 if (type != null && value.isFinite() && value > 0.0) {
-                    // Sanity clamp: never accept > 15x male RDA per 100g from an estimate
+                    // Sanity clamp: never accept > 15x male RDA per 100g from an estimate.
+                    // Sum aliases that map to the same NutrientType (e.g. vitamin_k1_mcg + vitamin_k2_mcg).
                     val maxSane = type.defaultMaleRda * 15.0
-                    result[type] = value.coerceAtMost(maxSane)
+                    val combined = (result[type] ?: 0.0) + value
+                    result[type] = combined.coerceAtMost(maxSane)
                 }
             }
             return result

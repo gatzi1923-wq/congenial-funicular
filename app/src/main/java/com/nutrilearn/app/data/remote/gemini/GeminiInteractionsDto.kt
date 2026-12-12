@@ -170,6 +170,7 @@ Inspect the meal photo carefully and return ONLY valid JSON matching the schema.
 If the user provides an optional description or context note (e.g., naming a soup, stew, smoothie, sauce, milk type, or cooking oil), treat it as authoritative guidance for identifying visually ambiguous or blended ingredients while still estimating realistic portion sizes from the photo.
 Break the meal down into individual recognizable ingredients with realistic cooked or raw gram estimates, confidence scores (0.0 to 1.0), macros (kcal, protein_g, carbs_g, fat_g, fiber_g), and key_micronutrients using canonical keys such as:
 vitamin_a_mcg, vitamin_b1_mg, vitamin_b2_mg, vitamin_b3_mg, vitamin_b5_mg, vitamin_b6_mg, vitamin_b7_mcg, vitamin_b9_mcg, vitamin_b12_mcg, vitamin_c_mg, vitamin_d_mcg, vitamin_e_mg, vitamin_k_mcg, calcium_mg, phosphorus_mg, potassium_mg, sodium_mg, magnesium_mg, iron_mg, zinc_mg, iodine_mcg, selenium_mcg, copper_mg, manganese_mg.
+For vitamin_k_mcg, always include BOTH Vitamin K1 (phylloquinone in leafy greens, vegetables, and plant oils) AND Vitamin K2 (menaquinones MK-4 through MK-10 in eggs, aged/soft cheeses, butter, dark poultry, beef, pork, liver, natto, and fermented dairy/sauerkraut).
 Do not wrap the JSON in markdown fences or include prose."""
 
     const val TEXT_ONLY_SYSTEM_PROMPT = """You are a clinical nutritionist and dietary intake analyst.
@@ -178,6 +179,7 @@ Parse conversational or voice-dictated descriptions gracefully (ignoring filler 
 Honor any explicit quantities or weights (e.g. "250g", "2 eggs", "300 ml"). When quantities are qualitative or omitted (e.g. "a bowl", "a handful", "a slice", "a large latte"), infer realistic standard adult serving weights in grams.
 Break composite meals (e.g., lentil soup, chicken curry with rice, pasta bolognese, smoothies, Döner Kebab) into recognizable individual ingredients or logical components with realistic cooked/prepared gram estimates, confidence scores (0.0 to 1.0), macros (kcal, protein_g, carbs_g, fat_g, fiber_g), and key_micronutrients (5-8+ relevant micronutrients per item) using canonical keys such as:
 vitamin_a_mcg, vitamin_b1_mg, vitamin_b2_mg, vitamin_b3_mg, vitamin_b5_mg, vitamin_b6_mg, vitamin_b7_mcg, vitamin_b9_mcg, vitamin_b12_mcg, vitamin_c_mg, vitamin_d_mcg, vitamin_e_mg, vitamin_k_mcg, calcium_mg, phosphorus_mg, potassium_mg, sodium_mg, magnesium_mg, iron_mg, zinc_mg, iodine_mcg, selenium_mcg, copper_mg, manganese_mg.
+For vitamin_k_mcg, always include BOTH Vitamin K1 (phylloquinone in leafy greens, vegetables, and plant oils) AND Vitamin K2 (menaquinones MK-4 through MK-10 in eggs, aged/soft cheeses, butter, dark poultry, beef, pork, liver, natto, and fermented dairy/sauerkraut).
 Do not wrap the JSON in markdown fences or include prose."""
 
     fun buildUserPrompt(language: AppLanguage, userContext: String = ""): String {

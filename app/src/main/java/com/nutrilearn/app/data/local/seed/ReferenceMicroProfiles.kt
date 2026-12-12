@@ -20,7 +20,7 @@ enum class GenericFoodGroup(
         microsPer100 = mapOf(
             VITAMIN_A to 28.0, VITAMIN_B1 to 0.04, VITAMIN_B2 to 0.18, VITAMIN_B3 to 0.12,
             VITAMIN_B5 to 0.38, VITAMIN_B6 to 0.05, VITAMIN_B7 to 3.0, VITAMIN_B9 to 8.0,
-            VITAMIN_B12 to 0.45, VITAMIN_D to 0.2, VITAMIN_E to 0.05, VITAMIN_K to 0.2,
+            VITAMIN_B12 to 0.45, VITAMIN_D to 0.2, VITAMIN_E to 0.05, VITAMIN_K to 1.5,
             CALCIUM to 118.0, PHOSPHORUS to 110.0, POTASSIUM to 145.0, SODIUM to 45.0,
             MAGNESIUM to 11.0, IRON to 0.05, ZINC to 0.50, IODINE to 28.0, SELENIUM to 6.0,
             COPPER to 0.02, MANGANESE to 0.01
@@ -31,7 +31,7 @@ enum class GenericFoodGroup(
         microsPer100 = mapOf(
             VITAMIN_A to 210.0, VITAMIN_B1 to 0.03, VITAMIN_B2 to 0.32, VITAMIN_B3 to 0.10,
             VITAMIN_B5 to 0.35, VITAMIN_B6 to 0.07, VITAMIN_B7 to 3.0, VITAMIN_B9 to 15.0,
-            VITAMIN_B12 to 1.10, VITAMIN_D to 0.4, VITAMIN_E to 0.45, VITAMIN_K to 2.5,
+            VITAMIN_B12 to 1.10, VITAMIN_D to 0.4, VITAMIN_E to 0.45, VITAMIN_K to 32.0,
             CALCIUM to 580.0, PHOSPHORUS to 430.0, POTASSIUM to 95.0, SODIUM to 550.0,
             MAGNESIUM to 24.0, IRON to 0.40, ZINC to 2.80, IODINE to 35.0, SELENIUM to 15.0,
             COPPER to 0.04, MANGANESE to 0.02
@@ -42,7 +42,7 @@ enum class GenericFoodGroup(
         microsPer100 = mapOf(
             VITAMIN_A to 12.0, VITAMIN_B1 to 0.20, VITAMIN_B2 to 0.18, VITAMIN_B3 to 8.0,
             VITAMIN_B5 to 0.90, VITAMIN_B6 to 0.50, VITAMIN_B7 to 5.0, VITAMIN_B9 to 6.0,
-            VITAMIN_B12 to 1.20, VITAMIN_D to 0.2, VITAMIN_E to 0.32, VITAMIN_K to 1.2,
+            VITAMIN_B12 to 1.20, VITAMIN_D to 0.2, VITAMIN_E to 0.32, VITAMIN_K to 9.0,
             CALCIUM to 14.0, PHOSPHORUS to 215.0, POTASSIUM to 310.0, SODIUM to 68.0,
             MAGNESIUM to 25.0, IRON to 1.60, ZINC to 2.80, IODINE to 6.0, SELENIUM to 28.0,
             COPPER to 0.08, MANGANESE to 0.02
@@ -500,7 +500,7 @@ object ReferenceMicroProfiles {
             microsPer100 = mapOf(
                 VITAMIN_A to 18.0, VITAMIN_B1 to 0.04, VITAMIN_B2 to 0.28, VITAMIN_B3 to 0.15,
                 VITAMIN_B5 to 0.45, VITAMIN_B6 to 0.06, VITAMIN_B7 to 4.0, VITAMIN_B9 to 16.0,
-                VITAMIN_B12 to 0.80, VITAMIN_D to 0.05, VITAMIN_E to 0.04,
+                VITAMIN_B12 to 0.80, VITAMIN_D to 0.05, VITAMIN_E to 0.04, VITAMIN_K to 2.5,
                 CALCIUM to 110.0, PHOSPHORUS to 165.0, POTASSIUM to 125.0, SODIUM to 38.0,
                 MAGNESIUM to 11.0, IRON to 0.15, ZINC to 0.55, IODINE to 24.0, SELENIUM to 9.5,
                 COPPER to 0.02, MANGANESE to 0.01
@@ -514,7 +514,7 @@ object ReferenceMicroProfiles {
             microsPer100 = mapOf(
                 VITAMIN_A to 179.0, VITAMIN_B1 to 0.03, VITAMIN_B2 to 0.28, VITAMIN_B3 to 0.10,
                 VITAMIN_B5 to 0.14, VITAMIN_B6 to 0.04, VITAMIN_B7 to 2.5, VITAMIN_B9 to 7.0,
-                VITAMIN_B12 to 2.28, VITAMIN_D to 0.4, VITAMIN_E to 0.19, VITAMIN_K to 2.3,
+                VITAMIN_B12 to 2.28, VITAMIN_D to 0.4, VITAMIN_E to 0.19, VITAMIN_K to 10.0,
                 CALCIUM to 505.0, PHOSPHORUS to 354.0, POTASSIUM to 76.0, SODIUM to 486.0,
                 MAGNESIUM to 20.0, IRON to 0.44, ZINC to 2.92, IODINE to 30.0, SELENIUM to 17.0,
                 COPPER to 0.02, MANGANESE to 0.03
@@ -528,7 +528,7 @@ object ReferenceMicroProfiles {
             microsPer100 = mapOf(
                 VITAMIN_A to 280.0, VITAMIN_B1 to 0.02, VITAMIN_B2 to 0.19, VITAMIN_B3 to 0.14,
                 VITAMIN_B5 to 0.52, VITAMIN_B6 to 0.05, VITAMIN_B7 to 2.0, VITAMIN_B9 to 11.0,
-                VITAMIN_B12 to 0.42, VITAMIN_D to 0.4, VITAMIN_E to 0.65, VITAMIN_K to 2.5,
+                VITAMIN_B12 to 0.42, VITAMIN_D to 0.4, VITAMIN_E to 0.65, VITAMIN_K to 10.0,
                 CALCIUM to 98.0, PHOSPHORUS to 106.0, POTASSIUM to 138.0, SODIUM to 321.0,
                 MAGNESIUM to 9.0, IRON to 0.38, ZINC to 0.51, IODINE to 22.0, SELENIUM to 8.6,
                 COPPER to 0.02, MANGANESE to 0.01
@@ -541,7 +541,7 @@ object ReferenceMicroProfiles {
             keywords = listOf("butter", "süßrahmbutter", "suessrahmbutter", "markenbutter", "kerrygold", "ghee"),
             microsPer100 = mapOf(
                 VITAMIN_A to 684.0, VITAMIN_B2 to 0.03, VITAMIN_B12 to 0.17,
-                VITAMIN_D to 1.5, VITAMIN_E to 2.32, VITAMIN_K to 7.0,
+                VITAMIN_D to 1.5, VITAMIN_E to 2.32, VITAMIN_K to 21.0,
                 CALCIUM to 24.0, PHOSPHORUS to 24.0, POTASSIUM to 24.0, SODIUM to 11.0,
                 MAGNESIUM to 2.0, ZINC to 0.09, IODINE to 15.0, SELENIUM to 1.0
             )
@@ -554,7 +554,7 @@ object ReferenceMicroProfiles {
             microsPer100 = mapOf(
                 VITAMIN_A to 19.0, VITAMIN_B1 to 0.04, VITAMIN_B2 to 0.17, VITAMIN_B3 to 0.08,
                 VITAMIN_B5 to 0.35, VITAMIN_B6 to 0.05, VITAMIN_B7 to 2.5, VITAMIN_B9 to 8.0,
-                VITAMIN_B12 to 0.35, VITAMIN_D to 0.1, VITAMIN_E to 0.04,
+                VITAMIN_B12 to 0.35, VITAMIN_D to 0.1, VITAMIN_E to 0.04, VITAMIN_K to 2.5,
                 CALCIUM to 116.0, PHOSPHORUS to 92.0, POTASSIUM to 151.0, SODIUM to 50.0,
                 MAGNESIUM to 11.0, IRON to 0.05, ZINC to 0.42, IODINE to 26.0, SELENIUM to 3.0
             )
@@ -673,7 +673,7 @@ object ReferenceMicroProfiles {
             microsPer100 = mapOf(
                 VITAMIN_A to 2.0, VITAMIN_B1 to 0.72, VITAMIN_B2 to 0.24, VITAMIN_B3 to 5.8,
                 VITAMIN_B5 to 0.75, VITAMIN_B6 to 0.52, VITAMIN_B7 to 4.0, VITAMIN_B9 to 4.0,
-                VITAMIN_B12 to 0.70, VITAMIN_D to 0.8, VITAMIN_E to 0.26,
+                VITAMIN_B12 to 0.70, VITAMIN_D to 0.8, VITAMIN_E to 0.26, VITAMIN_K to 9.0,
                 CALCIUM to 15.0, PHOSPHORUS to 220.0, POTASSIUM to 360.0, SODIUM to 62.0,
                 MAGNESIUM to 25.0, IRON to 1.00, ZINC to 2.35, IODINE to 5.0, SELENIUM to 36.0,
                 COPPER to 0.08, MANGANESE to 0.01
@@ -687,7 +687,7 @@ object ReferenceMicroProfiles {
             microsPer100 = mapOf(
                 VITAMIN_A to 5.0, VITAMIN_B1 to 0.06, VITAMIN_B2 to 0.14, VITAMIN_B3 to 9.6,
                 VITAMIN_B5 to 0.85, VITAMIN_B6 to 0.55, VITAMIN_B7 to 5.0, VITAMIN_B9 to 8.0,
-                VITAMIN_B12 to 0.90, VITAMIN_D to 0.2, VITAMIN_E to 0.18,
+                VITAMIN_B12 to 0.90, VITAMIN_D to 0.2, VITAMIN_E to 0.18, VITAMIN_K to 4.5,
                 CALCIUM to 14.0, PHOSPHORUS to 215.0, POTASSIUM to 290.0, SODIUM to 65.0,
                 MAGNESIUM to 28.0, IRON to 1.15, ZINC to 1.85, IODINE to 6.0, SELENIUM to 30.0,
                 COPPER to 0.07, MANGANESE to 0.02
@@ -1000,7 +1000,7 @@ object ReferenceMicroProfiles {
             microsPer100 = mapOf(
                 VITAMIN_A to 64.0, VITAMIN_B1 to 0.22, VITAMIN_B2 to 0.19, VITAMIN_B3 to 2.6,
                 VITAMIN_B5 to 0.40, VITAMIN_B6 to 0.09, VITAMIN_B9 to 42.0, VITAMIN_B12 to 0.38,
-                VITAMIN_C to 2.5, VITAMIN_E to 0.90, VITAMIN_K to 4.5, CALCIUM to 172.0,
+                VITAMIN_C to 2.5, VITAMIN_E to 0.90, VITAMIN_K to 9.0, CALCIUM to 172.0,
                 PHOSPHORUS to 185.0, POTASSIUM to 175.0, SODIUM to 540.0, MAGNESIUM to 24.0,
                 IRON to 1.85, ZINC to 1.25, IODINE to 14.0, SELENIUM to 18.0, COPPER to 0.11, MANGANESE to 0.34
             )
@@ -1164,6 +1164,19 @@ object ReferenceMicroProfiles {
                 VITAMIN_D to 0.4, VITAMIN_E to 6.8, VITAMIN_K to 42.0, CALCIUM to 18.0,
                 PHOSPHORUS to 34.0, POTASSIUM to 42.0, SODIUM to 620.0, MAGNESIUM to 6.0,
                 IRON to 0.35, ZINC to 0.22, SELENIUM to 4.5, COPPER to 0.04, MANGANESE to 0.06
+            )
+        ),
+        ReferenceMicroProfile(
+            id = "natto",
+            displayName = "Natto (Fermented Soybeans)",
+            categoryTags = listOf("en:natto", "en:fermented-soybeans"),
+            keywords = listOf("natto", "fermented soybeans", "fermentierte sojabohnen"),
+            microsPer100 = mapOf(
+                VITAMIN_B1 to 0.16, VITAMIN_B2 to 0.19, VITAMIN_B3 to 0.0, VITAMIN_B5 to 0.22,
+                VITAMIN_B6 to 0.13, VITAMIN_B9 to 8.0, VITAMIN_C to 13.0, VITAMIN_E to 0.01,
+                VITAMIN_K to 950.0, CALCIUM to 217.0, PHOSPHORUS to 174.0, POTASSIUM to 729.0,
+                SODIUM to 7.0, MAGNESIUM to 115.0, IRON to 8.6, ZINC to 3.03,
+                SELENIUM to 8.8, COPPER to 0.67, MANGANESE to 1.53
             )
         )
     )

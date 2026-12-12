@@ -64,7 +64,8 @@ Rules:
 2. Each meal must be a cohesive, delicious meal appropriate for the requested meal slot.
 3. For every PROTECTED / AVOIDED micronutrient, keep the total meal contribution <= 12% of its daily RDA (choose naturally low alternatives; e.g. no liver/sweet potato/carrots/spinach if Vitamin A is avoided; no added salt/cheese/cured meats/sauerkraut if Sodium is avoided; no Brazil nuts/tuna if Selenium is avoided; no red meat/liver if Iron is avoided).
 4. Use realistic USDA nutrition values for the exact gram weight of each ingredient, and use canonical key_micronutrients names:
-vitamin_a_mcg, vitamin_b1_mg, vitamin_b2_mg, vitamin_b3_mg, vitamin_b5_mg, vitamin_b6_mg, vitamin_b7_mcg, vitamin_b9_mcg, vitamin_b12_mcg, vitamin_c_mg, vitamin_d_mcg, vitamin_e_mg, vitamin_k_mcg, calcium_mg, phosphorus_mg, potassium_mg, sodium_mg, magnesium_mg, iron_mg, zinc_mg, iodine_mcg, selenium_mcg, copper_mg, manganese_mg."""
+vitamin_a_mcg, vitamin_b1_mg, vitamin_b2_mg, vitamin_b3_mg, vitamin_b5_mg, vitamin_b6_mg, vitamin_b7_mcg, vitamin_b9_mcg, vitamin_b12_mcg, vitamin_c_mg, vitamin_d_mcg, vitamin_e_mg, vitamin_k_mcg, calcium_mg, phosphorus_mg, potassium_mg, sodium_mg, magnesium_mg, iron_mg, zinc_mg, iodine_mcg, selenium_mcg, copper_mg, manganese_mg.
+For vitamin_k_mcg, include BOTH Vitamin K1 (phylloquinone) and Vitamin K2 (menaquinones MK-4–MK-10 in eggs, aged cheeses, butter, dark poultry, meat, liver, natto, and fermented foods)."""
 
     val mealSuggestionsJsonSchema: JsonObject = buildJsonObject {
         put("type", "object")

@@ -38,9 +38,13 @@ object OpenFoodFactsMapper {
         NutrientType.VITAMIN_B12 to listOf("vitamin-b12", "cobalamin"),
         NutrientType.VITAMIN_C to listOf("vitamin-c", "ascorbic-acid"),
         NutrientType.VITAMIN_D to listOf("vitamin-d", "cholecalciferol"),
-        NutrientType.VITAMIN_E to listOf("vitamin-e", "alpha-tocopherol"),
-        NutrientType.VITAMIN_K to listOf("vitamin-k", "vitamin-k1", "phylloquinone")
+        NutrientType.VITAMIN_E to listOf("vitamin-e", "alpha-tocopherol")
     )
+
+    private val vitaminK1Keys = listOf("vitamin-k1", "phylloquinone")
+    private val vitaminK2GenericKeys = listOf("vitamin-k2", "menaquinone")
+    private val vitaminK2Mk4Keys = listOf("menaquinone-4", "mk-4")
+    private val vitaminK2Mk7Keys = listOf("menaquinone-7", "mk-7")
 
     fun mapToFoodItem(barcode: String, response: OpenFoodFactsResponseDto): FoodItem? {
         if (response.status != 1) return null
@@ -142,6 +146,12 @@ object OpenFoodFactsMapper {
             }
         }
 
+        // Vitamin K: combine Vitamin K1 (phylloquinone) + Vitamin K2 (menaquinones MK-4 / MK-7)
+        // without double-counting when `vitamin-k` already reports the combined total.
+        extractVitaminKMcg(nutriments, servingGrams)?.let { vitaminK ->
+            result[NutrientType.VITAMIN_K] = vitaminK
+        }
+
         // Sodium fallback from salt_100g / salt_serving (Na = 39.3% of NaCl)
         if (NutrientType.SODIUM !in result) {
             val saltGrams = readMacroPer100(nutriments, "salt", servingGrams)
@@ -164,6 +174,39 @@ object OpenFoodFactsMapper {
         }
 
         return result
+    }
+
+    /**
+     * Reads total Vitamin K (mcg per 100g/ml) combining Vitamin K1 (phylloquinone) and
+     * Vitamin K2 (menaquinones such as MK-4 and MK-7). Uses `max(totalVitaminK, k1 + k2)`
+     * so labels that report both `vitamin-k` (total) and `vitamin-k1`/`vitamin-k2` never
+     * double-count, while products that only report K2 or copy K1 into `vitamin-k` still
+     * capture K2 accurately.
+     */
+    private fun extractVitaminKMcg(
+        nutriments: JsonObject,
+        servingGrams: Double
+    ): Double? {
+        fun firstPositive(keys: List<String>): Double? {
+            for (key in keys) {
+                val v = readMicroPer100InTargetUnit(nutriments, key, NutrientType.VITAMIN_K, servingGrams)
+                if (v != null && v > 0.0) return v
+            }
+            return null
+        }
+
+        val totalK = readMicroPer100InTargetUnit(nutriments, "vitamin-k", NutrientType.VITAMIN_K, servingGrams)
+            ?.takeIf { it > 0.0 }
+        val k1 = firstPositive(vitaminK1Keys)
+        val k2Generic = firstPositive(vitaminK2GenericKeys)
+        val mk4 = firstPositive(vitaminK2Mk4Keys)
+        val mk7 = firstPositive(vitaminK2Mk7Keys)
+        val k2Subforms = (mk4 ?: 0.0) + (mk7 ?: 0.0)
+        val k2 = max(k2Generic ?: 0.0, k2Subforms).takeIf { it > 0.0 }
+
+        val combinedSubforms = (k1 ?: 0.0) + (k2 ?: 0.0)
+        val best = max(totalK ?: 0.0, combinedSubforms)
+        return best.takeIf { it > 0.0 }
     }
 
     private fun readMacroPer100(

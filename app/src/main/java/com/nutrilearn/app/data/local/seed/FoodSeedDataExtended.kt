@@ -50,7 +50,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 5.0, VITAMIN_B1 to 0.07, VITAMIN_B2 to 0.21, VITAMIN_B3 to 5.9,
                 VITAMIN_B5 to 0.65, VITAMIN_B6 to 0.48, VITAMIN_B7 to 3.0, VITAMIN_B9 to 8.0,
-                VITAMIN_B12 to 2.75, VITAMIN_C to 0.0, VITAMIN_D to 0.1, VITAMIN_E to 0.45, VITAMIN_K to 1.8,
+                VITAMIN_B12 to 2.75, VITAMIN_C to 0.0, VITAMIN_D to 0.1, VITAMIN_E to 0.45, VITAMIN_K to 9.5,
                 CALCIUM to 14.0, PHOSPHORUS to 205.0, POTASSIUM to 318.0, SODIUM to 54.0, MAGNESIUM to 21.0,
                 IRON to 2.35, ZINC to 5.8, IODINE to 4.0, SELENIUM to 29.0, COPPER to 0.09, MANGANESE to 0.01
             )
@@ -64,7 +64,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 3.0, VITAMIN_B1 to 0.05, VITAMIN_B2 to 0.18, VITAMIN_B3 to 5.4,
                 VITAMIN_B5 to 0.62, VITAMIN_B6 to 0.39, VITAMIN_B7 to 3.0, VITAMIN_B9 to 9.0,
-                VITAMIN_B12 to 2.64, VITAMIN_C to 0.0, VITAMIN_D to 0.1, VITAMIN_E to 0.40, VITAMIN_K to 1.6,
+                VITAMIN_B12 to 2.64, VITAMIN_C to 0.0, VITAMIN_D to 0.1, VITAMIN_E to 0.40, VITAMIN_K to 9.0,
                 CALCIUM to 18.0, PHOSPHORUS to 198.0, POTASSIUM to 318.0, SODIUM to 72.0, MAGNESIUM to 21.0,
                 IRON to 2.60, ZINC to 6.3, IODINE to 4.0, SELENIUM to 21.4, COPPER to 0.08, MANGANESE to 0.01
             )
@@ -78,7 +78,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 2.0, VITAMIN_B1 to 0.12, VITAMIN_B2 to 0.29, VITAMIN_B3 to 6.2,
                 VITAMIN_B5 to 0.78, VITAMIN_B6 to 0.56, VITAMIN_B7 to 3.2, VITAMIN_B9 to 10.0,
-                VITAMIN_B12 to 3.2, VITAMIN_C to 0.0, VITAMIN_D to 0.1, VITAMIN_E to 0.35, VITAMIN_K to 1.2,
+                VITAMIN_B12 to 3.2, VITAMIN_C to 0.0, VITAMIN_D to 0.1, VITAMIN_E to 0.35, VITAMIN_K to 7.5,
                 CALCIUM to 12.0, PHOSPHORUS to 229.0, POTASSIUM to 370.0, SODIUM to 55.0, MAGNESIUM to 26.0,
                 IRON to 3.0, ZINC to 4.9, IODINE to 4.0, SELENIUM to 33.0, COPPER to 0.11, MANGANESE to 0.01
             )
@@ -92,7 +92,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 3.0, VITAMIN_B1 to 0.06, VITAMIN_B2 to 0.25, VITAMIN_B3 to 4.6,
                 VITAMIN_B5 to 0.68, VITAMIN_B6 to 0.38, VITAMIN_B7 to 3.0, VITAMIN_B9 to 9.0,
-                VITAMIN_B12 to 3.4, VITAMIN_C to 0.0, VITAMIN_D to 0.1, VITAMIN_E to 0.42, VITAMIN_K to 1.5,
+                VITAMIN_B12 to 3.4, VITAMIN_C to 0.0, VITAMIN_D to 0.1, VITAMIN_E to 0.42, VITAMIN_K to 9.0,
                 CALCIUM to 16.0, PHOSPHORUS to 212.0, POTASSIUM to 310.0, SODIUM to 68.0, MAGNESIUM to 22.0,
                 IRON to 3.1, ZINC to 8.4, IODINE to 4.0, SELENIUM to 28.0, COPPER to 0.11, MANGANESE to 0.02
             )
@@ -106,7 +106,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 2.0, VITAMIN_B1 to 0.95, VITAMIN_B2 to 0.36, VITAMIN_B3 to 7.4,
                 VITAMIN_B5 to 1.15, VITAMIN_B6 to 0.74, VITAMIN_B7 to 4.5, VITAMIN_B9 to 5.0,
-                VITAMIN_B12 to 0.56, VITAMIN_C to 0.0, VITAMIN_D to 0.7, VITAMIN_E to 0.25, VITAMIN_K to 0.0,
+                VITAMIN_B12 to 0.56, VITAMIN_C to 0.0, VITAMIN_D to 0.7, VITAMIN_E to 0.25, VITAMIN_K to 7.5,
                 CALCIUM to 6.0, PHOSPHORUS to 246.0, POTASSIUM to 423.0, SODIUM to 57.0, MAGNESIUM to 28.0,
                 IRON to 1.15, ZINC to 2.38, IODINE to 5.0, SELENIUM to 44.0, COPPER to 0.09, MANGANESE to 0.01
             )
@@ -120,7 +120,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 2.0, VITAMIN_B1 to 0.78, VITAMIN_B2 to 0.27, VITAMIN_B3 to 6.6,
                 VITAMIN_B5 to 0.88, VITAMIN_B6 to 0.58, VITAMIN_B7 to 4.0, VITAMIN_B9 to 4.0,
-                VITAMIN_B12 to 0.65, VITAMIN_C to 0.0, VITAMIN_D to 1.1, VITAMIN_E to 0.26, VITAMIN_K to 0.0,
+                VITAMIN_B12 to 0.65, VITAMIN_C to 0.0, VITAMIN_D to 1.1, VITAMIN_E to 0.26, VITAMIN_K to 9.5,
                 CALCIUM to 15.0, PHOSPHORUS to 228.0, POTASSIUM to 372.0, SODIUM to 60.0, MAGNESIUM to 26.0,
                 IRON to 0.89, ZINC to 2.45, IODINE to 5.0, SELENIUM to 42.0, COPPER to 0.08, MANGANESE to 0.01
             )
@@ -134,7 +134,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 4.0, VITAMIN_B1 to 0.42, VITAMIN_B2 to 0.12, VITAMIN_B3 to 3.8,
                 VITAMIN_B5 to 0.45, VITAMIN_B6 to 0.22, VITAMIN_B7 to 2.5, VITAMIN_B9 to 2.0,
-                VITAMIN_B12 to 0.80, VITAMIN_C to 0.0, VITAMIN_D to 1.3, VITAMIN_E to 0.35, VITAMIN_K to 0.0,
+                VITAMIN_B12 to 0.80, VITAMIN_C to 0.0, VITAMIN_D to 1.3, VITAMIN_E to 0.35, VITAMIN_K to 12.0,
                 CALCIUM to 5.0, PHOSPHORUS to 112.0, POTASSIUM to 185.0, SODIUM to 32.0, MAGNESIUM to 10.0,
                 IRON to 0.52, ZINC to 1.05, IODINE to 3.0, SELENIUM to 14.0, COPPER to 0.04, MANGANESE to 0.01
             )
@@ -148,7 +148,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 2.0, VITAMIN_B1 to 0.11, VITAMIN_B2 to 0.26, VITAMIN_B3 to 6.5,
                 VITAMIN_B5 to 0.70, VITAMIN_B6 to 0.16, VITAMIN_B7 to 3.0, VITAMIN_B9 to 18.0,
-                VITAMIN_B12 to 2.60, VITAMIN_C to 0.0, VITAMIN_D to 0.2, VITAMIN_E to 0.20, VITAMIN_K to 4.5,
+                VITAMIN_B12 to 2.60, VITAMIN_C to 0.0, VITAMIN_D to 0.2, VITAMIN_E to 0.20, VITAMIN_K to 9.5,
                 CALCIUM to 15.0, PHOSPHORUS to 198.0, POTASSIUM to 310.0, SODIUM to 72.0, MAGNESIUM to 24.0,
                 IRON to 1.98, ZINC to 4.46, IODINE to 5.0, SELENIUM to 26.4, COPPER to 0.13, MANGANESE to 0.02
             )
@@ -162,7 +162,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 2.0, VITAMIN_B1 to 0.07, VITAMIN_B2 to 0.30, VITAMIN_B3 to 8.4,
                 VITAMIN_B5 to 1.10, VITAMIN_B6 to 0.45, VITAMIN_B7 to 3.0, VITAMIN_B9 to 14.0,
-                VITAMIN_B12 to 1.65, VITAMIN_C to 0.0, VITAMIN_D to 0.2, VITAMIN_E to 0.35, VITAMIN_K to 2.0,
+                VITAMIN_B12 to 1.65, VITAMIN_C to 0.0, VITAMIN_D to 0.2, VITAMIN_E to 0.35, VITAMIN_K to 7.0,
                 CALCIUM to 18.0, PHOSPHORUS to 232.0, POTASSIUM to 338.0, SODIUM to 82.0, MAGNESIUM to 26.0,
                 IRON to 1.10, ZINC to 4.20, IODINE to 5.0, SELENIUM to 13.0, COPPER to 0.12, MANGANESE to 0.02
             )
@@ -176,7 +176,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 5.0, VITAMIN_B1 to 0.06, VITAMIN_B2 to 0.14, VITAMIN_B3 to 11.8,
                 VITAMIN_B5 to 0.89, VITAMIN_B6 to 0.81, VITAMIN_B7 to 5.0, VITAMIN_B9 to 8.0,
-                VITAMIN_B12 to 0.90, VITAMIN_C to 0.0, VITAMIN_D to 0.2, VITAMIN_E to 0.15, VITAMIN_K to 0.2,
+                VITAMIN_B12 to 0.90, VITAMIN_C to 0.0, VITAMIN_D to 0.2, VITAMIN_E to 0.15, VITAMIN_K to 4.5,
                 CALCIUM to 14.0, PHOSPHORUS to 230.0, POTASSIUM to 293.0, SODIUM to 68.0, MAGNESIUM to 32.0,
                 IRON to 1.07, ZINC to 1.72, IODINE to 6.0, SELENIUM to 30.2, COPPER to 0.06, MANGANESE to 0.02
             )
@@ -190,7 +190,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 23.0, VITAMIN_B1 to 0.26, VITAMIN_B2 to 0.47, VITAMIN_B3 to 5.1,
                 VITAMIN_B5 to 1.50, VITAMIN_B6 to 0.25, VITAMIN_B7 to 6.0, VITAMIN_B9 to 10.0,
-                VITAMIN_B12 to 0.40, VITAMIN_C to 0.0, VITAMIN_D to 0.2, VITAMIN_E to 0.70, VITAMIN_K to 3.8,
+                VITAMIN_B12 to 0.40, VITAMIN_C to 0.0, VITAMIN_D to 0.2, VITAMIN_E to 0.70, VITAMIN_K to 12.0,
                 CALCIUM to 12.0, PHOSPHORUS to 203.0, POTASSIUM to 252.0, SODIUM to 65.0, MAGNESIUM to 20.0,
                 IRON to 2.70, ZINC to 2.60, IODINE to 6.0, SELENIUM to 22.4, COPPER to 0.23, MANGANESE to 0.02
             )
@@ -204,7 +204,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 4296.0, VITAMIN_B1 to 0.30, VITAMIN_B2 to 2.00, VITAMIN_B3 to 11.2,
                 VITAMIN_B5 to 6.70, VITAMIN_B6 to 0.76, VITAMIN_B7 to 138.0, VITAMIN_B9 to 560.0,
-                VITAMIN_B12 to 16.9, VITAMIN_C to 27.9, VITAMIN_D to 0.7, VITAMIN_E to 0.70, VITAMIN_K to 2.8,
+                VITAMIN_B12 to 16.9, VITAMIN_C to 27.9, VITAMIN_D to 0.7, VITAMIN_E to 0.70, VITAMIN_K to 14.0,
                 CALCIUM to 11.0, PHOSPHORUS to 405.0, POTASSIUM to 263.0, SODIUM to 76.0, MAGNESIUM to 25.0,
                 IRON to 11.6, ZINC to 3.98, IODINE to 12.0, SELENIUM to 82.4, COPPER to 0.50, MANGANESE to 0.34
             )
@@ -218,7 +218,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 2.0, VITAMIN_B1 to 0.12, VITAMIN_B2 to 1.24, VITAMIN_B3 to 7.8,
                 VITAMIN_B5 to 1.65, VITAMIN_B6 to 0.25, VITAMIN_B7 to 4.0, VITAMIN_B9 to 3.0,
-                VITAMIN_B12 to 10.8, VITAMIN_C to 1.8, VITAMIN_D to 0.2, VITAMIN_E to 0.22, VITAMIN_K to 0.5,
+                VITAMIN_B12 to 10.8, VITAMIN_C to 1.8, VITAMIN_D to 0.2, VITAMIN_E to 0.22, VITAMIN_K to 5.0,
                 CALCIUM to 8.0, PHOSPHORUS to 248.0, POTASSIUM to 233.0, SODIUM to 98.0, MAGNESIUM to 25.0,
                 IRON to 6.38, ZINC to 2.85, IODINE to 5.0, SELENIUM to 35.0, COPPER to 0.49, MANGANESE to 0.04
             )
@@ -321,7 +321,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 381.0, VITAMIN_B1 to 0.18, VITAMIN_B2 to 0.53, VITAMIN_B3 to 0.02,
                 VITAMIN_B5 to 2.99, VITAMIN_B6 to 0.35, VITAMIN_B7 to 53.0, VITAMIN_B9 to 146.0,
-                VITAMIN_B12 to 1.95, VITAMIN_C to 0.0, VITAMIN_D to 5.4, VITAMIN_E to 2.58, VITAMIN_K to 0.7,
+                VITAMIN_B12 to 1.95, VITAMIN_C to 0.0, VITAMIN_D to 5.4, VITAMIN_E to 2.58, VITAMIN_K to 32.0,
                 CALCIUM to 129.0, PHOSPHORUS to 390.0, POTASSIUM to 109.0, SODIUM to 48.0, MAGNESIUM to 5.0,
                 IRON to 2.73, ZINC to 2.30, IODINE to 110.0, SELENIUM to 56.0, COPPER to 0.08, MANGANESE to 0.06
             )
@@ -339,7 +339,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 4.0, VITAMIN_B1 to 0.04, VITAMIN_B2 to 0.30, VITAMIN_B3 to 0.16,
                 VITAMIN_B5 to 0.45, VITAMIN_B6 to 0.06, VITAMIN_B7 to 4.0, VITAMIN_B9 to 16.0,
-                VITAMIN_B12 to 0.85, VITAMIN_C to 0.0, VITAMIN_D to 0.0, VITAMIN_E to 0.02, VITAMIN_K to 0.1,
+                VITAMIN_B12 to 0.85, VITAMIN_C to 0.0, VITAMIN_D to 0.0, VITAMIN_E to 0.02, VITAMIN_K to 0.6,
                 CALCIUM to 120.0, PHOSPHORUS to 175.0, POTASSIUM to 128.0, SODIUM to 38.0, MAGNESIUM to 12.0,
                 IRON to 0.15, ZINC to 0.55, IODINE to 24.0, SELENIUM to 10.0, COPPER to 0.02, MANGANESE to 0.01
             )
@@ -353,7 +353,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 55.0, VITAMIN_B1 to 0.04, VITAMIN_B2 to 0.27, VITAMIN_B3 to 0.15,
                 VITAMIN_B5 to 0.42, VITAMIN_B6 to 0.06, VITAMIN_B7 to 3.8, VITAMIN_B9 to 15.0,
-                VITAMIN_B12 to 0.80, VITAMIN_C to 0.0, VITAMIN_D to 0.1, VITAMIN_E to 0.12, VITAMIN_K to 0.5,
+                VITAMIN_B12 to 0.80, VITAMIN_C to 0.0, VITAMIN_D to 0.1, VITAMIN_E to 0.12, VITAMIN_K to 6.5,
                 CALCIUM to 108.0, PHOSPHORUS to 160.0, POTASSIUM to 118.0, SODIUM to 36.0, MAGNESIUM to 10.0,
                 IRON to 0.14, ZINC to 0.52, IODINE to 22.0, SELENIUM to 9.0, COPPER to 0.02, MANGANESE to 0.01
             )
@@ -367,7 +367,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 5.0, VITAMIN_B1 to 0.04, VITAMIN_B2 to 0.26, VITAMIN_B3 to 0.15,
                 VITAMIN_B5 to 0.40, VITAMIN_B6 to 0.05, VITAMIN_B7 to 3.5, VITAMIN_B9 to 14.0,
-                VITAMIN_B12 to 0.72, VITAMIN_C to 0.0, VITAMIN_D to 0.0, VITAMIN_E to 0.02, VITAMIN_K to 0.1,
+                VITAMIN_B12 to 0.72, VITAMIN_C to 0.0, VITAMIN_D to 0.0, VITAMIN_E to 0.02, VITAMIN_K to 0.6,
                 CALCIUM to 150.0, PHOSPHORUS to 165.0, POTASSIUM to 145.0, SODIUM to 40.0, MAGNESIUM to 11.0,
                 IRON to 0.08, ZINC to 0.58, IODINE to 28.0, SELENIUM to 9.5, COPPER to 0.02, MANGANESE to 0.01
             )
@@ -382,7 +382,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 44.0, VITAMIN_B1 to 0.04, VITAMIN_B2 to 0.17, VITAMIN_B3 to 0.09,
                 VITAMIN_B5 to 0.36, VITAMIN_B6 to 0.05, VITAMIN_B7 to 3.0, VITAMIN_B9 to 9.0,
-                VITAMIN_B12 to 0.40, VITAMIN_C to 0.2, VITAMIN_D to 0.15, VITAMIN_E to 0.07, VITAMIN_K to 0.4,
+                VITAMIN_B12 to 0.40, VITAMIN_C to 0.2, VITAMIN_D to 0.15, VITAMIN_E to 0.07, VITAMIN_K to 3.5,
                 CALCIUM to 120.0, PHOSPHORUS to 98.0, POTASSIUM to 154.0, SODIUM to 48.0, MAGNESIUM to 12.0,
                 IRON to 0.04, ZINC to 0.45, IODINE to 30.0, SELENIUM to 3.6, COPPER to 0.02, MANGANESE to 0.01
             )
@@ -397,7 +397,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 14.0, VITAMIN_B1 to 0.03, VITAMIN_B2 to 0.15, VITAMIN_B3 to 0.06,
                 VITAMIN_B5 to 0.28, VITAMIN_B6 to 0.03, VITAMIN_B7 to 2.5, VITAMIN_B9 to 5.0,
-                VITAMIN_B12 to 0.22, VITAMIN_C to 1.0, VITAMIN_D to 0.05, VITAMIN_E to 0.02, VITAMIN_K to 0.1,
+                VITAMIN_B12 to 0.22, VITAMIN_C to 1.0, VITAMIN_D to 0.05, VITAMIN_E to 0.02, VITAMIN_K to 1.2,
                 CALCIUM to 116.0, PHOSPHORUS to 89.0, POTASSIUM to 151.0, SODIUM to 105.0, MAGNESIUM to 11.0,
                 IRON to 0.05, ZINC to 0.42, IODINE to 26.0, SELENIUM to 2.0, COPPER to 0.01, MANGANESE to 0.0
             )
@@ -411,7 +411,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 179.0, VITAMIN_B1 to 0.03, VITAMIN_B2 to 0.28, VITAMIN_B3 to 0.10,
                 VITAMIN_B5 to 0.14, VITAMIN_B6 to 0.04, VITAMIN_B7 to 2.5, VITAMIN_B9 to 7.0,
-                VITAMIN_B12 to 2.28, VITAMIN_C to 0.0, VITAMIN_D to 0.4, VITAMIN_E to 0.19, VITAMIN_K to 2.3,
+                VITAMIN_B12 to 2.28, VITAMIN_C to 0.0, VITAMIN_D to 0.4, VITAMIN_E to 0.19, VITAMIN_K to 10.0,
                 CALCIUM to 505.0, PHOSPHORUS to 354.0, POTASSIUM to 76.0, SODIUM to 486.0, MAGNESIUM to 20.0,
                 IRON to 0.44, ZINC to 2.92, IODINE to 30.0, SELENIUM to 17.0, COPPER to 0.02, MANGANESE to 0.03
             )
@@ -425,7 +425,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 125.0, VITAMIN_B1 to 0.15, VITAMIN_B2 to 0.84, VITAMIN_B3 to 0.99,
                 VITAMIN_B5 to 0.97, VITAMIN_B6 to 0.42, VITAMIN_B7 to 2.5, VITAMIN_B9 to 32.0,
-                VITAMIN_B12 to 1.69, VITAMIN_C to 0.0, VITAMIN_D to 0.4, VITAMIN_E to 0.18, VITAMIN_K to 1.8,
+                VITAMIN_B12 to 1.69, VITAMIN_C to 0.0, VITAMIN_D to 0.4, VITAMIN_E to 0.18, VITAMIN_K to 14.0,
                 CALCIUM to 493.0, PHOSPHORUS to 337.0, POTASSIUM to 62.0, SODIUM to 917.0, MAGNESIUM to 19.0,
                 IRON to 0.65, ZINC to 2.88, IODINE to 32.0, SELENIUM to 15.0, COPPER to 0.03, MANGANESE to 0.03
             )
@@ -439,7 +439,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 264.0, VITAMIN_B1 to 0.04, VITAMIN_B2 to 0.36, VITAMIN_B3 to 0.11,
                 VITAMIN_B5 to 0.45, VITAMIN_B6 to 0.09, VITAMIN_B7 to 3.5, VITAMIN_B9 to 8.0,
-                VITAMIN_B12 to 1.40, VITAMIN_C to 0.0, VITAMIN_D to 0.5, VITAMIN_E to 0.50, VITAMIN_K to 2.5,
+                VITAMIN_B12 to 1.40, VITAMIN_C to 0.0, VITAMIN_D to 0.5, VITAMIN_E to 0.50, VITAMIN_K to 18.0,
                 CALCIUM to 1184.0, PHOSPHORUS to 694.0, POTASSIUM to 125.0, SODIUM to 1376.0, MAGNESIUM to 44.0,
                 IRON to 0.82, ZINC to 3.19, IODINE to 45.0, SELENIUM to 22.5, COPPER to 0.04, MANGANESE to 0.02
             )
@@ -453,7 +453,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 165.0, VITAMIN_B1 to 0.03, VITAMIN_B2 to 0.33, VITAMIN_B3 to 0.06,
                 VITAMIN_B5 to 0.34, VITAMIN_B6 to 0.08, VITAMIN_B7 to 3.2, VITAMIN_B9 to 21.0,
-                VITAMIN_B12 to 1.54, VITAMIN_C to 0.0, VITAMIN_D to 0.5, VITAMIN_E to 0.35, VITAMIN_K to 6.0,
+                VITAMIN_B12 to 1.54, VITAMIN_C to 0.0, VITAMIN_D to 0.5, VITAMIN_E to 0.35, VITAMIN_K to 68.0,
                 CALCIUM to 700.0, PHOSPHORUS to 546.0, POTASSIUM to 121.0, SODIUM to 819.0, MAGNESIUM to 29.0,
                 IRON to 0.24, ZINC to 3.90, IODINE to 35.0, SELENIUM to 14.5, COPPER to 0.04, MANGANESE to 0.01
             )
@@ -467,7 +467,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 280.0, VITAMIN_B1 to 0.02, VITAMIN_B2 to 0.19, VITAMIN_B3 to 0.14,
                 VITAMIN_B5 to 0.52, VITAMIN_B6 to 0.05, VITAMIN_B7 to 2.0, VITAMIN_B9 to 11.0,
-                VITAMIN_B12 to 0.42, VITAMIN_C to 0.0, VITAMIN_D to 0.4, VITAMIN_E to 0.65, VITAMIN_K to 2.5,
+                VITAMIN_B12 to 0.42, VITAMIN_C to 0.0, VITAMIN_D to 0.4, VITAMIN_E to 0.65, VITAMIN_K to 10.0,
                 CALCIUM to 98.0, PHOSPHORUS to 106.0, POTASSIUM to 138.0, SODIUM to 321.0, MAGNESIUM to 9.0,
                 IRON to 0.38, ZINC to 0.51, IODINE to 22.0, SELENIUM to 8.6, COPPER to 0.02, MANGANESE to 0.01
             )
@@ -481,7 +481,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 684.0, VITAMIN_B1 to 0.01, VITAMIN_B2 to 0.03, VITAMIN_B3 to 0.04,
                 VITAMIN_B5 to 0.11, VITAMIN_B6 to 0.0, VITAMIN_B7 to 0.2, VITAMIN_B9 to 3.0,
-                VITAMIN_B12 to 0.17, VITAMIN_C to 0.0, VITAMIN_D to 1.5, VITAMIN_E to 2.32, VITAMIN_K to 7.0,
+                VITAMIN_B12 to 0.17, VITAMIN_C to 0.0, VITAMIN_D to 1.5, VITAMIN_E to 2.32, VITAMIN_K to 21.0,
                 CALCIUM to 24.0, PHOSPHORUS to 24.0, POTASSIUM to 24.0, SODIUM to 11.0, MAGNESIUM to 2.0,
                 IRON to 0.02, ZINC to 0.09, IODINE to 15.0, SELENIUM to 1.0, COPPER to 0.0, MANGANESE to 0.0
             )
@@ -496,7 +496,7 @@ object FoodSeedDataExtended {
             micros = mapOf(
                 VITAMIN_A to 320.0, VITAMIN_B1 to 0.02, VITAMIN_B2 to 0.14, VITAMIN_B3 to 0.04,
                 VITAMIN_B5 to 0.26, VITAMIN_B6 to 0.03, VITAMIN_B7 to 2.0, VITAMIN_B9 to 4.0,
-                VITAMIN_B12 to 0.18, VITAMIN_C to 0.6, VITAMIN_D to 0.8, VITAMIN_E to 0.90, VITAMIN_K to 2.8,
+                VITAMIN_B12 to 0.18, VITAMIN_C to 0.6, VITAMIN_D to 0.8, VITAMIN_E to 0.90, VITAMIN_K to 10.5,
                 CALCIUM to 75.0, PHOSPHORUS to 65.0, POTASSIUM to 95.0, SODIUM to 30.0, MAGNESIUM to 7.0,
                 IRON to 0.05, ZINC to 0.25, IODINE to 18.0, SELENIUM to 1.2, COPPER to 0.01, MANGANESE to 0.0
             )

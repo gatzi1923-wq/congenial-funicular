@@ -108,4 +108,123 @@ class OpenFoodFactsMapperTest {
         val dto = json.decodeFromString<OpenFoodFactsResponseDto>("""{"status": 0, "status_verbose": "product not found"}""")
         assertNull(OpenFoodFactsMapper.mapToFoodItem("0000000000000", dto))
     }
+
+    @Test
+    fun recognizesVitaminK2AndCombinesK1PlusK2WithoutDoubleCounting() {
+        // Case 1: Standalone vitamin-k2_100g (75 mcg = 0.000075 g)
+        val k2OnlyJson = """
+            {
+              "code": "4009999000001",
+              "status": 1,
+              "product": {
+                "product_name": "Vitamin D3 + K2 Drops",
+                "serving_size": "100 ml",
+                "nutriments": {
+                  "energy-kcal_100g": 820.0,
+                  "vitamin-k2_100g": 0.000075
+                }
+              }
+            }
+        """.trimIndent()
+        val k2Only = OpenFoodFactsMapper.mapToFoodItem(
+            "4009999000001",
+            json.decodeFromString<OpenFoodFactsResponseDto>(k2OnlyJson)
+        )!!
+        assertEquals(75.0, k2Only.nutrientsPer100.amountOf(NutrientType.VITAMIN_K), 0.1)
+
+        // Case 2: Both K1 (10 mcg) and K2 MK-7 (45 mcg), while vitamin-k only copied K1 (10 mcg)
+        val k1PlusK2Json = """
+            {
+              "code": "4009999000002",
+              "status": 1,
+              "product": {
+                "product_name": "Aged Farmhouse Gouda",
+                "serving_size": "30 g",
+                "nutriments": {
+                  "energy-kcal_100g": 356.0,
+                  "vitamin-k_100g": 0.000010,
+                  "vitamin-k1_100g": 0.000010,
+                  "menaquinone-7_100g": 0.000045
+                }
+              }
+            }
+        """.trimIndent()
+        val k1PlusK2 = OpenFoodFactsMapper.mapToFoodItem(
+            "4009999000002",
+            json.decodeFromString<OpenFoodFactsResponseDto>(k1PlusK2Json)
+        )!!
+        assertEquals(55.0, k1PlusK2.nutrientsPer100.amountOf(NutrientType.VITAMIN_K), 0.1)
+
+        // Case 3: Total vitamin-k already equals K1 + K2 (55 mcg) -> must NOT double-count
+        val alreadyTotalledJson = """
+            {
+              "code": "4009999000003",
+              "status": 1,
+              "product": {
+                "product_name": "Fortified K1+K2 Cheese",
+                "serving_size": "30 g",
+                "nutriments": {
+                  "energy-kcal_100g": 350.0,
+                  "vitamin-k_100g": 0.000055,
+                  "vitamin-k1_100g": 0.000010,
+                  "vitamin-k2_100g": 0.000045
+                }
+              }
+            }
+        """.trimIndent()
+        val alreadyTotalled = OpenFoodFactsMapper.mapToFoodItem(
+            "4009999000003",
+            json.decodeFromString<OpenFoodFactsResponseDto>(alreadyTotalledJson)
+        )!!
+        assertEquals(55.0, alreadyTotalled.nutrientsPer100.amountOf(NutrientType.VITAMIN_K), 0.1)
+
+        // Case 4: Supplement specifying total vitamin-k == vitamin-k2 (100 mcg) -> must NOT double-count
+        val supplementDupJson = """
+            {
+              "code": "4009999000004",
+              "status": 1,
+              "product": {
+                "product_name": "MK-7 Fortified Oil",
+                "serving_size": "10 ml",
+                "nutriments": {
+                  "energy-kcal_100g": 880.0,
+                  "vitamin-k_100g": 0.000100,
+                  "mk-7_100g": 0.000100
+                }
+              }
+            }
+        """.trimIndent()
+        val supplementDup = OpenFoodFactsMapper.mapToFoodItem(
+            "4009999000004",
+            json.decodeFromString<OpenFoodFactsResponseDto>(supplementDupJson)
+        )!!
+        assertEquals(100.0, supplementDup.nutrientsPer100.amountOf(NutrientType.VITAMIN_K), 0.1)
+
+        // Case 5: Scanned Natto without label K2 gets high Vitamin K2 via reference enrichment
+        val nattoJson = """
+            {
+              "code": "4900000000005",
+              "status": 1,
+              "product": {
+                "product_name": "Organic Natto Fermented Soybeans",
+                "categories_tags": ["en:natto"],
+                "serving_size": "50 g",
+                "nutriments": {
+                  "energy-kcal_100g": 212.0,
+                  "proteins_100g": 17.7,
+                  "carbohydrates_100g": 14.4,
+                  "fat_100g": 11.0
+                }
+              }
+            }
+        """.trimIndent()
+        val natto = OpenFoodFactsMapper.mapToFoodItem(
+            "4900000000005",
+            json.decodeFromString<OpenFoodFactsResponseDto>(nattoJson)
+        )!!
+        assertTrue(
+            "Natto should enrich high Vitamin K2 (MK-7), got ${natto.nutrientsPer100.amountOf(NutrientType.VITAMIN_K)}",
+            natto.nutrientsPer100.amountOf(NutrientType.VITAMIN_K) >= 500.0
+        )
+    }
 }

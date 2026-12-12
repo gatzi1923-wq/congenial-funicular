@@ -64,6 +64,24 @@ class FoodRepositoryImpl(
                 foodDao.insertAll(missingSeeds)
             }
 
+            // Silently refresh existing SEEDED foods when curated nutrient data improves
+            // (e.g. adding Vitamin K2 menaquinones to cheeses, eggs, dairy, meats & fermented foods),
+            // preserving existing IDs and never touching CUSTOM or OPEN_FOOD_FACTS items.
+            val seedByName = FoodSeedData.initialFoods.associateBy { it.name }
+            val updatedSeeds = snapshot
+                .filter { it.source == FoodSource.SEEDED }
+                .mapNotNull { existing ->
+                    val latest = seedByName[existing.name] ?: return@mapNotNull null
+                    if (existing.nutrientsPer100 != latest.nutrientsPer100) {
+                        FoodItemEntity.fromDomain(latest.copy(id = existing.id))
+                    } else {
+                        null
+                    }
+                }
+            if (updatedSeeds.isNotEmpty()) {
+                foodDao.insertAll(updatedSeeds)
+            }
+
             // Silently re-enrich previously scanned OpenFoodFacts items that had <= 2 micros
             // (including older "Label only (0/1 micros)" and "Minimal natural micronutrients" entries).
             val staleScanned = snapshot

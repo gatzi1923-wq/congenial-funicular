@@ -2,6 +2,7 @@ package com.nutrilearn.app
 
 import com.nutrilearn.app.data.remote.gemini.CreateInteractionRequest
 import com.nutrilearn.app.data.remote.gemini.GeminiMealSuggestionParser
+import com.nutrilearn.app.data.remote.gemini.GeminiMicroEstimator
 import com.nutrilearn.app.data.remote.gemini.GeminiVisionParser
 import com.nutrilearn.app.data.remote.gemini.InteractionContentBlock
 import com.nutrilearn.app.data.remote.gemini.InteractionGenerationConfig
@@ -195,5 +196,50 @@ class GeminiVisionParserTest {
             "Existing note",
             MealVisionViewModel.mergeDictatedText("Existing note", "   ")
         )
+    }
+
+    @Test
+    fun vitaminK2AliasesPromptsAndParsersSumK1AndK2() {
+        // Alias resolution covers K1, K2, menaquinones, MK-4, MK-7
+        listOf(
+            "vitamin_k_mcg", "vitamin_k1_mcg", "vitamin_k2_mcg",
+            "menaquinone_mcg", "menaquinone-7", "mk7_mcg", "mk-4", "phylloquinone"
+        ).forEach { alias ->
+            assertEquals("Expected $alias -> VITAMIN_K", NutrientType.VITAMIN_K, NutrientType.fromAlias(alias))
+        }
+
+        // Prompts explicitly instruct Gemini to include K2 menaquinones
+        assertTrue(GeminiVisionParser.SYSTEM_PROMPT.contains("Vitamin K2"))
+        assertTrue(GeminiVisionParser.TEXT_ONLY_SYSTEM_PROMPT.contains("Vitamin K2"))
+        assertTrue(GeminiMealSuggestionParser.SYSTEM_PROMPT.contains("Vitamin K2"))
+
+        // Meal vision parser sums separate K1 + K2 keys
+        val visionJson = """
+            {
+              "meal_title": "Gouda Omelette",
+              "items": [
+                {
+                  "name": "Gouda Cheese",
+                  "estimated_grams": 50,
+                  "confidence": 0.9,
+                  "kcal": 178,
+                  "protein_g": 12.5,
+                  "carbs_g": 1.1,
+                  "fat_g": 13.7,
+                  "key_micronutrients": {
+                    "vitamin_k1_mcg": 3.0,
+                    "vitamin_k2_mcg": 31.0
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsed = GeminiVisionParser.parseMealVisionJson(visionJson, null, "gemini-4-hydrogen")
+        assertEquals(34.0, parsed.items.first().currentNutrients.amountOf(NutrientType.VITAMIN_K), 0.01)
+
+        // Micro estimator also sums K1 + K2 keys
+        val estJson = """{"micronutrients_per_100": {"vitamin_k1_mcg": 7.0, "mk4_mcg": 14.0}}"""
+        val estMicros = GeminiMicroEstimator.parseEstimateJson(estJson)
+        assertEquals(21.0, estMicros[NutrientType.VITAMIN_K] ?: 0.0, 0.01)
     }
 }

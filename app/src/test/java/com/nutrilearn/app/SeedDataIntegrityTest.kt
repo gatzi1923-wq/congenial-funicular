@@ -45,4 +45,21 @@ class SeedDataIntegrityTest {
             )
         }
     }
+
+    @Test
+    fun vitaminK2RichSeededFoodsReflectTotalK1PlusK2Values() {
+        val byName = FoodSeedData.initialFoods.associateBy { it.name }
+        fun vitK(name: String): Double =
+            byName.getValue(name).nutrientsPer100.amountOf(NutrientType.VITAMIN_K)
+
+        assertTrue("Eggs should include K2 (MK-4)", vitK("Eggs (Whole, Boiled)") >= 10.0)
+        assertTrue("Egg Yolks should include rich K2 (MK-4)", vitK("Egg Yolks (Soft-Boiled)") >= 25.0)
+        assertTrue("Aged Cheddar should include K2 (MK-8/MK-9)", vitK("Aged Cheddar Cheese") >= 25.0)
+        assertTrue("Gouda Cheese should include rich K2", vitK("Gouda Cheese") >= 50.0)
+        assertTrue("Chicken Thighs should include rich K2 (MK-4)", vitK("Chicken Thighs (Skin-On, Cooked)") >= 25.0)
+        assertTrue("Grass-Fed Butter should include K2 (MK-4)", vitK("Grass-Fed Butter") >= 18.0)
+        assertTrue("Pork Chop should include K2 (MK-4)", vitK("Pork Chop (Boneless, Cooked)") >= 7.0)
+        assertTrue("Beef Liver should include K2", vitK("Beef Liver (Pan-Seared)") >= 12.0)
+        assertTrue("Sauerkraut should include K1 + K2", vitK("Sauerkraut (Fermented Cabbage)") >= 16.0)
+    }
 }
