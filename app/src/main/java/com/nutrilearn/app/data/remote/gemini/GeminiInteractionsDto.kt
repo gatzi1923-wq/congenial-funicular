@@ -1,5 +1,6 @@
 package com.nutrilearn.app.data.remote.gemini
 
+import com.nutrilearn.app.data.remote.openfoodfacts.MicronutrientEnrichmentEngine
 import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.DetectedMealItem
 import com.nutrilearn.app.domain.model.MealVisionAnalysis
@@ -107,6 +108,26 @@ object GeminiVisionParser {
         })
     }
 
+    /**
+     * Complete 24-micronutrient JSON Schema requiring Gemini to evaluate every tracked micronutrient
+     * for Meal Vision & Text-Only Meal Estimation (returning 0 only when genuinely absent/negligible),
+     * preventing sparse 2-3 nutrient shortcut responses on whole foods like fish, meat, or vegetables.
+     */
+    val completeMicronutrientsSchema: JsonObject = buildJsonObject {
+        put("type", "object")
+        put("properties", buildJsonObject {
+            NutrientType.entries.forEach { type ->
+                val canonicalKey = type.aliases.first()
+                put(canonicalKey, buildJsonObject { put("type", "number") })
+            }
+        })
+        put("required", buildJsonArray {
+            NutrientType.entries.forEach { type ->
+                add(kotlinx.serialization.json.JsonPrimitive(type.aliases.first()))
+            }
+        })
+    }
+
     fun formatApiError(throwable: Throwable): String {
         if (throwable is SocketTimeoutException) {
             return "Gemini request timed out. Try again or switch AI Speed to Ultra-Fast (Gemini 3.5 Flash-Lite) in Profile."
@@ -144,7 +165,7 @@ object GeminiVisionParser {
                         put("carbs_g", buildJsonObject { put("type", "number") })
                         put("fat_g", buildJsonObject { put("type", "number") })
                         put("fiber_g", buildJsonObject { put("type", "number") })
-                        put("key_micronutrients", canonicalMicronutrientsSchema)
+                        put("key_micronutrients", completeMicronutrientsSchema)
                     })
                     put("required", buildJsonArray {
                         add(kotlinx.serialization.json.JsonPrimitive("name"))
@@ -165,40 +186,42 @@ object GeminiVisionParser {
         })
     }
 
-    const val SYSTEM_PROMPT = """You are a clinical nutritionist and food-vision analyst.
+    const val SYSTEM_PROMPT = """You are a clinical nutritionist and food-vision analyst using USDA and German BLS food composition data.
 Inspect the meal photo carefully and return ONLY valid JSON matching the schema.
-If the user provides an optional description or context note (e.g., naming a soup, stew, smoothie, sauce, milk type, or cooking oil), treat it as authoritative guidance for identifying visually ambiguous or blended ingredients while still estimating realistic portion sizes from the photo.
-Break the meal down into individual recognizable ingredients with realistic cooked or raw gram estimates, confidence scores (0.0 to 1.0), macros (kcal, protein_g, carbs_g, fat_g, fiber_g), and key_micronutrients using canonical keys such as:
+If the user provides an optional description or context note (e.g., naming a soup, stew, smoothie, sauce, fish species, milk type, or cooking oil), treat it as authoritative guidance for identifying visually ambiguous or blended ingredients while still estimating realistic portion sizes from the photo.
+Break the meal down into individual recognizable ingredients with realistic cooked or raw gram estimates, confidence scores (0.0 to 1.0), macros (kcal, protein_g, carbs_g, fat_g, fiber_g), and COMPLETE key_micronutrients covering all 24 canonical keys:
 vitamin_a_mcg, vitamin_b1_mg, vitamin_b2_mg, vitamin_b3_mg, vitamin_b5_mg, vitamin_b6_mg, vitamin_b7_mcg, vitamin_b9_mcg, vitamin_b12_mcg, vitamin_c_mg, vitamin_d_mcg, vitamin_e_mg, vitamin_k_mcg, calcium_mg, phosphorus_mg, potassium_mg, sodium_mg, magnesium_mg, iron_mg, zinc_mg, iodine_mcg, selenium_mcg, copper_mg, manganese_mg.
+Estimate ALL present micronutrients realistically for the exact portion weight (set a key to 0 ONLY when genuinely absent or negligible; never stop after 3-5 headline nutrients or omit everyday minerals/vitamins like phosphorus, potassium, magnesium, calcium, sodium, iron, zinc, iodine, B1-B6, vitamin D, or vitamin E from frying/cooking oils).
 For vitamin_k_mcg, always include BOTH Vitamin K1 (phylloquinone in leafy greens, vegetables, and plant oils) AND Vitamin K2 (menaquinones MK-4 through MK-10 in eggs, aged/soft cheeses, butter, dark poultry, beef, pork, liver, natto, and fermented dairy/sauerkraut).
 Do not wrap the JSON in markdown fences or include prose."""
 
-    const val TEXT_ONLY_SYSTEM_PROMPT = """You are a clinical nutritionist and dietary intake analyst.
+    const val TEXT_ONLY_SYSTEM_PROMPT = """You are a clinical nutritionist and dietary intake analyst using USDA and German BLS food composition data.
 The user will describe a meal or drink in natural or spoken/dictated text (no photo is attached). Return ONLY valid JSON matching the schema.
 Parse conversational or voice-dictated descriptions gracefully (ignoring filler words and speech-to-text quirks).
 Honor any explicit quantities or weights (e.g. "250g", "2 eggs", "300 ml"). When quantities are qualitative or omitted (e.g. "a bowl", "a handful", "a slice", "a large latte"), infer realistic standard adult serving weights in grams.
-Break composite meals (e.g., lentil soup, chicken curry with rice, pasta bolognese, smoothies, Döner Kebab) into recognizable individual ingredients or logical components with realistic cooked/prepared gram estimates, confidence scores (0.0 to 1.0), macros (kcal, protein_g, carbs_g, fat_g, fiber_g), and key_micronutrients (5-8+ relevant micronutrients per item) using canonical keys such as:
+Break composite meals (e.g., lentil soup, chicken curry with rice, pasta bolognese, smoothies, Döner Kebab) into recognizable individual ingredients or logical components with realistic cooked/prepared gram estimates, confidence scores (0.0 to 1.0), macros (kcal, protein_g, carbs_g, fat_g, fiber_g), and COMPLETE key_micronutrients covering all 24 canonical keys:
 vitamin_a_mcg, vitamin_b1_mg, vitamin_b2_mg, vitamin_b3_mg, vitamin_b5_mg, vitamin_b6_mg, vitamin_b7_mcg, vitamin_b9_mcg, vitamin_b12_mcg, vitamin_c_mg, vitamin_d_mcg, vitamin_e_mg, vitamin_k_mcg, calcium_mg, phosphorus_mg, potassium_mg, sodium_mg, magnesium_mg, iron_mg, zinc_mg, iodine_mcg, selenium_mcg, copper_mg, manganese_mg.
+Estimate ALL present micronutrients realistically for the exact portion weight (set a key to 0 ONLY when genuinely absent or negligible; never stop after 3-5 headline nutrients or omit everyday minerals/vitamins like phosphorus, potassium, magnesium, calcium, sodium, iron, zinc, iodine, B1-B6, vitamin D, or vitamin E from frying/cooking oils).
 For vitamin_k_mcg, always include BOTH Vitamin K1 (phylloquinone in leafy greens, vegetables, and plant oils) AND Vitamin K2 (menaquinones MK-4 through MK-10 in eggs, aged/soft cheeses, butter, dark poultry, beef, pork, liver, natto, and fermented dairy/sauerkraut).
 Do not wrap the JSON in markdown fences or include prose."""
 
     fun buildUserPrompt(language: AppLanguage, userContext: String = ""): String {
         val cleanedContext = userContext.trim()
         val base = if (language == AppLanguage.GERMAN) {
-            "Identify each food item in this meal photo with grams, macros, and top 5-8 key micronutrients. Write meal_title and every item name in natural German (Deutsch), while keeping all JSON property names and key_micronutrients keys in their exact English schema format."
+            "Identify each food item in this meal photo with realistic grams, macros, and complete estimates for all 24 tracked micronutrients (use 0 only if genuinely absent). Write meal_title and every item name in natural German (Deutsch), while keeping all JSON property names and key_micronutrients keys in their exact English schema format."
         } else {
-            "Identify each food item in this meal photo with grams, macros, and top 5-8 key micronutrients."
+            "Identify each food item in this meal photo with realistic grams, macros, and complete estimates for all 24 tracked micronutrients (use 0 only if genuinely absent)."
         }
         if (cleanedContext.isBlank()) return base
-        return "$base\n\nUser-provided meal context: \"$cleanedContext\"\nUse this description as authoritative context to accurately identify visually ambiguous, blended, or hidden ingredients (such as soup bases, legumes, smoothies, sauces, milk types, or cooking oils) while estimating portion grams from the photo."
+        return "$base\n\nUser-provided meal context: \"$cleanedContext\"\nUse this description as authoritative context to accurately identify visually ambiguous, blended, or hidden ingredients (such as soup bases, legumes, fish species, smoothies, sauces, milk types, or cooking oils) while estimating portion grams from the photo."
     }
 
     fun buildTextOnlyPrompt(language: AppLanguage, mealDescription: String): String {
         val cleanedDescription = mealDescription.trim()
         val instruction = if (language == AppLanguage.GERMAN) {
-            "Estimate each food item and drink described in this meal with realistic grams, macros, and top 5-8 key micronutrients. Write meal_title and every item name in natural German (Deutsch), while keeping all JSON property names and key_micronutrients keys in their exact English schema format."
+            "Estimate each food item and drink described in this meal with realistic grams, macros, and complete estimates for all 24 tracked micronutrients (use 0 only if genuinely absent). Write meal_title and every item name in natural German (Deutsch), while keeping all JSON property names and key_micronutrients keys in their exact English schema format."
         } else {
-            "Estimate each food item and drink described in this meal with realistic grams, macros, and top 5-8 key micronutrients."
+            "Estimate each food item and drink described in this meal with realistic grams, macros, and complete estimates for all 24 tracked micronutrients (use 0 only if genuinely absent)."
         }
         return "$instruction\n\nUser meal description: \"$cleanedDescription\""
     }
@@ -236,19 +259,29 @@ Do not wrap the JSON in markdown fences or include prose."""
                 }
             }
             val grams = max(1.0, item.estimatedGrams)
+            val rawPortionProfile = NutrientProfile(
+                kcal = max(0.0, item.kcal),
+                proteinG = max(0.0, item.proteinG),
+                carbsG = max(0.0, item.carbsG),
+                fatG = max(0.0, item.fatG),
+                fiberG = max(0.0, item.fiberG),
+                micronutrients = mappedMicros
+            )
+            val enrichedPortionProfile = if (isDemo) {
+                rawPortionProfile
+            } else {
+                MicronutrientEnrichmentEngine.enrichSparseVisionItem(
+                    itemName = item.name.trim(),
+                    estimatedGrams = grams,
+                    portionNutrients = rawPortionProfile
+                )
+            }
             DetectedMealItem(
                 id = "${idx}_${UUID.randomUUID()}",
                 name = item.name.trim(),
                 estimatedGrams = grams,
                 confidence = item.confidence.toFloat().coerceIn(0f, 1f),
-                nutrientsPerEstimatedPortion = NutrientProfile(
-                    kcal = max(0.0, item.kcal),
-                    proteinG = max(0.0, item.proteinG),
-                    carbsG = max(0.0, item.carbsG),
-                    fatG = max(0.0, item.fatG),
-                    fiberG = max(0.0, item.fiberG),
-                    micronutrients = mappedMicros
-                ),
+                nutrientsPerEstimatedPortion = enrichedPortionProfile,
                 editedGrams = grams,
                 included = true
             )

@@ -15,6 +15,7 @@ data class EnrichmentOutput(
 object MicronutrientEnrichmentEngine {
 
     private const val RICH_LABEL_THRESHOLD = 5
+    private const val SPARSE_VISION_THRESHOLD = 8
     private const val INGREDIENT_MIN_COVERAGE_PERCENT = 25.0
     private const val WATER_HEAVY_MIN_COVERAGE_PERCENT = 12.0
     private const val MACRO_FALLBACK_SCALE = 0.70
@@ -144,6 +145,52 @@ object MicronutrientEnrichmentEngine {
             mergedMicros = labelMicros,
             provenanceNote = "Label only (${labelMicros.size} micros) — tap Match Base Food"
         )
+    }
+
+    /**
+     * Safety-net enrichment for AI Meal Vision & Text-Only Meal Estimation items when Gemini
+     * returns a sparse micronutrient map (< 8 nutrients) for a recognizable whole food or dish
+     * (e.g. "Fried Pike" / "Gebratener Hecht"). Preserves every non-zero value Gemini estimated
+     * verbatim and only fills omitted baseline nutrients from USDA/BLS reference profiles,
+     * scaled to the estimated portion weight.
+     */
+    fun enrichSparseVisionItem(
+        itemName: String,
+        estimatedGrams: Double,
+        portionNutrients: NutrientProfile
+    ): NutrientProfile {
+        val existingCount = portionNutrients.micronutrients.count { it.value > 0.0 }
+        if (existingCount >= SPARSE_VISION_THRESHOLD || estimatedGrams <= 0.0) {
+            return portionNutrients
+        }
+
+        val per100Macros = portionNutrients.scale(100.0 / estimatedGrams)
+        val per100ExistingMicros = per100Macros.micronutrients.filterValues { it > 0.0 }
+        val combinedText = itemName.lowercase().trim()
+
+        // Hard guard: never fabricate vitamins for soda, plain/mineral water, pure sugar, candy, or alcohol
+        if (isHardNonNutritiveProduct(emptySet(), combinedText, null, per100Macros)) {
+            return portionNutrients
+        }
+
+        val referencePer100: Map<NutrientType, Double>? =
+            findBestSpecificMatch(emptySet(), combinedText)?.microsPer100
+                ?: matchBroadFoodGroup(emptySet(), null, null, combinedText)?.microsPer100
+                ?: classifyByMacroSignature(per100Macros, "g")?.microsPer100?.mapValues { (_, v) ->
+                    v * MACRO_FALLBACK_SCALE
+                }
+
+        if (referencePer100 == null) return portionNutrients
+
+        val mergedPer100 = mergePreservingLabel(
+            labelMicros = per100ExistingMicros,
+            estimatedMicros = referencePer100
+        )
+        val scaleToPortion = estimatedGrams / 100.0
+        val mergedForPortion = mergedPer100.mapValues { (type, per100Val) ->
+            portionNutrients.micronutrients[type]?.takeIf { it > 0.0 } ?: (per100Val * scaleToPortion)
+        }
+        return portionNutrients.copy(micronutrients = mergedForPortion)
     }
 
     /**

@@ -627,9 +627,9 @@ private fun DetectedIngredientCard(
     onAdjustGrams: (Double) -> Unit
 ) {
     val nutrients = item.currentNutrients
-    val microBadges = nutrients.micronutrients.entries
-        .filter { it.value > 0.0 }
-        .take(4)
+    val allPositiveMicros = nutrients.micronutrients.entries.filter { it.value > 0.0 }
+    val microBadges = allPositiveMicros.take(5)
+    val extraMicroCount = (allPositiveMicros.size - microBadges.size).coerceAtLeast(0)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -682,10 +682,12 @@ private fun DetectedIngredientCard(
             }
 
             if (microBadges.isNotEmpty()) {
+                val badgesText = microBadges.joinToString(" • ") { (type, amt) ->
+                    "${type.shortCode} ${NutrientFormatters.formatNutrientAmount(amt, type)}"
+                }
+                val suffix = if (extraMicroCount > 0) " (+$extraMicroCount ${tr("more", "weitere")})" else ""
                 Text(
-                    text = "${tr("Key micros", "Wichtige Mikros")}: " + microBadges.joinToString(" • ") { (type, amt) ->
-                        "${type.shortCode} ${NutrientFormatters.formatNutrientAmount(amt, type)}"
-                    },
+                    text = "${tr("Key micros", "Wichtige Mikros")}: $badgesText$suffix",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.padding(start = 12.dp)

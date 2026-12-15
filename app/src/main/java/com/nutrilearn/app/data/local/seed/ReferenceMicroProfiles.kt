@@ -695,13 +695,21 @@ object ReferenceMicroProfiles {
         ),
         ReferenceMicroProfile(
             id = "shrimp_whitefish",
-            displayName = "White Fish / Shrimp (Kabeljau / Garnelen)",
-            categoryTags = listOf("en:cods", "en:pollocks", "en:shrimps", "en:prawns", "en:white-fishes"),
-            keywords = listOf("cod", "kabeljau", "seelachs", "pangasius", "forelle", "trout", "shrimp", "garnelen", "fischstäbchen", "fischfilet"),
+            displayName = "White Fish / Freshwater Fish / Shrimp (Hecht / Kabeljau / Garnelen)",
+            categoryTags = listOf("en:cods", "en:pollocks", "en:shrimps", "en:prawns", "en:white-fishes", "en:freshwater-fishes"),
+            keywords = listOf(
+                "cod", "kabeljau", "seelachs", "pangasius", "forelle", "trout",
+                "shrimp", "garnelen", "fischstäbchen", "fischfilet",
+                "pike", "hecht", "zander", "pike-perch", "pikeperch",
+                "barsch", "perch", "carp", "karpfen", "dorade", "sea bream",
+                "wolfsbarsch", "sea bass", "scholle", "plaice", "heilbutt", "halibut",
+                "tilapia", "haddock", "schellfisch", "wels", "catfish",
+                "saibling", "char", "dorsch", "rotbarsch", "redfish"
+            ),
             microsPer100 = mapOf(
                 VITAMIN_A to 18.0, VITAMIN_B1 to 0.07, VITAMIN_B2 to 0.07, VITAMIN_B3 to 2.4,
-                VITAMIN_B5 to 0.35, VITAMIN_B6 to 0.25, VITAMIN_B9 to 10.0, VITAMIN_B12 to 1.50,
-                VITAMIN_D to 1.2, VITAMIN_E to 0.85,
+                VITAMIN_B5 to 0.35, VITAMIN_B6 to 0.25, VITAMIN_B7 to 2.5, VITAMIN_B9 to 10.0,
+                VITAMIN_B12 to 1.50, VITAMIN_D to 1.2, VITAMIN_E to 0.85,
                 CALCIUM to 35.0, PHOSPHORUS to 215.0, POTASSIUM to 320.0, SODIUM to 110.0,
                 MAGNESIUM to 34.0, IRON to 0.45, ZINC to 0.85, IODINE to 110.0, SELENIUM to 38.0,
                 COPPER to 0.12, MANGANESE to 0.03

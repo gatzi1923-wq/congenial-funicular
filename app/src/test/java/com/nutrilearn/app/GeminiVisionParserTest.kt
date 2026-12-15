@@ -242,4 +242,74 @@ class GeminiVisionParserTest {
         val estMicros = GeminiMicroEstimator.parseEstimateJson(estJson)
         assertEquals(21.0, estMicros[NutrientType.VITAMIN_K] ?: 0.0, 0.01)
     }
+
+    @Test
+    fun mealVisionSchemaRequiresAll24MicrosAndEnrichesSparseWholeFoodResponses() {
+        // 1. Schema requires all 24 canonical micronutrients so Gemini evaluates every tracked nutrient
+        val completeSchemaStr = GeminiVisionParser.wireJson.encodeToString(GeminiVisionParser.completeMicronutrientsSchema)
+        assertTrue("Schema must have required list", completeSchemaStr.contains("\"required\""))
+        assertTrue("Schema must require phosphorus_mg", completeSchemaStr.contains("\"phosphorus_mg\""))
+        assertTrue("Schema must require potassium_mg", completeSchemaStr.contains("\"potassium_mg\""))
+        assertTrue("Schema must require vitamin_d_mcg", completeSchemaStr.contains("\"vitamin_d_mcg\""))
+
+        val visionPromptEn = GeminiVisionParser.buildUserPrompt(AppLanguage.ENGLISH)
+        assertFalse("Prompt must no longer cap at top 5-8 micros", visionPromptEn.contains("5-8"))
+        assertTrue("Prompt must request all 24 tracked micronutrients", visionPromptEn.contains("all 24 tracked micronutrients"))
+
+        // 2. Regression test: Fried Pike ("Gebratener Hecht") returning only B12, Selenium, Manganese
+        val sparsePikeJson = """
+            {
+              "meal_title": "Gebratener Hecht",
+              "items": [
+                {
+                  "name": "Gebratener Hecht",
+                  "estimated_grams": 200,
+                  "confidence": 0.90,
+                  "kcal": 240,
+                  "protein_g": 38.0,
+                  "carbs_g": 0.0,
+                  "fat_g": 8.0,
+                  "key_micronutrients": {
+                    "vitamin_b12_mcg": 3.6,
+                    "selenium_mcg": 25.0,
+                    "manganese_mg": 0.4
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+        val pikeAnalysis = GeminiVisionParser.parseMealVisionJson(sparsePikeJson, null, "gemini-4-hydrogen", isDemo = false)
+        val pike = pikeAnalysis.items.first().currentNutrients
+        // Gemini's original estimates are preserved verbatim
+        assertEquals(3.6, pike.amountOf(NutrientType.VITAMIN_B12), 0.01)
+        assertEquals(25.0, pike.amountOf(NutrientType.SELENIUM), 0.01)
+        assertEquals(0.4, pike.amountOf(NutrientType.MANGANESE), 0.01)
+        // Missing fish baseline nutrients are filled proportionally for 200g
+        assertTrue("Expected >= 15 micronutrients after enrichment, got ${pike.micronutrients.size}", pike.micronutrients.size >= 15)
+        assertTrue("Expected Phosphorus > 300mg for 200g pike", pike.amountOf(NutrientType.PHOSPHORUS) > 300.0)
+        assertTrue("Expected Potassium > 500mg for 200g pike", pike.amountOf(NutrientType.POTASSIUM) > 500.0)
+        assertTrue("Expected Vitamin D > 1.5mcg for 200g pike", pike.amountOf(NutrientType.VITAMIN_D) > 1.5)
+        assertTrue("Expected Magnesium > 50mg for 200g pike", pike.amountOf(NutrientType.MAGNESIUM) > 50.0)
+
+        // 3. Guard: non-nutritive drinks like Cola must NEVER get fabricated micronutrients
+        val colaJson = """
+            {
+              "meal_title": "Cola",
+              "items": [
+                {
+                  "name": "Sparkling Cola",
+                  "estimated_grams": 250,
+                  "confidence": 0.95,
+                  "kcal": 105,
+                  "protein_g": 0.0,
+                  "carbs_g": 26.5,
+                  "fat_g": 0.0,
+                  "key_micronutrients": {}
+                }
+              ]
+            }
+        """.trimIndent()
+        val cola = GeminiVisionParser.parseMealVisionJson(colaJson, null, "gemini-4-hydrogen", isDemo = false)
+        assertTrue("Cola must remain at 0 micronutrients", cola.items.first().currentNutrients.micronutrients.isEmpty())
+    }
 }
