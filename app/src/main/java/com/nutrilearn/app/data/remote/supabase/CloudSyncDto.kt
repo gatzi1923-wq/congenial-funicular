@@ -98,7 +98,36 @@ data class RemoteLearningProgressDto(
 )
 
 object SupabaseErrorFormatter {
+    fun isInvalidRefreshTokenError(throwable: Throwable): Boolean {
+        if (throwable is HttpException) {
+            val code = throwable.code()
+            if (code == 400 || code == 401 || code == 403) {
+                val body = runCatching { throwable.response()?.errorBody()?.string() }.getOrNull().orEmpty().lowercase()
+                if (body.contains("refresh_token_not_found") ||
+                    body.contains("invalid refresh token") ||
+                    body.contains("already used") ||
+                    body.contains("invalid_grant") ||
+                    body.contains("session_not_found")
+                ) {
+                    return true
+                }
+            }
+        }
+        val msg = throwable.message?.lowercase().orEmpty()
+        return msg.contains("refresh_token_not_found") ||
+            msg.contains("invalid refresh token") ||
+            msg.contains("session expired")
+    }
+
+    fun sessionExpiredMessage(language: AppLanguage): String = language.t(
+        "Your cloud session expired — please sign in again to resume syncing.",
+        "Deine Cloud-Sitzung ist abgelaufen – bitte melde dich erneut an, um wieder zu synchronisieren."
+    )
+
     fun format(throwable: Throwable, language: AppLanguage): String {
+        if (isInvalidRefreshTokenError(throwable)) {
+            return sessionExpiredMessage(language)
+        }
         if (throwable is IOException) {
             return language.t(
                 "No internet connection — your meals are saved locally and will sync once online.",

@@ -230,6 +230,7 @@ class CloudSyncRepositoryImpl(
             val meta = syncDataStore.getMetadata()
             if (meta.session != null) {
                 runCatching { performSyncInternal(meta.session) }
+                    .onFailure { _syncState.update { it.copy(isSyncing = false) } }
             }
         }
     }
@@ -242,6 +243,7 @@ class CloudSyncRepositoryImpl(
             val lastSync = meta.lastSyncedAtMillis ?: 0L
             if (System.currentTimeMillis() - lastSync >= minIntervalMillis) {
                 runCatching { performSyncInternal(session) }
+                    .onFailure { _syncState.update { it.copy(isSyncing = false) } }
             }
         }
     }
@@ -300,6 +302,7 @@ class CloudSyncRepositoryImpl(
         var remoteChangedLocal = false
 
         // 1. Sync Profile & Daily Targets (Gemini API key NEVER leaves the device)
+        val localMeals = mealLogDao.getAllSnapshot().map { it.toDomain() }
         val localProfile = userPreferencesDataStore.userProfileFlow.first()
         val localTargets = dailyTargetDao.observe().first()?.targets ?: DailyTargets()
         val remoteProfiles = syncApi.getProfile(
@@ -313,7 +316,8 @@ class CloudSyncRepositoryImpl(
             localTargets = localTargets,
             localProfileUpdatedAtMillis = metadata.profileUpdatedAtMillis,
             remoteProfile = remoteProfiles.firstOrNull(),
-            nowMillis = now
+            nowMillis = now,
+            preferRemoteOnInitialSync = metadata.lastSyncedAtMillis == null && localMeals.isEmpty()
         )
         profilePlan.applyRemoteProfile?.let { remoteProf ->
             userPreferencesDataStore.saveProfile(remoteProf)
@@ -340,7 +344,6 @@ class CloudSyncRepositoryImpl(
         }
 
         // 2. Sync Logged Meals (per-meal merge + edit resolution + soft-delete tombstones)
-        val localMeals = mealLogDao.getAllSnapshot().map { it.toDomain() }
         val remoteMeals = syncApi.getMealLogs(
             apiKey = supabaseKey,
             authorization = authHeader,
@@ -474,14 +477,34 @@ class CloudSyncRepositoryImpl(
     }
 
     private suspend fun refreshSession(session: CloudAccountSession): CloudAccountSession {
-        val response = authApi.refreshToken(
-            apiKey = supabaseKey,
-            request = SupabaseRefreshTokenRequest(refreshToken = session.refreshToken)
-        )
-        val refreshed = response.toSessionOrNull(session.email)
-            ?: error("Session expired — please sign in again.")
-        syncDataStore.saveSession(refreshed)
-        return refreshed
+        return try {
+            val response = authApi.refreshToken(
+                apiKey = supabaseKey,
+                request = SupabaseRefreshTokenRequest(refreshToken = session.refreshToken)
+            )
+            val refreshed = response.toSessionOrNull(session.email)
+                ?: throw IllegalStateException("Session expired — please sign in again.")
+            syncDataStore.saveSession(refreshed)
+            refreshed
+        } catch (err: Throwable) {
+            val isTerminalAuthError = (err is HttpException && err.code() in listOf(400, 401, 403)) ||
+                SupabaseErrorFormatter.isInvalidRefreshTokenError(err)
+            if (isTerminalAuthError) {
+                val expiredMsg = SupabaseErrorFormatter.sessionExpiredMessage(currentLanguage())
+                syncDataStore.clearSession()
+                _syncState.update {
+                    it.copy(
+                        isSignedIn = false,
+                        userEmail = null,
+                        isSyncing = false,
+                        lastSyncedAtMillis = null,
+                        lastError = expiredMsg
+                    )
+                }
+                throw IllegalStateException(expiredMsg, err)
+            }
+            throw err
+        }
     }
 
     private suspend fun currentLanguage(): AppLanguage =

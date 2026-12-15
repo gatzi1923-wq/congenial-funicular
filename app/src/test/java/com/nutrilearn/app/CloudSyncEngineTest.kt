@@ -6,6 +6,7 @@ import com.nutrilearn.app.data.remote.supabase.RemoteFoodDto
 import com.nutrilearn.app.data.remote.supabase.RemoteLearningProgressDto
 import com.nutrilearn.app.data.remote.supabase.RemoteMealLogDto
 import com.nutrilearn.app.data.remote.supabase.RemoteProfileDto
+import com.nutrilearn.app.data.remote.supabase.SupabaseErrorFormatter
 import com.nutrilearn.app.data.sync.CloudSyncEngine
 import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.DailyTargets
@@ -227,5 +228,24 @@ class CloudSyncEngineTest {
         assertEquals("Matti Updated", pullPlan.applyRemoteProfile?.name)
         assertEquals("AIzaSecretLocalKey123", pullPlan.applyRemoteProfile?.geminiApiKey)
         assertEquals(2700.0, pullPlan.applyRemoteTargets?.kcal ?: 0.0, 0.01)
+
+        // Fresh device completing onboarding (newer local timestamp, 0 meals) still pulls remote cloud profile
+        val initialSignInPlan = CloudSyncEngine.planProfileSync(
+            userId = userId,
+            localProfile = localProfile.copy(name = "Fresh Device"),
+            localTargets = DailyTargets(kcal = 2200.0),
+            localProfileUpdatedAtMillis = 999_999L,
+            remoteProfile = remoteNewer,
+            nowMillis = 999_999L,
+            preferRemoteOnInitialSync = true
+        )
+        assertEquals("Matti Updated", initialSignInPlan.applyRemoteProfile?.name)
+        assertNull(initialSignInPlan.pushToRemote)
+
+        // Expired refresh token error detection & friendly bilingual message
+        val expiredErr = IllegalStateException("400: Invalid Refresh Token: refresh_token_not_found")
+        assertTrue(SupabaseErrorFormatter.isInvalidRefreshTokenError(expiredErr))
+        assertTrue(SupabaseErrorFormatter.format(expiredErr, AppLanguage.ENGLISH).contains("sign in again"))
+        assertTrue(SupabaseErrorFormatter.format(expiredErr, AppLanguage.GERMAN).contains("erneut an"))
     }
 }

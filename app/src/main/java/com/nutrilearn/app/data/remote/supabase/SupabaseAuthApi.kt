@@ -30,7 +30,7 @@ interface SupabaseAuthApi {
         @Body request: SupabaseResendRequest
     ): Response<Unit>
 
-    @POST("auth/v1/logout")
+    @POST("auth/v1/logout?scope=local")
     suspend fun signOut(
         @Header("apikey") apiKey: String,
         @Header("Authorization") authorization: String

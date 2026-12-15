@@ -241,7 +241,8 @@ object CloudSyncEngine {
         localTargets: DailyTargets,
         localProfileUpdatedAtMillis: Long,
         remoteProfile: RemoteProfileDto?,
-        nowMillis: Long
+        nowMillis: Long,
+        preferRemoteOnInitialSync: Boolean = false
     ): ProfileSyncPlan {
         if (remoteProfile == null) {
             val ts = if (localProfileUpdatedAtMillis > 0L) localProfileUpdatedAtMillis else nowMillis
@@ -255,7 +256,10 @@ object CloudSyncEngine {
             )
         }
 
-        return if (remoteProfile.updatedAtMillis > localProfileUpdatedAtMillis) {
+        val shouldPullRemote = preferRemoteOnInitialSync ||
+            remoteProfile.updatedAtMillis > localProfileUpdatedAtMillis
+
+        return if (shouldPullRemote) {
             // Preserve local Gemini API key strictly on device!
             val mergedProfile = remoteProfile.profileJson.toUserProfilePreservingKey(localProfile.geminiApiKey)
             ProfileSyncPlan(
