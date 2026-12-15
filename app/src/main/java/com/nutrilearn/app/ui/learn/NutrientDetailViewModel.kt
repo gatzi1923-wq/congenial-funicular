@@ -10,6 +10,7 @@ import com.nutrilearn.app.domain.model.MealLogEntry
 import com.nutrilearn.app.domain.model.MealSlot
 import com.nutrilearn.app.domain.model.MicronutrientIntake
 import com.nutrilearn.app.domain.model.NutrientArticle
+import com.nutrilearn.app.domain.model.NutrientContributor
 import com.nutrilearn.app.domain.model.NutrientTrendReport
 import com.nutrilearn.app.domain.model.NutrientType
 import com.nutrilearn.app.domain.model.TrendWindow
@@ -31,6 +32,7 @@ data class NutrientDetailUiState(
     val article: NutrientArticle,
     val isMastered: Boolean = false,
     val todayIntake: MicronutrientIntake? = null,
+    val contributors: List<NutrientContributor> = emptyList(),
     val trend14Day: NutrientTrendReport? = null,
     val topFoods: List<FoodItem> = emptyList(),
     val snackbarMessage: String? = null
@@ -76,10 +78,16 @@ class NutrientDetailViewModel(
         trend14DayFlow
     ) { progressMap, entries, targets, foods, trend14Day ->
         val summary = NutritionCalculator.aggregateDay(selectedDayStore.selectedEpochDay.value, entries, targets)
+        val contributors = NutritionCalculator.computeNutrientContributors(
+            type = nutrientType,
+            entries = entries,
+            targetRda = targets.rdaFor(nutrientType)
+        )
         NutrientDetailUiState(
             article = learningRepository.getArticle(nutrientType),
             isMastered = progressMap[nutrientType]?.isMastered == true,
             todayIntake = summary.statusFor(nutrientType),
+            contributors = contributors,
             trend14Day = trend14Day,
             topFoods = foods
         )

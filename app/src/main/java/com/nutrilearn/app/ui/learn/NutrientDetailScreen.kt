@@ -60,6 +60,7 @@ import com.nutrilearn.app.domain.i18n.localizedName
 import com.nutrilearn.app.domain.i18n.localizedShortNote
 import com.nutrilearn.app.domain.i18n.localizedSummaryReason
 import com.nutrilearn.app.domain.model.FoodItem
+import com.nutrilearn.app.ui.components.NutrientContributorsCard
 import com.nutrilearn.app.ui.components.NutrientFormatters
 import com.nutrilearn.app.ui.components.NutrientTrendSparkline
 import com.nutrilearn.app.ui.components.color
@@ -205,6 +206,15 @@ fun NutrientDetailScreen(
                         }
                     }
                 }
+            }
+
+            // Today's Food Contributors (100% Donut Chart + Breakdown)
+            item(key = "contributors_donut") {
+                NutrientContributorsCard(
+                    nutrientType = article.type,
+                    intake = state.todayIntake,
+                    contributors = state.contributors
+                )
             }
 
             // 14-Day Personal Trend Card

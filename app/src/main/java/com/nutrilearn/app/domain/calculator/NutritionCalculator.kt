@@ -7,6 +7,8 @@ import com.nutrilearn.app.domain.model.FoodItem
 import com.nutrilearn.app.domain.model.MealLogEntry
 import com.nutrilearn.app.domain.model.MealSlot
 import com.nutrilearn.app.domain.model.MicronutrientIntake
+import com.nutrilearn.app.domain.model.NutrientContributor
+import com.nutrilearn.app.domain.model.NutrientContributorSlice
 import com.nutrilearn.app.domain.model.NutrientProfile
 import com.nutrilearn.app.domain.model.NutrientStatus
 import com.nutrilearn.app.domain.model.NutrientType
@@ -180,6 +182,92 @@ object NutritionCalculator {
             micronutrientStatuses = microStatuses,
             entries = entries
         )
+    }
+
+    /**
+     * Computes which logged foods contributed to a specific micronutrient on a given day.
+     * Merges same-day entries sharing the same food name, sorts descending by contribution,
+     * and normalizes `shareOfIntakePercent` so all contributors sum to 100% of consumed intake.
+     */
+    fun computeNutrientContributors(
+        type: NutrientType,
+        entries: List<MealLogEntry>,
+        targetRda: Double
+    ): List<NutrientContributor> {
+        val positiveEntries = entries.mapNotNull { entry ->
+            val amt = entry.nutrients.amountOf(type)
+            if (amt > 0.0) entry to amt else null
+        }
+        if (positiveEntries.isEmpty()) return emptyList()
+
+        val grouped = positiveEntries.groupBy { (entry, _) -> entry.foodName.trim() }
+        val totalConsumed = positiveEntries.sumOf { (_, amt) -> amt }
+        if (totalConsumed <= 0.0) return emptyList()
+
+        return grouped.entries.map { (name, items) ->
+            val summedAmount = items.sumOf { (_, amt) -> amt }
+            val summedGrams = items.sumOf { (entry, _) -> entry.gramsOrMl }
+            val unit = items.first().first.unit
+            val sharePct = ((summedAmount / totalConsumed) * 100.0).toFloat()
+            val rdaPct = if (targetRda > 0.0) ((summedAmount / targetRda) * 100.0).toFloat() else 0f
+            NutrientContributor(
+                foodName = name,
+                totalGramsOrMl = summedGrams,
+                unit = unit,
+                logCount = items.size,
+                amount = summedAmount,
+                shareOfIntakePercent = sharePct,
+                percentOfRda = rdaPct
+            )
+        }.sortedByDescending { it.amount }
+    }
+
+    /**
+     * Groups ranked contributors into clean 100% donut chart slices: up to `maxPrimarySlices`
+     * individual foods plus an optional combined "Other" slice for remaining smaller contributors.
+     */
+    fun buildDonutSlices(
+        contributors: List<NutrientContributor>,
+        maxPrimarySlices: Int = 5
+    ): List<NutrientContributorSlice> {
+        if (contributors.isEmpty()) return emptyList()
+        val limit = max(1, maxPrimarySlices)
+        if (contributors.size <= limit) {
+            return contributors.mapIndexed { idx, item ->
+                NutrientContributorSlice(
+                    foodName = item.foodName,
+                    amount = item.amount,
+                    sharePercent = item.shareOfIntakePercent,
+                    percentOfRda = item.percentOfRda,
+                    isOther = false,
+                    otherCount = 0,
+                    colorIndex = idx
+                )
+            }
+        }
+
+        val primary = contributors.take(limit).mapIndexed { idx, item ->
+            NutrientContributorSlice(
+                foodName = item.foodName,
+                amount = item.amount,
+                sharePercent = item.shareOfIntakePercent,
+                percentOfRda = item.percentOfRda,
+                isOther = false,
+                otherCount = 0,
+                colorIndex = idx
+            )
+        }
+        val tail = contributors.drop(limit)
+        val otherSlice = NutrientContributorSlice(
+            foodName = null,
+            amount = tail.sumOf { it.amount },
+            sharePercent = tail.sumOf { it.shareOfIntakePercent.toDouble() }.toFloat(),
+            percentOfRda = tail.sumOf { it.percentOfRda.toDouble() }.toFloat(),
+            isOther = true,
+            otherCount = tail.size,
+            colorIndex = -1
+        )
+        return primary + otherSlice
     }
 
     private fun formatCompact(value: Double): String {
