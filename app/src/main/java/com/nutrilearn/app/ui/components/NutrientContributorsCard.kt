@@ -59,6 +59,12 @@ private val OtherSliceColor = Color(0xFF64748B) // Neutral Slate
 private fun sliceColorFor(colorIndex: Int): Color =
     if (colorIndex in ContributorSlicePalette.indices) ContributorSlicePalette[colorIndex] else OtherSliceColor
 
+private fun formatContributorPercent(percent: Double): String = when {
+    percent <= 0.0 -> "0%"
+    percent < 1.0 -> "<1%"
+    else -> "${percent.roundToInt()}%"
+}
+
 @Composable
 fun NutrientContributorsCard(
     nutrientType: NutrientType,
@@ -191,7 +197,7 @@ fun NutrientContributorsCard(
                                 FoodGermanCatalog.localizeFoodName(activeSlice.foodName.orEmpty(), lang)
                             }
                             Text(
-                                text = "${activeSlice.sharePercent.roundToInt()}%",
+                                text = formatContributorPercent(activeSlice.sharePercent.toDouble()),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = sliceColorFor(activeSlice.colorIndex)
@@ -303,13 +309,13 @@ fun NutrientContributorsCard(
                             Spacer(modifier = Modifier.width(8.dp))
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
-                                    text = "${contributor.shareOfIntakePercent.roundToInt()}%",
+                                    text = formatContributorPercent(contributor.shareOfIntakePercent),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = dotColor
                                 )
                                 Text(
-                                    text = "+${contributor.percentOfRda.roundToInt()}% ${tr("RDA", "Bedarf")}",
+                                    text = "+${formatContributorPercent(contributor.percentOfRda)} ${tr("RDA", "Bedarf")}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

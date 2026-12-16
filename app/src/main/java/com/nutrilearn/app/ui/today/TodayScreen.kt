@@ -533,15 +533,15 @@ private fun MacroOverviewCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(18.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             CalorieProgressRing(
                 consumedKcal = summary.totals.kcal,
                 targetKcal = summary.targets.kcal,
-                size = 138.dp,
-                strokeWidth = 13.dp
+                size = 130.dp,
+                strokeWidth = 12.dp
             )
 
             Column(

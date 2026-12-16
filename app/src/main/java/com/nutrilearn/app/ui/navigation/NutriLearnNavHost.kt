@@ -1,5 +1,7 @@
 package com.nutrilearn.app.ui.navigation
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
@@ -134,6 +136,7 @@ fun NutriLearnAppShell(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (showBottomBar) {
                 val lang = LocalAppLanguage.current
@@ -164,7 +167,9 @@ fun NutriLearnAppShell(
         NavHost(
             navController = navController,
             startDestination = BottomTab.TODAY.route,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
         ) {
             composable(BottomTab.TODAY.route) {
                 val vm: TodayViewModel = viewModel(

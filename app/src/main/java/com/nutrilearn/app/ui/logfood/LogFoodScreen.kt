@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nutrilearn.app.domain.i18n.FoodGermanCatalog
@@ -140,10 +141,12 @@ fun LogFoodScreen(
                 onValueChange = viewModel::onQueryChange,
                 placeholder = {
                     Text(
-                        tr(
-                            "Search yogurt, salmon, spinach, custom foods...",
-                            "Suche Joghurt, Lachs, Spinat, eigene Lebensmittel..."
-                        )
+                        text = tr(
+                            "Search foods, drinks, or brands...",
+                            "Lebensmittel oder Marken suchen..."
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
@@ -296,7 +299,7 @@ private fun FoodListRow(
                     style = MaterialTheme.typography.titleSmall
                 )
                 Text(
-                    text = "${FoodGermanCatalog.localizeCategory(food.category, lang)} • ${food.defaultServingLabel}",
+                    text = "${FoodGermanCatalog.localizeCategory(food.category, lang)} • ${cleanServingLabel(food.defaultServingLabel)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -325,3 +328,11 @@ private fun FoodListRow(
         }
     }
 }
+
+private val TrailingZeroServingRegex = Regex("""(\d+)\.0+\s*(g|ml|kg|l)\b""", RegexOption.IGNORE_CASE)
+private val MissingSpaceUnitRegex = Regex("""(\d)(g|ml)\b""", RegexOption.IGNORE_CASE)
+
+private fun cleanServingLabel(raw: String): String =
+    raw.trim()
+        .replace(TrailingZeroServingRegex) { m -> "${m.groupValues[1]} ${m.groupValues[2].lowercase()}" }
+        .replace(MissingSpaceUnitRegex) { m -> "${m.groupValues[1]} ${m.groupValues[2].lowercase()}" }

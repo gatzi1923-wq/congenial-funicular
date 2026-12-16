@@ -65,6 +65,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import com.nutrilearn.app.data.local.seed.FoodSeedData
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -305,7 +307,8 @@ fun ProfileScreen(
                                     Button(
                                         onClick = viewModel::syncCloudNow,
                                         enabled = !cloud.isSyncing,
-                                        modifier = Modifier.weight(1.3f)
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                        modifier = Modifier.weight(1.15f)
                                     ) {
                                         if (cloud.isSyncing) {
                                             CircularProgressIndicator(
@@ -316,16 +319,27 @@ fun ProfileScreen(
                                             Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                                         }
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text(tr("Sync Now", "Jetzt synchronisieren"))
+                                        Text(
+                                            text = tr("Sync Now", "Synchronisieren"),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                     OutlinedButton(
                                         onClick = viewModel::signOutCloudAccount,
                                         enabled = !cloud.isSyncing,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text(tr("Sign Out", "Abmelden"))
+                                        Text(
+                                            text = tr("Sign Out", "Abmelden"),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             } else {
@@ -675,10 +689,11 @@ fun ProfileScreen(
                             Icon(Icons.Filled.Language, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Text(tr("Language / Sprache", "Sprache / Language"), style = MaterialTheme.typography.titleMedium)
                         }
+                        val seededFoodCount = FoodSeedData.initialFoods.size
                         Text(
                             text = tr(
-                                "Translates the entire app, all 116 database foods, encyclopedia articles, offline & Gemini AI recipes, and home screen widgets.",
-                                "Übersetzt die gesamte App, alle 116 Lebensmittel in der Datenbank, Wissensartikel, Offline- & Gemini-KI-Rezepte sowie die Startbildschirm-Widgets."
+                                "Translates the entire app, all $seededFoodCount database foods, encyclopedia articles, offline & Gemini AI recipes, and home screen widgets.",
+                                "Übersetzt die gesamte App, alle $seededFoodCount Lebensmittel in der Datenbank, Wissensartikel, Offline- & Gemini-KI-Rezepte sowie die Startbildschirm-Widgets."
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -719,26 +734,28 @@ fun ProfileScreen(
                             OutlinedTextField(
                                 value = ageText,
                                 onValueChange = { ageText = it },
-                                label = { Text(tr("Age", "Alter")) },
+                                label = { Text(tr("Age", "Alter"), maxLines = 1, softWrap = false) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(0.85f)
                             )
                             OutlinedTextField(
                                 value = weightText,
                                 onValueChange = { weightText = it },
-                                label = { Text(tr("Weight (kg)", "Gewicht (kg)")) },
+                                label = { Text(tr("Weight", "Gewicht"), maxLines = 1, softWrap = false) },
+                                suffix = { Text("kg") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1.1f)
                             )
                             OutlinedTextField(
                                 value = heightText,
                                 onValueChange = { heightText = it },
-                                label = { Text(tr("Height (cm)", "Größe (cm)")) },
+                                label = { Text(tr("Height", "Größe"), maxLines = 1, softWrap = false) },
+                                suffix = { Text("cm") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1.05f)
                             )
                         }
 

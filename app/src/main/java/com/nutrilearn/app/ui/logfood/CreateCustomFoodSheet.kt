@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -68,7 +69,8 @@ fun CreateCustomFoodSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState
+        sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding()
     ) {
         Column(
             modifier = Modifier
@@ -149,7 +151,7 @@ fun CreateCustomFoodSheet(
                 OutlinedTextField(
                     value = carbs,
                     onValueChange = { carbs = it },
-                    label = { Text(tr("Carbs (g)", "Kohlenh. (g)")) },
+                    label = { Text(tr("Carbs (g)", "Kohlenhydrate (g)"), maxLines = 1, softWrap = false) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.weight(1f)
@@ -157,20 +159,20 @@ fun CreateCustomFoodSheet(
                 OutlinedTextField(
                     value = fat,
                     onValueChange = { fat = it },
-                    label = { Text(tr("Fat (g)", "Fett (g)")) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = fiber,
-                    onValueChange = { fiber = it },
-                    label = { Text(tr("Fiber (g)", "Ballastst. (g)")) },
+                    label = { Text(tr("Fat (g)", "Fett (g)"), maxLines = 1, softWrap = false) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
             }
+            OutlinedTextField(
+                value = fiber,
+                onValueChange = { fiber = it },
+                label = { Text(tr("Fiber (g)", "Ballaststoffe (g)"), maxLines = 1, softWrap = false) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
 
             HorizontalDivider()
             Text(tr("Key Micronutrients (optional, per 100 $unit)", "Wichtige Mikronährstoffe (optional, pro 100 $unit)"), style = MaterialTheme.typography.titleSmall)
