@@ -59,9 +59,9 @@ private val OtherSliceColor = Color(0xFF64748B) // Neutral Slate
 private fun sliceColorFor(colorIndex: Int): Color =
     if (colorIndex in ContributorSlicePalette.indices) ContributorSlicePalette[colorIndex] else OtherSliceColor
 
-private fun formatContributorPercent(percent: Double): String = when {
-    percent <= 0.0 -> "0%"
-    percent < 1.0 -> "<1%"
+private fun formatContributorPercent(percent: Float): String = when {
+    percent <= 0f -> "0%"
+    percent < 1f -> "<1%"
     else -> "${percent.roundToInt()}%"
 }
 
@@ -197,7 +197,7 @@ fun NutrientContributorsCard(
                                 FoodGermanCatalog.localizeFoodName(activeSlice.foodName.orEmpty(), lang)
                             }
                             Text(
-                                text = formatContributorPercent(activeSlice.sharePercent.toDouble()),
+                                text = formatContributorPercent(activeSlice.sharePercent),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = sliceColorFor(activeSlice.colorIndex)
