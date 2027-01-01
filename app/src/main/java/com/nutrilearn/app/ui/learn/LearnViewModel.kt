@@ -74,6 +74,8 @@ class LearnViewModel(
     private val filter = MutableStateFlow(LearnFilter.ALL)
     private val customFactId = MutableStateFlow<String?>(null)
     private val deepDiveState = MutableStateFlow<Triple<FoodFactDeepDive?, Boolean, String?>>(Triple(null, false, null))
+    private val optimisticMasteredTypes = MutableStateFlow<Set<NutrientType>>(emptySet())
+    private val prefetchedDeepDives = mutableMapOf<String, FoodFactDeepDive>()
     private var activeLanguage: AppLanguage = AppLanguage.ENGLISH
     private var latestLoggedFoodNames: List<String> = emptyList()
 
@@ -133,15 +135,31 @@ class LearnViewModel(
         articlesFlow,
         userPreferencesRepository.observeUserProfile(),
         customFactId,
-        deepDiveState
-    ) { base, profile, overrideFactId, dd ->
+        deepDiveState,
+        optimisticMasteredTypes
+    ) { base, profile, overrideFactId, dd, optimisticMastered ->
         val lang = profile.language
         activeLanguage = lang
         val todayFact = FoodFactCatalog.factForEpochDay(LocalDate.now().toEpochDay(), lang)
         val shownFact = overrideFactId?.let { FoodFactCatalog.getById(it, lang) } ?: todayFact
         val validDeepDive = dd.first?.takeIf { it.factId == shownFact.id && it.languageCode == lang.code }
-        val factMastered = shownFact.relatedNutrient in base.masteredTypes
+        val mergedMastered = base.masteredTypes + optimisticMastered
+        val factMastered = shownFact.relatedNutrient in mergedMastered
+        val mergedItems = if (optimisticMastered.isEmpty()) {
+            base.items
+        } else {
+            base.items.map { item ->
+                if (item.article.type in optimisticMastered && !item.progress.isMastered) {
+                    item.copy(progress = item.progress.copy(isMastered = true))
+                } else {
+                    item
+                }
+            }
+        }
         base.copy(
+            masteredCount = mergedMastered.size,
+            masteredTypes = mergedMastered,
+            items = mergedItems,
             currentFact = shownFact,
             currentFactNutrientMastered = factMastered,
             isViewingTodaysFact = shownFact.id == todayFact.id,
@@ -210,8 +228,16 @@ class LearnViewModel(
     }
 
     fun markFactNutrientMastered(type: NutrientType) {
+        // Optimistic update: increment X / 24 and unlock immediately, rolling back on DB error
+        optimisticMasteredTypes.value = optimisticMasteredTypes.value + type
         viewModelScope.launch {
-            learningRepository.markMastered(type, true)
+            runCatching {
+                learningRepository.markMastered(type, true)
+            }.onFailure {
+                optimisticMasteredTypes.value = optimisticMasteredTypes.value - type
+            }.onSuccess {
+                optimisticMasteredTypes.value = optimisticMasteredTypes.value - type
+            }
         }
     }
 
@@ -221,10 +247,24 @@ class LearnViewModel(
     }
 
     private fun loadCachedDeepDiveFor(factId: String) {
+        val cacheKey = "${factId}_${activeLanguage.code}"
+        prefetchedDeepDives[cacheKey]?.let { warm ->
+            deepDiveState.value = Triple(warm, false, null)
+            return
+        }
         viewModelScope.launch {
             val cached = foodFactDeepDiveRepository.getCached(factId, activeLanguage)
             if (cached != null) {
+                prefetchedDeepDives[cacheKey] = cached
                 deepDiveState.value = Triple(cached, false, null)
+            }
+            // Quietly warm up next Food-Fact cache so "Another fact" transitions instantly
+            val nextFact = FoodFactCatalog.nextAfter(factId, activeLanguage)
+            val nextKey = "${nextFact.id}_${activeLanguage.code}"
+            if (nextKey !in prefetchedDeepDives) {
+                foodFactDeepDiveRepository.getCached(nextFact.id, activeLanguage)?.let { nextCached ->
+                    prefetchedDeepDives[nextKey] = nextCached
+                }
             }
         }
     }

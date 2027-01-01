@@ -11,6 +11,7 @@ import com.nutrilearn.app.domain.model.MealVisionAnalysis
 import com.nutrilearn.app.domain.repository.MealLogRepository
 import com.nutrilearn.app.domain.repository.MealVisionRepository
 import com.nutrilearn.app.domain.repository.UserPreferencesRepository
+import com.nutrilearn.app.domain.util.ActionIdempotencyGuard
 import com.nutrilearn.app.ui.state.SelectedDayStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +45,7 @@ class MealVisionViewModel(
 
     private var demoCounter = 0
     private var hasManuallySelectedSlot = false
+    private val idempotencyGuard = ActionIdempotencyGuard()
 
     init {
         viewModelScope.launch {
@@ -75,7 +77,9 @@ class MealVisionViewModel(
 
     fun analyzeDescription() {
         val currentContext = _uiState.value.contextNote.trim()
-        if (currentContext.isBlank()) return
+        if (currentContext.isBlank() || _uiState.value.isAnalyzing) return
+        val key = "vision_text_$currentContext"
+        if (!idempotencyGuard.tryAcquire(key, dedupeWindowMs = 2_000L)) return
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
@@ -93,9 +97,11 @@ class MealVisionViewModel(
             )
             result.fold(
                 onSuccess = { analysis ->
+                    idempotencyGuard.markCompleted(key)
                     _uiState.update { it.copy(isAnalyzing = false, analysis = analysis) }
                 },
                 onFailure = { error ->
+                    idempotencyGuard.releaseOnError(key)
                     _uiState.update {
                         it.copy(
                             isAnalyzing = false,
@@ -108,6 +114,9 @@ class MealVisionViewModel(
     }
 
     fun analyzeImage(uri: Uri) {
+        if (_uiState.value.isAnalyzing) return
+        val key = "vision_img_$uri"
+        if (!idempotencyGuard.tryAcquire(key, dedupeWindowMs = 2_000L)) return
         viewModelScope.launch {
             val currentContext = _uiState.value.contextNote.trim()
             _uiState.update {
@@ -127,9 +136,11 @@ class MealVisionViewModel(
             )
             result.fold(
                 onSuccess = { analysis ->
+                    idempotencyGuard.markCompleted(key)
                     _uiState.update { it.copy(isAnalyzing = false, analysis = analysis) }
                 },
                 onFailure = { error ->
+                    idempotencyGuard.releaseOnError(key)
                     _uiState.update {
                         it.copy(
                             isAnalyzing = false,
@@ -190,25 +201,28 @@ class MealVisionViewModel(
         val selectedItems = analysis.items.filter { it.included }
         if (selectedItems.isEmpty()) return
 
+        val epochDay = selectedDayStore.selectedEpochDay.value
+        val key = "vision_log_${epochDay}_${analysis.mealTitle}_${selectedItems.size}"
         viewModelScope.launch {
-            val epochDay = selectedDayStore.selectedEpochDay.value
-            val now = System.currentTimeMillis()
-            val sourceLabel = if (analysis.photoUri.isNullOrBlank()) "AI Meal Estimate" else "AI Meal Vision"
-            val entries = selectedItems.mapIndexed { idx, item ->
-                MealLogEntry(
-                    epochDay = epochDay,
-                    loggedAtMillis = now + idx,
-                    mealSlot = state.selectedMealSlot,
-                    foodName = item.name,
-                    gramsOrMl = item.editedGrams,
-                    unit = "g",
-                    mixSummary = "$sourceLabel • ${analysis.mealTitle}",
-                    photoUri = analysis.photoUri,
-                    nutrients = item.currentNutrients
-                )
+            idempotencyGuard.runIdempotent(key, dedupeWindowMs = 2_000L) {
+                val now = System.currentTimeMillis()
+                val sourceLabel = if (analysis.photoUri.isNullOrBlank()) "AI Meal Estimate" else "AI Meal Vision"
+                val entries = selectedItems.mapIndexed { idx, item ->
+                    MealLogEntry(
+                        epochDay = epochDay,
+                        loggedAtMillis = now + idx,
+                        mealSlot = state.selectedMealSlot,
+                        foodName = item.name,
+                        gramsOrMl = item.editedGrams,
+                        unit = "g",
+                        mixSummary = "$sourceLabel • ${analysis.mealTitle}",
+                        photoUri = analysis.photoUri,
+                        nutrients = item.currentNutrients
+                    )
+                }
+                mealLogRepository.logMeals(entries)
+                _uiState.update { it.copy(loggedSuccess = true) }
             }
-            mealLogRepository.logMeals(entries)
-            _uiState.update { it.copy(loggedSuccess = true) }
         }
     }
 

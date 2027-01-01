@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
@@ -53,8 +55,10 @@ import com.nutrilearn.app.domain.i18n.localizedName
 import com.nutrilearn.app.domain.model.CompleteMealSuggestion
 import com.nutrilearn.app.domain.model.MealSlot
 import com.nutrilearn.app.domain.model.MealSuggestionResult
+import com.nutrilearn.app.ui.components.V2ContentSkeletonCard
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
+import com.nutrilearn.app.ui.theme.LocalExperimentalUiV2
 import com.nutrilearn.app.ui.theme.StatusHighColor
 import com.nutrilearn.app.ui.theme.StatusLowColor
 import com.nutrilearn.app.ui.theme.StatusOptimalColor
@@ -73,6 +77,7 @@ fun MealSuggestionsSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val lang = LocalAppLanguage.current
+    val isV2 = LocalExperimentalUiV2.current
     var selectedSlot by remember { mutableStateOf(MealSlot.forNow()) }
     var userNote by remember { mutableStateOf("") }
 
@@ -84,6 +89,8 @@ fun MealSuggestionsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
@@ -302,6 +309,12 @@ fun MealSuggestionsSheet(
                         )
                     }
                 }
+            }
+
+            // Shimmering skeleton cards while Gemini AI Chef is crafting recipes in V2
+            if (isV2 && aiMealState.isLoading) {
+                V2ContentSkeletonCard(lines = 3)
+                V2ContentSkeletonCard(lines = 2)
             }
 
             // AI-generated meals (shown at top when generated)

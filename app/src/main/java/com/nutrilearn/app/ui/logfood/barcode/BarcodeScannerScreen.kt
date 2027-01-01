@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -90,10 +91,12 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.nutrilearn.app.domain.i18n.FoodGermanCatalog
 import com.nutrilearn.app.domain.model.FoodItem
+import com.nutrilearn.app.ui.components.V2SkeletonBox
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
 import com.nutrilearn.app.ui.logfood.CreateCustomFoodSheet
 import com.nutrilearn.app.ui.logfood.PortionLogSheet
+import com.nutrilearn.app.ui.theme.LocalExperimentalUiV2
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
@@ -320,10 +323,12 @@ fun BarcodeScannerScreen(
             }
 
             // Bottom status / result panel
+            val isV2 = LocalExperimentalUiV2.current
             Surface(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .padding(16.dp),
                 shape = RoundedCornerShape(20.dp),
                 tonalElevation = 4.dp
@@ -347,22 +352,43 @@ fun BarcodeScannerScreen(
                     }
 
                     is BarcodeScanUiState.Loading -> {
-                        Row(
-                            modifier = Modifier.padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
-                            Column {
-                                Text(tr("Looking up ${state.barcode}...", "Suche ${state.barcode}..."), style = MaterialTheme.typography.titleSmall)
+                        if (isV2) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
                                 Text(
-                                    tr(
-                                        "Checking offline Room cache & OpenFoodFacts",
-                                        "Prüfe Offline-Cache & OpenFoodFacts"
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = tr("Looking up ${state.barcode}…", "Suche ${state.barcode}…"),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
                                 )
+                                V2SkeletonBox(modifier = Modifier.fillMaxWidth(0.7f).height(14.dp))
+                                V2SkeletonBox(modifier = Modifier.fillMaxWidth(0.5f).height(10.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    V2SkeletonBox(modifier = Modifier.weight(1f).height(34.dp), shape = RoundedCornerShape(10.dp))
+                                    V2SkeletonBox(modifier = Modifier.weight(1f).height(34.dp), shape = RoundedCornerShape(10.dp))
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.padding(18.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                                Column {
+                                    Text(tr("Looking up ${state.barcode}...", "Suche ${state.barcode}..."), style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        tr(
+                                            "Checking offline Room cache & OpenFoodFacts",
+                                            "Prüfe Offline-Cache & OpenFoodFacts"
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }

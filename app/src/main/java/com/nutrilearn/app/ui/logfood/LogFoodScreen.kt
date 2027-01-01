@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -79,6 +80,7 @@ import com.nutrilearn.app.domain.model.FoodSource
 import com.nutrilearn.app.ui.components.FadingHorizontalChipRow
 import com.nutrilearn.app.ui.components.ProfileCornerButton
 import com.nutrilearn.app.ui.components.V2Card
+import com.nutrilearn.app.ui.components.tabularNumbers
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
 import com.nutrilearn.app.ui.theme.LocalExperimentalUiV2
@@ -151,6 +153,7 @@ fun LogFoodScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .imePadding()
         ) {
             // Top 3 Fast Multi-Modal Input Cards
             Row(
@@ -542,19 +545,19 @@ private fun FoodListRow(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "${tr("P", "E")} ${food.nutrientsPer100.proteinG.roundToInt()}g",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp).tabularNumbers(),
                             fontWeight = FontWeight.SemiBold,
                             color = v2.proteinAccent
                         )
                         Text(
                             text = "${tr("C", "KH")} ${food.nutrientsPer100.carbsG.roundToInt()}g",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp).tabularNumbers(),
                             fontWeight = FontWeight.SemiBold,
                             color = v2.carbsAccent
                         )
                         Text(
                             text = "F ${food.nutrientsPer100.fatG.roundToInt()}g",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp).tabularNumbers(),
                             fontWeight = FontWeight.SemiBold,
                             color = v2.fatAccent
                         )
@@ -564,7 +567,7 @@ private fun FoodListRow(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = "${food.nutrientsPer100.kcal.roundToInt()}",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.tabularNumbers(),
                         fontWeight = FontWeight.ExtraBold,
                         color = v2.brandForest
                     )

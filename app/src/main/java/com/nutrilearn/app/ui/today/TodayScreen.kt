@@ -1,8 +1,13 @@
 package com.nutrilearn.app.ui.today
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -88,7 +93,12 @@ import com.nutrilearn.app.ui.components.MacroProgressBar
 import com.nutrilearn.app.ui.components.MicronutrientRow
 import com.nutrilearn.app.ui.components.NutrientFormatters
 import com.nutrilearn.app.ui.components.ProfileCornerButton
+import com.nutrilearn.app.ui.components.V2AmbientPhotoThumbnail
 import com.nutrilearn.app.ui.components.V2Card
+import com.nutrilearn.app.ui.components.V2UndoToastBanner
+import com.nutrilearn.app.ui.components.balancedHeadline
+import com.nutrilearn.app.ui.components.tabularNumbers
+import com.nutrilearn.app.ui.components.v2MinTouchTarget
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
 import com.nutrilearn.app.ui.theme.CarbsAccent
@@ -198,11 +208,12 @@ fun TodayScreen(
                                     else -> v2.calmNeutralBg
                                 },
                                 modifier = Modifier
+                                    .v2MinTouchTarget()
                                     .clip(RoundedCornerShape(999.dp))
                                     .clickable(onClick = onOpenTrends)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
@@ -218,7 +229,7 @@ fun TodayScreen(
                                     )
                                     Text(
                                         text = "${streak.streakDays}",
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.labelMedium.tabularNumbers(),
                                         fontWeight = FontWeight.Bold,
                                         color = when {
                                             streak.isMilestone -> v2.optimal
@@ -240,16 +251,19 @@ fun TodayScreen(
                                 shape = RoundedCornerShape(999.dp),
                                 color = if (optimalCount > 0) v2.brandForestSoft else v2.calmNeutralBg,
                                 modifier = Modifier
+                                    .v2MinTouchTarget()
                                     .clip(RoundedCornerShape(999.dp))
                                     .clickable(onClick = onOpenTrends)
                             ) {
-                                Text(
-                                    text = "$optimalCount/24",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (optimalCount > 0) v2.brandForest else v2.calmNeutral,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "$optimalCount/24",
+                                        style = MaterialTheme.typography.labelMedium.tabularNumbers(),
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (optimalCount > 0) v2.brandForest else v2.calmNeutral,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -268,13 +282,16 @@ fun TodayScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
-        LazyColumn(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(innerPadding)
         ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = if (state.pendingMealDelete != null) 88.dp else 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
             item(key = "date_strip") {
                 DateStripSelector(
                     selectedEpochDay = state.selectedEpochDay,
@@ -567,7 +584,7 @@ fun TodayScreen(
                 ) {
                     Text(
                         text = tr("Micronutrient Breakdown (24)", "Mikronährstoffe im Detail (24)"),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = if (isV2) MaterialTheme.typography.titleLarge.balancedHeadline() else MaterialTheme.typography.titleLarge,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                     Text(
@@ -666,6 +683,29 @@ fun TodayScreen(
                             )
                         }
                     }
+                }
+            }
+            }
+
+            // Phase 2 Craft: 5-second Undo toast with live countdown bar for optimistic meal delete
+            val pendingDelete = state.pendingMealDelete
+            AnimatedVisibility(
+                visible = pendingDelete != null,
+                enter = fadeIn() + slideInVertically { it / 2 },
+                exit = fadeOut() + slideOutVertically { it / 2 },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                pendingDelete?.let { pending ->
+                    val deletedName = FoodGermanCatalog.localizeFoodName(pending.entry.foodName, lang)
+                    V2UndoToastBanner(
+                        message = tr("Removed $deletedName", "$deletedName entfernt"),
+                        undoLabel = tr("Undo", "Rückgängig"),
+                        durationMillis = 5_000L,
+                        key = pending.token,
+                        onUndo = viewModel::undoPendingMealDelete
+                    )
                 }
             }
         }
@@ -872,14 +912,23 @@ private fun LoggedMealCard(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (!entry.photoUri.isNullOrBlank()) {
-                AsyncImage(
-                    model = entry.photoUri,
-                    contentDescription = entry.foodName,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                )
+                if (isV2) {
+                    V2AmbientPhotoThumbnail(
+                        model = entry.photoUri,
+                        contentDescription = entry.foodName,
+                        modifier = Modifier.size(52.dp),
+                        cornerRadius = 10.dp
+                    )
+                } else {
+                    AsyncImage(
+                        model = entry.photoUri,
+                        contentDescription = entry.foodName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                    )
+                }
             }
 
             Column(
@@ -933,7 +982,7 @@ private fun LoggedMealCard(
                         "${tr("P", "E")} ${entry.nutrients.proteinG.roundToInt()}g  " +
                         "${tr("C", "KH")} ${entry.nutrients.carbsG.roundToInt()}g  " +
                         "F ${entry.nutrients.fatG.roundToInt()}g",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = if (isV2) MaterialTheme.typography.bodySmall.tabularNumbers() else MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

@@ -28,8 +28,12 @@ import com.nutrilearn.app.domain.repository.HealthConnectRepository
 import com.nutrilearn.app.domain.repository.MealLogRepository
 import com.nutrilearn.app.domain.repository.MealVisionRepository
 import com.nutrilearn.app.domain.repository.UserPreferencesRepository
+import com.nutrilearn.app.domain.util.ActionIdempotencyGuard
 import com.nutrilearn.app.ui.state.SelectedDayStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,8 +42,14 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.nutrilearn.app.domain.i18n.t
 import java.time.LocalDate
+
+data class PendingMealDelete(
+    val entry: MealLogEntry,
+    val token: Long
+)
 
 data class AiMealSuggestionState(
     val isLoading: Boolean = false,
@@ -68,6 +78,7 @@ data class TodayUiState(
     val energyBalance: DailyEnergyBalance? = null,
     val isRefreshingHealth: Boolean = false,
     val aiMealState: AiMealSuggestionState = AiMealSuggestionState(),
+    val pendingMealDelete: PendingMealDelete? = null,
     val snackbarMessage: String? = null
 )
 
@@ -85,8 +96,13 @@ class TodayViewModel(
     private val statusFilter = MutableStateFlow<NutrientStatus?>(null)
     private val snackbarMessage = MutableStateFlow<String?>(null)
     private val aiMealState = MutableStateFlow(AiMealSuggestionState())
-    private val healthActivity = MutableStateFlow<DailyHealthActivity?>(null)
+    private val healthActivityCache = MutableStateFlow<Map<Long, DailyHealthActivity>>(emptyMap())
     private val isRefreshingHealth = MutableStateFlow(false)
+    private val optimisticDeletedIds = MutableStateFlow<Set<Long>>(emptySet())
+    private val optimisticEditedById = MutableStateFlow<Map<Long, MealLogEntry>>(emptyMap())
+    private val pendingMealDelete = MutableStateFlow<PendingMealDelete?>(null)
+    private var pendingDeleteCommitJob: Job? = null
+    private val idempotencyGuard = ActionIdempotencyGuard()
 
     init {
         viewModelScope.launch {
@@ -99,14 +115,29 @@ class TodayViewModel(
                 .distinctUntilChanged()
                 .collect { (epochDay, hasRead) ->
                     if (hasRead) {
+                        // Stale-while-revalidate: keep cached day visible immediately while refreshing silently
                         isRefreshingHealth.value = true
                         try {
-                            healthActivity.value = healthConnectRepository.readDailyActivity(epochDay)
+                            val fresh = healthConnectRepository.readDailyActivity(epochDay)
+                            if (fresh != null) {
+                                healthActivityCache.value = healthActivityCache.value + (epochDay to fresh)
+                            }
+                            // Prefetch previous day quietly so swiping left in date strip feels instant
+                            val prevDay = epochDay - 1L
+                            if (prevDay !in healthActivityCache.value) {
+                                launch {
+                                    runCatching { healthConnectRepository.readDailyActivity(prevDay) }
+                                        .getOrNull()
+                                        ?.let { prevActivity ->
+                                            healthActivityCache.value = healthActivityCache.value + (prevDay to prevActivity)
+                                        }
+                                }
+                            }
                         } finally {
                             isRefreshingHealth.value = false
                         }
                     } else {
-                        healthActivity.value = null
+                        healthActivityCache.value = emptyMap()
                         isRefreshingHealth.value = false
                     }
                 }
@@ -114,7 +145,15 @@ class TodayViewModel(
     }
 
     private val entriesForDay = selectedDayStore.selectedEpochDay.flatMapLatest { epochDay ->
-        mealLogRepository.observeMealsForDay(epochDay)
+        combine(
+            mealLogRepository.observeMealsForDay(epochDay),
+            optimisticDeletedIds,
+            optimisticEditedById
+        ) { rawEntries, deletedIds, editedMap ->
+            rawEntries
+                .filterNot { it.id in deletedIds }
+                .map { entry -> editedMap[entry.id] ?: entry }
+        }
     }
 
     private val summaryFlow = combine(
@@ -211,13 +250,13 @@ class TodayViewModel(
 
     private val healthBundleFlow = combine(
         healthConnectRepository.observeConnectionState(),
-        healthActivity,
+        healthActivityCache,
         isRefreshingHealth,
         userPreferencesRepository.observeUserProfile()
-    ) { hcState, activity, refreshing, profile ->
+    ) { hcState, activityMap, refreshing, profile ->
         HealthBundle(
             hasReadPermission = hcState.hasAnyReadPermission,
-            activity = activity,
+            activityByDay = activityMap,
             refreshing = refreshing,
             goal = profile.goal,
             addActiveBurnToTarget = profile.addActiveBurnToTarget,
@@ -228,7 +267,7 @@ class TodayViewModel(
 
     private data class HealthBundle(
         val hasReadPermission: Boolean,
-        val activity: DailyHealthActivity?,
+        val activityByDay: Map<Long, DailyHealthActivity>,
         val refreshing: Boolean,
         val goal: com.nutrilearn.app.domain.model.NutritionGoal,
         val addActiveBurnToTarget: Boolean,
@@ -242,10 +281,11 @@ class TodayViewModel(
         baseFlow,
         healthBundleFlow,
         aiMealState,
+        pendingMealDelete,
         snackbarMessage
-    ) { base, health, aiState, msg ->
+    ) { base, health, aiState, pendingDel, msg ->
         currentLanguage = health.language
-        val dayActivity = health.activity?.takeIf { it.epochDay == base.selectedEpochDay }
+        val dayActivity = health.activityByDay[base.selectedEpochDay]
         val effectiveTargetKcal = HealthBalanceCalculator.effectiveCalorieTarget(
             baseTargetKcal = base.summary.targets.kcal,
             activity = dayActivity,
@@ -273,6 +313,7 @@ class TodayViewModel(
             energyBalance = balance,
             isRefreshingHealth = health.refreshing,
             aiMealState = aiState,
+            pendingMealDelete = pendingDel,
             snackbarMessage = msg
         )
     }.stateIn(
@@ -291,9 +332,13 @@ class TodayViewModel(
 
     fun refreshHealthActivity() {
         viewModelScope.launch {
+            val day = selectedDayStore.selectedEpochDay.value
             isRefreshingHealth.value = true
             try {
-                healthActivity.value = healthConnectRepository.readDailyActivity(selectedDayStore.selectedEpochDay.value)
+                val fresh = healthConnectRepository.readDailyActivity(day)
+                if (fresh != null) {
+                    healthActivityCache.value = healthActivityCache.value + (day to fresh)
+                }
             } finally {
                 isRefreshingHealth.value = false
             }
@@ -317,15 +362,79 @@ class TodayViewModel(
     }
 
     fun updateMeal(updatedEntry: MealLogEntry) {
+        // Optimistic update: reflect edited meal immediately in ring, macros, and nutrient grid
+        optimisticEditedById.value = optimisticEditedById.value + (updatedEntry.id to updatedEntry)
         viewModelScope.launch {
-            mealLogRepository.updateMeal(updatedEntry)
+            runCatching {
+                mealLogRepository.updateMeal(updatedEntry)
+            }.onFailure {
+                optimisticEditedById.value = optimisticEditedById.value - updatedEntry.id
+                snackbarMessage.value = currentLanguage.t(
+                    "Could not save edit — reverted",
+                    "Änderung konnte nicht gespeichert werden"
+                )
+            }.onSuccess {
+                optimisticEditedById.value = optimisticEditedById.value - updatedEntry.id
+            }
         }
     }
 
     fun deleteMeal(entryId: Long) {
-        viewModelScope.launch {
-            mealLogRepository.deleteMeal(entryId)
+        val entry = uiState.value.summary.entries.firstOrNull { it.id == entryId }
+        if (entry == null) {
+            viewModelScope.launch { mealLogRepository.deleteMeal(entryId) }
+            return
         }
+        // Flush any previous pending delete immediately before starting a new 5s Undo window
+        commitPendingDeleteImmediately()
+
+        val token = System.currentTimeMillis()
+        optimisticDeletedIds.value = optimisticDeletedIds.value + entry.id
+        pendingMealDelete.value = PendingMealDelete(entry = entry, token = token)
+        pendingDeleteCommitJob = viewModelScope.launch {
+            delay(5_000L)
+            if (pendingMealDelete.value?.token == token) {
+                pendingMealDelete.value = null
+                runCatching {
+                    mealLogRepository.deleteMeal(entry.id)
+                }.onFailure {
+                    optimisticDeletedIds.value = optimisticDeletedIds.value - entry.id
+                    snackbarMessage.value = currentLanguage.t(
+                        "Delete failed — restored ${entry.foodName}",
+                        "Löschen fehlgeschlagen — ${entry.foodName} wiederhergestellt"
+                    )
+                }.onSuccess {
+                    optimisticDeletedIds.value = optimisticDeletedIds.value - entry.id
+                }
+            }
+        }
+    }
+
+    fun undoPendingMealDelete() {
+        val pending = pendingMealDelete.value ?: return
+        pendingDeleteCommitJob?.cancel()
+        pendingDeleteCommitJob = null
+        pendingMealDelete.value = null
+        optimisticDeletedIds.value = optimisticDeletedIds.value - pending.entry.id
+    }
+
+    fun commitPendingDeleteImmediately() {
+        val pending = pendingMealDelete.value ?: return
+        pendingDeleteCommitJob?.cancel()
+        pendingDeleteCommitJob = null
+        pendingMealDelete.value = null
+        val entryId = pending.entry.id
+        viewModelScope.launch {
+            withContext(NonCancellable) {
+                runCatching { mealLogRepository.deleteMeal(entryId) }
+                optimisticDeletedIds.value = optimisticDeletedIds.value - entryId
+            }
+        }
+    }
+
+    override fun onCleared() {
+        commitPendingDeleteImmediately()
+        super.onCleared()
     }
 
     fun copyPreviousDayMeals() {
@@ -337,27 +446,32 @@ class TodayViewModel(
             )
             return
         }
+        val targetDay = selectedDayStore.selectedEpochDay.value
+        val actionKey = "copy_prev_$targetDay"
         viewModelScope.launch {
-            val targetDay = selectedDayStore.selectedEpochDay.value
-            val now = System.currentTimeMillis()
-            val cloned = sourceEntries.mapIndexed { idx, entry ->
-                entry.copy(
-                    id = 0L,
-                    epochDay = targetDay,
-                    loggedAtMillis = now + idx
+            idempotencyGuard.runIdempotent(actionKey, dedupeWindowMs = 2_000L) {
+                val now = System.currentTimeMillis()
+                val cloned = sourceEntries.mapIndexed { idx, entry ->
+                    entry.copy(
+                        id = 0L,
+                        epochDay = targetDay,
+                        loggedAtMillis = now + idx
+                    )
+                }
+                mealLogRepository.logMeals(cloned)
+                snackbarMessage.value = currentLanguage.t(
+                    "Copied ${cloned.size} meal${if (cloned.size == 1) "" else "s"} from your last tracked day",
+                    "${cloned.size} Mahlzeit${if (cloned.size == 1) "" else "en"} vom letzten Tag übernommen"
                 )
             }
-            mealLogRepository.logMeals(cloned)
-            snackbarMessage.value = currentLanguage.t(
-                "Copied ${cloned.size} meal${if (cloned.size == 1) "" else "s"} from your last tracked day",
-                "${cloned.size} Mahlzeit${if (cloned.size == 1) "" else "en"} vom letzten Tag übernommen"
-            )
         }
     }
 
     fun generateAiSmartMeals(preferredSlot: MealSlot, userNote: String) {
         val current = uiState.value
         val result = current.mealSuggestionResult
+        val key = "ai_chef_${current.selectedEpochDay}_${preferredSlot.name}_${userNote.trim()}"
+        if (!idempotencyGuard.tryAcquire(key, dedupeWindowMs = 2_500L)) return
         aiMealState.value = aiMealState.value.copy(isLoading = true, errorMessage = null)
         viewModelScope.launch {
             val generated = aiMealSuggestionRepository.generateSmartMeals(
@@ -370,6 +484,7 @@ class TodayViewModel(
             )
             generated.fold(
                 onSuccess = { meals ->
+                    idempotencyGuard.markCompleted(key)
                     aiMealState.value = AiMealSuggestionState(
                         isLoading = false,
                         meals = meals,
@@ -377,6 +492,7 @@ class TodayViewModel(
                     )
                 },
                 onFailure = { error ->
+                    idempotencyGuard.releaseOnError(key)
                     aiMealState.value = aiMealState.value.copy(
                         isLoading = false,
                         errorMessage = GeminiVisionParser.formatApiError(error)
@@ -387,26 +503,29 @@ class TodayViewModel(
     }
 
     fun logCompleteSuggestedMeal(suggestion: CompleteMealSuggestion, slot: MealSlot) {
+        val epochDay = selectedDayStore.selectedEpochDay.value
+        val key = "log_suggested_${epochDay}_${suggestion.id}_${slot.name}"
         viewModelScope.launch {
-            val epochDay = selectedDayStore.selectedEpochDay.value
-            val now = System.currentTimeMillis()
-            val prefix = if (suggestion.isAiGenerated) "Gemini AI Meal" else "Smart Meal"
-            val entries = suggestion.ingredients.mapIndexed { idx, ing ->
-                MealLogEntry(
-                    epochDay = epochDay,
-                    loggedAtMillis = now + idx,
-                    mealSlot = slot,
-                    foodName = ing.food.name,
-                    foodId = ing.food.id.takeIf { it > 0L },
-                    gramsOrMl = ing.grams,
-                    unit = ing.food.per100Unit,
-                    mixSummary = "$prefix: ${suggestion.title}",
-                    nutrients = ing.nutrients
-                )
+            idempotencyGuard.runIdempotent(key, dedupeWindowMs = 2_000L) {
+                val now = System.currentTimeMillis()
+                val prefix = if (suggestion.isAiGenerated) "Gemini AI Meal" else "Smart Meal"
+                val entries = suggestion.ingredients.mapIndexed { idx, ing ->
+                    MealLogEntry(
+                        epochDay = epochDay,
+                        loggedAtMillis = now + idx,
+                        mealSlot = slot,
+                        foodName = ing.food.name,
+                        foodId = ing.food.id.takeIf { it > 0L },
+                        gramsOrMl = ing.grams,
+                        unit = ing.food.per100Unit,
+                        mixSummary = "$prefix: ${suggestion.title}",
+                        nutrients = ing.nutrients
+                    )
+                }
+                mealLogRepository.logMeals(entries)
+                aiMealState.value = AiMealSuggestionState()
+                snackbarMessage.value = "Logged ${suggestion.title} (${entries.size} items)"
             }
-            mealLogRepository.logMeals(entries)
-            aiMealState.value = AiMealSuggestionState()
-            snackbarMessage.value = "Logged ${suggestion.title} (${entries.size} items)"
         }
     }
 

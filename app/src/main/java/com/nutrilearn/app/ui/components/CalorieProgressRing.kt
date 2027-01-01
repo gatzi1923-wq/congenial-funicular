@@ -111,13 +111,13 @@ fun CalorieProgressRing(
         ) {
             Text(
                 text = "${consumedKcal.roundToInt()}",
-                style = MaterialTheme.typography.headlineMedium,
+                style = if (isV2) MaterialTheme.typography.headlineMedium.tabularNumbers() else MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = "/ ${targetKcal.roundToInt()} kcal",
-                style = MaterialTheme.typography.labelMedium,
+                style = if (isV2) MaterialTheme.typography.labelMedium.tabularNumbers() else MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
@@ -126,7 +126,7 @@ fun CalorieProgressRing(
                     remaining >= 0 -> tr("$remaining left", "$remaining übrig")
                     else -> tr("${-remaining} over", "${-remaining} drüber")
                 },
-                style = MaterialTheme.typography.labelSmall,
+                style = if (isV2) MaterialTheme.typography.labelSmall.tabularNumbers() else MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = when {
                     isV2 && calmEmptyState -> v2.calmNeutral

@@ -68,8 +68,12 @@ import com.nutrilearn.app.ui.components.NutrientTrendSparkline
 import com.nutrilearn.app.ui.components.ProfileCornerButton
 import com.nutrilearn.app.ui.components.V2Card
 import com.nutrilearn.app.ui.components.V2CategoryCodeBadge
+import com.nutrilearn.app.ui.components.V2ContentSkeletonCard
+import com.nutrilearn.app.ui.components.balancedHeadline
 import com.nutrilearn.app.ui.components.color
+import com.nutrilearn.app.ui.components.tabularNumbers
 import com.nutrilearn.app.ui.components.v2Color
+import com.nutrilearn.app.ui.components.v2MinTouchTarget
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
 import com.nutrilearn.app.ui.theme.LocalExperimentalUiV2
@@ -142,12 +146,18 @@ fun TrendsScreen(
                 }
             }
 
-            // Summary / Baseline Card
-            item(key = "summary_card") {
-                TrendsSummaryCard(
-                    report = report,
-                    onOpenSmartMeals = onOpenSmartMeals
-                )
+            // Summary / Baseline Card (or shimmering skeleton on cold open in V2)
+            if (isV2 && !state.hasLoaded) {
+                item(key = "trends_skeleton_1") { V2ContentSkeletonCard(lines = 3) }
+                item(key = "trends_skeleton_2") { V2ContentSkeletonCard(lines = 2) }
+                item(key = "trends_skeleton_3") { V2ContentSkeletonCard(lines = 2) }
+            } else {
+                item(key = "summary_card") {
+                    TrendsSummaryCard(
+                        report = report,
+                        onOpenSmartMeals = onOpenSmartMeals
+                    )
+                }
             }
 
             // Risk Filter Chips (only meaningful once baseline exists)
@@ -344,7 +354,7 @@ private fun TrendsSummaryCard(
                                     "$stableCount von $totalCount stabil"
                                 )
                             },
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMedium.balancedHeadline().tabularNumbers(),
                             fontWeight = FontWeight.ExtraBold
                         )
                     }
@@ -387,25 +397,27 @@ private fun TrendsSummaryCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    // Concise basis line + tappable (i) info tooltip
+                    // Concise basis line + tappable (i) info tooltip with 48dp touch target
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        modifier = Modifier.clickable { showBasisInfo = !showBasisInfo }
+                        modifier = Modifier
+                            .v2MinTouchTarget()
+                            .clickable { showBasisInfo = !showBasisInfo }
                     ) {
                         Text(
                             text = tr(
                                 "Basis: ${report.qualifiedDaysCount} full days",
                                 "Basis: ${report.qualifiedDaysCount} vollständige Tage"
                             ),
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.tabularNumbers(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Icon(
                             imageVector = Icons.Filled.Info,
                             contentDescription = tr("Basis details", "Details zur Auswertung"),
                             tint = v2.brandForest,
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
 
@@ -707,7 +719,7 @@ private fun NutrientTrendCard(
                                 } else {
                                     tr("No full days logged yet", "Noch keine vollen Tage erfasst")
                                 },
-                                style = MaterialTheme.typography.bodySmall,
+                                style = if (isV2) MaterialTheme.typography.bodySmall.tabularNumbers() else MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             if (isV2 && priorWindowDelta != null && abs(priorWindowDelta) >= 2) {
@@ -720,7 +732,7 @@ private fun NutrientTrendCard(
                                 ) {
                                     Text(
                                         text = if (positive) "↑ +$priorWindowDelta%" else "↓ $priorWindowDelta%",
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall.tabularNumbers(),
                                         fontWeight = FontWeight.Bold,
                                         color = deltaColor,
                                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
@@ -745,7 +757,7 @@ private fun NutrientTrendCard(
                             } else {
                                 trend.riskLevel.localizedLabel(lang)
                             },
-                            style = MaterialTheme.typography.labelSmall,
+                            style = if (isV2) MaterialTheme.typography.labelSmall.tabularNumbers() else MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = riskColor,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)

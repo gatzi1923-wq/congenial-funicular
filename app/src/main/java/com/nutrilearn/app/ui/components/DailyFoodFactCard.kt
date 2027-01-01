@@ -319,7 +319,7 @@ fun DailyFoodFactCard(
                 ) {
                     Text(
                         text = currentFact.title,
-                        style = if (isPopup) {
+                        style = (if (isPopup) {
                             MaterialTheme.typography.headlineSmall.copy(
                                 fontWeight = FontWeight.ExtraBold,
                                 lineHeight = 28.sp
@@ -330,7 +330,7 @@ fun DailyFoodFactCard(
                                 fontSize = 19.sp,
                                 lineHeight = 24.sp
                             )
-                        },
+                        }).let { base -> if (isV2) base.balancedHeadline() else base },
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
@@ -540,6 +540,8 @@ fun DailyFoodFactCard(
                                 }
                             }
                         }
+                    } else if (isV2 && isDeepDiveLoading) {
+                        V2ContentSkeletonCard(lines = 3)
                     } else {
                         FilledTonalButton(
                             onClick = onRequestDeepDive,

@@ -37,6 +37,7 @@ data class TrendsUiState(
         targets = DailyTargets()
     ),
     val priorWindowDeltaByType: Map<NutrientType, Int> = emptyMap(),
+    val hasLoaded: Boolean = false,
     val deficiencySignsByType: Map<NutrientType, List<String>> = emptyMap()
 )
 
@@ -92,6 +93,7 @@ class TrendsViewModel(
             selectedFilter = filter,
             report = report,
             priorWindowDeltaByType = deltas,
+            hasLoaded = true,
             deficiencySignsByType = deficiencySignsMap
         )
     }.stateIn(

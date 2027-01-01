@@ -12,6 +12,7 @@ import com.nutrilearn.app.domain.repository.BarcodeLookupResult
 import com.nutrilearn.app.domain.repository.BarcodeRepository
 import com.nutrilearn.app.domain.repository.FoodRepository
 import com.nutrilearn.app.domain.repository.MealLogRepository
+import com.nutrilearn.app.domain.util.ActionIdempotencyGuard
 import com.nutrilearn.app.ui.state.SelectedDayStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -62,6 +63,7 @@ class BarcodeScannerViewModel(
 
     private var lastDetectedCode: String? = null
     private var lastDetectedAtMs: Long = 0L
+    private val idempotencyGuard = ActionIdempotencyGuard()
 
     fun onBarcodeDetected(rawCode: String) {
         val code = rawCode.trim()
@@ -120,21 +122,24 @@ class BarcodeScannerViewModel(
 
     fun logStandardPortion(food: FoodItem, gramsOrMl: Double, mealSlot: MealSlot) {
         if (gramsOrMl <= 0.0) return
+        val key = "barcode_log_${food.barcode ?: food.name}_${gramsOrMl.toInt()}_${mealSlot.name}"
         viewModelScope.launch {
-            val scaled = NutritionCalculator.scalePer100(food.nutrientsPer100, gramsOrMl)
-            mealLogRepository.logMeal(
-                MealLogEntry(
-                    epochDay = selectedDayStore.selectedEpochDay.value,
-                    mealSlot = mealSlot,
-                    foodName = food.name,
-                    foodId = food.id.takeIf { it > 0L },
-                    gramsOrMl = gramsOrMl,
-                    unit = food.per100Unit,
-                    nutrients = scaled
+            idempotencyGuard.runIdempotent(key, dedupeWindowMs = 1_500L) {
+                val scaled = NutritionCalculator.scalePer100(food.nutrientsPer100, gramsOrMl)
+                mealLogRepository.logMeal(
+                    MealLogEntry(
+                        epochDay = selectedDayStore.selectedEpochDay.value,
+                        mealSlot = mealSlot,
+                        foodName = food.name,
+                        foodId = food.id.takeIf { it > 0L },
+                        gramsOrMl = gramsOrMl,
+                        unit = food.per100Unit,
+                        nutrients = scaled
+                    )
                 )
-            )
-            _loggedMessage.value = "Logged ${food.name} (${gramsOrMl.toInt()} ${food.per100Unit})"
-            resumeScanning()
+                _loggedMessage.value = "Logged ${food.name} (${gramsOrMl.toInt()} ${food.per100Unit})"
+                resumeScanning()
+            }
         }
     }
 
@@ -146,22 +151,25 @@ class BarcodeScannerViewModel(
         mealSlot: MealSlot
     ) {
         if (totalVolumeMl <= 0.0) return
+        val key = "barcode_mix_${food.barcode ?: food.name}_${totalVolumeMl.toInt()}_${mealSlot.name}"
         viewModelScope.launch {
-            val calc = NutritionCalculator.calculateCustomMix(food, totalVolumeMl, ratioPercent, addedSaltGrams)
-            mealLogRepository.logMeal(
-                MealLogEntry(
-                    epochDay = selectedDayStore.selectedEpochDay.value,
-                    mealSlot = mealSlot,
-                    foodName = "${food.name} Mix",
-                    foodId = food.id.takeIf { it > 0L },
-                    gramsOrMl = calc.totalVolumeMl,
-                    unit = "ml",
-                    mixSummary = calc.summaryLabel,
-                    nutrients = calc.nutrients
+            idempotencyGuard.runIdempotent(key, dedupeWindowMs = 1_500L) {
+                val calc = NutritionCalculator.calculateCustomMix(food, totalVolumeMl, ratioPercent, addedSaltGrams)
+                mealLogRepository.logMeal(
+                    MealLogEntry(
+                        epochDay = selectedDayStore.selectedEpochDay.value,
+                        mealSlot = mealSlot,
+                        foodName = "${food.name} Mix",
+                        foodId = food.id.takeIf { it > 0L },
+                        gramsOrMl = calc.totalVolumeMl,
+                        unit = "ml",
+                        mixSummary = calc.summaryLabel,
+                        nutrients = calc.nutrients
+                    )
                 )
-            )
-            _loggedMessage.value = "Logged ${calc.summaryLabel}"
-            resumeScanning()
+                _loggedMessage.value = "Logged ${calc.summaryLabel}"
+                resumeScanning()
+            }
         }
     }
 

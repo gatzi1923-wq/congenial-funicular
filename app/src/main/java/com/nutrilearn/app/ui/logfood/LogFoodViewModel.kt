@@ -10,6 +10,7 @@ import com.nutrilearn.app.domain.model.MealLogEntry
 import com.nutrilearn.app.domain.model.MealSlot
 import com.nutrilearn.app.domain.repository.FoodRepository
 import com.nutrilearn.app.domain.repository.MealLogRepository
+import com.nutrilearn.app.domain.util.ActionIdempotencyGuard
 import com.nutrilearn.app.ui.state.SelectedDayStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +42,7 @@ class LogFoodViewModel(
     private val query = MutableStateFlow("")
     private val selectedCategory = MutableStateFlow<String?>(null)
     private val snackbarMessage = MutableStateFlow<String?>(null)
+    private val idempotencyGuard = ActionIdempotencyGuard()
 
     private val recentLogsFlow = mealLogRepository.observeMealsForRange(
         startEpochDay = LocalDate.now().toEpochDay() - 30L,
@@ -116,21 +118,24 @@ class LogFoodViewModel(
 
     fun logStandardPortion(food: FoodItem, gramsOrMl: Double, mealSlot: MealSlot) {
         if (gramsOrMl <= 0.0) return
+        val key = "log_${food.id}_${food.name}_${gramsOrMl.toInt()}_${mealSlot.name}"
         viewModelScope.launch {
-            val scaled = NutritionCalculator.scalePer100(food.nutrientsPer100, gramsOrMl)
-            mealLogRepository.logMeal(
-                MealLogEntry(
-                    epochDay = selectedDayStore.selectedEpochDay.value,
-                    mealSlot = mealSlot,
-                    foodName = food.name,
-                    foodId = food.id.takeIf { it > 0L },
-                    gramsOrMl = gramsOrMl,
-                    unit = food.per100Unit,
-                    nutrients = scaled
+            idempotencyGuard.runIdempotent(key, dedupeWindowMs = 1_500L) {
+                val scaled = NutritionCalculator.scalePer100(food.nutrientsPer100, gramsOrMl)
+                mealLogRepository.logMeal(
+                    MealLogEntry(
+                        epochDay = selectedDayStore.selectedEpochDay.value,
+                        mealSlot = mealSlot,
+                        foodName = food.name,
+                        foodId = food.id.takeIf { it > 0L },
+                        gramsOrMl = gramsOrMl,
+                        unit = food.per100Unit,
+                        nutrients = scaled
+                    )
                 )
-            )
-            _selectedFoodForLog.value = null
-            snackbarMessage.value = "Logged ${food.name} (${gramsOrMl.toInt()} ${food.per100Unit})"
+                _selectedFoodForLog.value = null
+                snackbarMessage.value = "Logged ${food.name} (${gramsOrMl.toInt()} ${food.per100Unit})"
+            }
         }
     }
 
@@ -147,27 +152,30 @@ class LogFoodViewModel(
         mealSlot: MealSlot
     ) {
         if (totalVolumeMl <= 0.0) return
+        val key = "mix_${baseFood.id}_${totalVolumeMl.toInt()}_${ratioPercent.toInt()}_${mealSlot.name}"
         viewModelScope.launch {
-            val calc = NutritionCalculator.calculateCustomMix(
-                baseFood = baseFood,
-                totalVolumeMl = totalVolumeMl,
-                baseRatioPercent = ratioPercent,
-                addedSaltGrams = addedSaltGrams
-            )
-            mealLogRepository.logMeal(
-                MealLogEntry(
-                    epochDay = selectedDayStore.selectedEpochDay.value,
-                    mealSlot = mealSlot,
-                    foodName = "${baseFood.name} Mix",
-                    foodId = baseFood.id.takeIf { it > 0L },
-                    gramsOrMl = calc.totalVolumeMl,
-                    unit = "ml",
-                    mixSummary = calc.summaryLabel,
-                    nutrients = calc.nutrients
+            idempotencyGuard.runIdempotent(key, dedupeWindowMs = 1_500L) {
+                val calc = NutritionCalculator.calculateCustomMix(
+                    baseFood = baseFood,
+                    totalVolumeMl = totalVolumeMl,
+                    baseRatioPercent = ratioPercent,
+                    addedSaltGrams = addedSaltGrams
                 )
-            )
-            _selectedFoodForLog.value = null
-            snackbarMessage.value = "Logged ${calc.summaryLabel}"
+                mealLogRepository.logMeal(
+                    MealLogEntry(
+                        epochDay = selectedDayStore.selectedEpochDay.value,
+                        mealSlot = mealSlot,
+                        foodName = "${baseFood.name} Mix",
+                        foodId = baseFood.id.takeIf { it > 0L },
+                        gramsOrMl = calc.totalVolumeMl,
+                        unit = "ml",
+                        mixSummary = calc.summaryLabel,
+                        nutrients = calc.nutrients
+                    )
+                )
+                _selectedFoodForLog.value = null
+                snackbarMessage.value = "Logged ${calc.summaryLabel}"
+            }
         }
     }
 

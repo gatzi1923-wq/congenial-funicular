@@ -75,7 +75,7 @@ fun MacroProgressBar(
                 )
                 Text(
                     text = "${consumedGrams.roundToInt()}g / ${targetGrams.roundToInt()}g ($percent%)",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.tabularNumbers(),
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -99,7 +99,7 @@ fun MacroProgressBar(
                 )
                 Text(
                     text = "${consumedGrams.roundToInt()}g / ${targetGrams.roundToInt()}g ($percent%)",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.tabularNumbers(),
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

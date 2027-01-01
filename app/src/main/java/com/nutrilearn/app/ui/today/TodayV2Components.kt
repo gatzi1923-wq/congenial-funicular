@@ -1,9 +1,11 @@
 package com.nutrilearn.app.ui.today
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -82,6 +84,11 @@ import com.nutrilearn.app.domain.model.MealSuggestionResult
 import com.nutrilearn.app.domain.model.MicronutrientIntake
 import com.nutrilearn.app.domain.model.NutrientStatus
 import com.nutrilearn.app.ui.components.V2Card
+import com.nutrilearn.app.ui.components.balancedHeadline
+import com.nutrilearn.app.ui.components.rememberReducedMotionEnabled
+import com.nutrilearn.app.ui.components.tabularNumbers
+import com.nutrilearn.app.ui.components.v2MinTouchTarget
+import com.nutrilearn.app.ui.components.v2NestedCornerShape
 import com.nutrilearn.app.ui.components.v2PressScale
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
@@ -128,19 +135,26 @@ fun V2CollapsibleEnergyBalanceBar(
         }
     }
 
+    val reducedMotion = rememberReducedMotionEnabled()
+
     V2Card(
-        modifier = modifier,
+        modifier = modifier.then(
+            if (reducedMotion) Modifier else Modifier.animateContentSize(
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+            )
+        ),
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .v2MinTouchTarget()
                     .clickable { expanded = !expanded },
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -158,7 +172,7 @@ fun V2CollapsibleEnergyBalanceBar(
                     )
                     Text(
                         text = summaryLine,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelLarge.tabularNumbers(),
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -167,19 +181,29 @@ fun V2CollapsibleEnergyBalanceBar(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!expanded && isRefreshing) {
+                        // Subtle non-blocking stale-while-revalidate refresh indicator
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .padding(end = 6.dp)
+                                .size(12.dp),
+                            strokeWidth = 1.6.dp,
+                            color = v2.brandForest
+                        )
+                    }
                     if (expanded) {
                         IconButton(
                             onClick = onRefresh,
                             enabled = !isRefreshing,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.v2MinTouchTarget()
                         ) {
                             if (isRefreshing) {
-                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp)
                             } else {
                                 Icon(
                                     imageVector = Icons.Filled.Refresh,
                                     contentDescription = tr("Refresh activity", "Aktivität aktualisieren"),
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -351,7 +375,7 @@ fun V2EmptyMealsQuickStartStrip(
         ) {
             Text(
                 text = tr("Quick-start your day", "Schnellstart für heute"),
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmall.balancedHeadline(),
                 fontWeight = FontWeight.Bold
             )
             Row(
@@ -496,7 +520,7 @@ fun V2SmartMealHeroCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = tr("Smart Meal Suggestions", "Smarte Mahlzeiten-Vorschläge"),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.balancedHeadline(),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -765,11 +789,12 @@ private fun V2MicronutrientMiniTile(
 ) {
     val lang = LocalAppLanguage.current
     val v2 = LocalNutriV2Colors.current
+    val reducedMotion = rememberReducedMotionEnabled()
     val interactionSource = remember { MutableInteractionSource() }
     val pct = intake.percentOfRda.roundToInt()
     val progress by animateFloatAsState(
         targetValue = (intake.percentOfRda / 100f).coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+        animationSpec = if (reducedMotion) snap() else spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessLow),
         label = "micro_tile_ring_${intake.type.name}"
     )
 
@@ -859,7 +884,7 @@ private fun V2MicronutrientMiniTile(
                 }
                 Text(
                     text = "$pct%",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp).tabularNumbers(),
                     fontWeight = FontWeight.Bold,
                     color = if (intake.consumed <= 0.0) v2.calmNeutral else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1

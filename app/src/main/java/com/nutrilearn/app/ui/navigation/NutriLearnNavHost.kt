@@ -1,5 +1,13 @@
 package com.nutrilearn.app.ui.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
@@ -39,7 +47,9 @@ import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.FoodFactDeepDive
 import com.nutrilearn.app.domain.model.NutrientType
 import com.nutrilearn.app.ui.components.DailyFoodFactDialog
+import com.nutrilearn.app.ui.components.rememberReducedMotionEnabled
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
+import com.nutrilearn.app.ui.theme.LocalExperimentalUiV2
 import kotlinx.coroutines.launch
 import com.nutrilearn.app.ui.learn.LearnScreen
 import com.nutrilearn.app.ui.learn.LearnViewModel
@@ -191,9 +201,42 @@ fun NutriLearnAppShell(
             }
         }
     ) { innerPadding ->
+        val isV2 = LocalExperimentalUiV2.current
+        val reducedMotion = rememberReducedMotionEnabled()
         NavHost(
             navController = navController,
             startDestination = BottomTab.TODAY.route,
+            enterTransition = {
+                if (isV2 && !reducedMotion) {
+                    fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                        scaleIn(initialScale = 0.97f, animationSpec = tween(200, easing = FastOutSlowInEasing))
+                } else {
+                    EnterTransition.None
+                }
+            },
+            exitTransition = {
+                if (isV2 && !reducedMotion) {
+                    fadeOut(tween(150, easing = FastOutSlowInEasing))
+                } else {
+                    ExitTransition.None
+                }
+            },
+            popEnterTransition = {
+                if (isV2 && !reducedMotion) {
+                    fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                        scaleIn(initialScale = 0.98f, animationSpec = tween(200, easing = FastOutSlowInEasing))
+                } else {
+                    EnterTransition.None
+                }
+            },
+            popExitTransition = {
+                if (isV2 && !reducedMotion) {
+                    fadeOut(tween(160, easing = FastOutSlowInEasing)) +
+                        scaleOut(targetScale = 0.97f, animationSpec = tween(160, easing = FastOutSlowInEasing))
+                } else {
+                    ExitTransition.None
+                }
+            },
             modifier = Modifier
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
