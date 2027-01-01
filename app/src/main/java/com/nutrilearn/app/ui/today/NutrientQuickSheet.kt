@@ -48,7 +48,17 @@ import com.nutrilearn.app.domain.model.NutrientStatus
 import com.nutrilearn.app.domain.model.NutrientType
 import com.nutrilearn.app.ui.components.NutrientContributorsCard
 import com.nutrilearn.app.ui.components.NutrientFormatters
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import com.nutrilearn.app.ui.components.V2CategoryCodeBadge
+import com.nutrilearn.app.ui.components.V2Springs
+import com.nutrilearn.app.ui.components.rememberReducedMotionEnabled
+import com.nutrilearn.app.ui.components.tabularNumbers
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
 import com.nutrilearn.app.ui.theme.LocalNutriV2Colors
@@ -89,15 +99,35 @@ fun NutrientQuickSheet(
         NutrientStatus.HIGH -> v2.deficitBg
     }
 
+    val reducedMotion = rememberReducedMotionEnabled()
+    var lifted by remember { mutableStateOf(false) }
+    LaunchedEffect(intake.type) { lifted = true }
+    val cardLiftScale by animateFloatAsState(
+        targetValue = if (lifted || reducedMotion) 1f else 0.92f,
+        animationSpec = if (reducedMotion) snap() else V2Springs.criticallyDampedFloat,
+        label = "nutrient_sheet_lift_scale"
+    )
+    val cardLiftAlpha by animateFloatAsState(
+        targetValue = if (lifted || reducedMotion) 1f else 0f,
+        animationSpec = if (reducedMotion) snap() else V2Springs.criticallyDampedFloat,
+        label = "nutrient_sheet_lift_alpha"
+    )
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = v2.cardSurface,
         modifier = Modifier.statusBarsPadding()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = cardLiftScale
+                    scaleY = cardLiftScale
+                    alpha = cardLiftAlpha
+                }
                 .imePadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())

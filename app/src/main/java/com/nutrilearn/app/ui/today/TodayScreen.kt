@@ -1,11 +1,24 @@
 package com.nutrilearn.app.ui.today
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,16 +102,25 @@ import com.nutrilearn.app.domain.model.NutrientType
 import com.nutrilearn.app.ui.components.CalorieProgressRing
 import com.nutrilearn.app.ui.components.DateStripSelector
 import com.nutrilearn.app.ui.components.FadingHorizontalChipRow
+import com.nutrilearn.app.ui.components.LocalV2NavScrollConnection
 import com.nutrilearn.app.ui.components.MacroProgressBar
 import com.nutrilearn.app.ui.components.MicronutrientRow
 import com.nutrilearn.app.ui.components.NutrientFormatters
 import com.nutrilearn.app.ui.components.ProfileCornerButton
+import com.nutrilearn.app.ui.components.RapidTapCounter
 import com.nutrilearn.app.ui.components.V2AmbientPhotoThumbnail
 import com.nutrilearn.app.ui.components.V2Card
+import com.nutrilearn.app.ui.components.V2DriftingLeavesOverlay
+import com.nutrilearn.app.ui.components.V2FloatingNavBottomClearance
+import com.nutrilearn.app.ui.components.V2GoldConfettiBurstOverlay
+import com.nutrilearn.app.ui.components.V2Springs
 import com.nutrilearn.app.ui.components.V2UndoToastBanner
 import com.nutrilearn.app.ui.components.balancedHeadline
+import com.nutrilearn.app.ui.components.rememberReducedMotionEnabled
+import com.nutrilearn.app.ui.components.rememberV2GoldFoilBrush
 import com.nutrilearn.app.ui.components.tabularNumbers
 import com.nutrilearn.app.ui.components.v2MinTouchTarget
+import com.nutrilearn.app.ui.components.v2PointerDownScale
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
 import com.nutrilearn.app.ui.theme.CarbsAccent
@@ -140,6 +162,42 @@ fun TodayScreen(
     var quickSheetNutrient by remember { mutableStateOf<MicronutrientIntake?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
+    val reducedMotion = rememberReducedMotionEnabled()
+    val scope = rememberCoroutineScope()
+    val navScrollConnection = LocalV2NavScrollConnection.current
+
+    // Commit 3 Silent Micro-Animations (zero text/toasts; session cooldowns)
+    val flameTapCounter = remember { RapidTapCounter(targetTaps = 7) }
+    val leafTapCounter = remember { RapidTapCounter(targetTaps = 7) }
+    val flameWobble = remember { Animatable(0f) }
+    var flameHotFlash by remember { mutableStateOf(false) }
+    val leafSpin = remember { Animatable(0f) }
+    var leafBurstTrigger by remember { mutableIntStateOf(0) }
+    var exactKcalConfettiTrigger by remember { mutableIntStateOf(0) }
+
+    val optimalCount = summary.micronutrientStatuses.count { it.status == NutrientStatus.OPTIMAL }
+    val all24Optimal = optimalCount >= NutrientType.entries.size
+
+    // Permanent silent unlock of "Labor-Wunder" collectible sticker when reaching 24/24 optimal in a single day
+    LaunchedEffect(all24Optimal, state.laborWunderUnlocked) {
+        if (all24Optimal && !state.laborWunderUnlocked) {
+            viewModel.unlockLaborWunder()
+        }
+    }
+
+    // Exact calorie target (0 kcal übrig after logging food) -> subtle gold confetti burst (max once per day)
+    val exactRemaining = (summary.targets.kcal - summary.totals.kcal).roundToInt()
+    LaunchedEffect(exactRemaining, summary.entries.size, state.selectedEpochDay, state.lastExactKcalConfettiEpochDay, isV2) {
+        if (isV2 &&
+            summary.entries.isNotEmpty() &&
+            exactRemaining == 0 &&
+            state.lastExactKcalConfettiEpochDay != state.selectedEpochDay
+        ) {
+            viewModel.markExactKcalConfettiShown(state.selectedEpochDay)
+            exactKcalConfettiTrigger += 1
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
 
     // Phase 3 V2: Detect LOW -> OPTIMAL transitions & full Daily Focus milestone for restrained haptics + emerald glow
     var prevStatuses by remember(state.selectedEpochDay) { mutableStateOf<Map<NutrientType, NutrientStatus>?>(null) }
@@ -181,11 +239,38 @@ fun TodayScreen(
                     ProfileCornerButton(onClick = onOpenProfile)
                 },
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                enabled = isV2
+                            ) {
+                                if (leafTapCounter.registerTap(System.currentTimeMillis())) {
+                                    leafBurstTrigger += 1
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    if (!reducedMotion) {
+                                        scope.launch {
+                                            leafSpin.snapTo(0f)
+                                            leafSpin.animateTo(
+                                                targetValue = 720f,
+                                                animationSpec = V2Springs.criticallyDampedFloat
+                                            )
+                                            leafSpin.snapTo(0f)
+                                        }
+                                    }
+                                }
+                            }
+                    ) {
                         Icon(
                             imageVector = Icons.Filled.Eco,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.graphicsLayer {
+                                if (isV2 && !reducedMotion) rotationZ = leafSpin.value
+                            }
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("NutriLearn", fontWeight = FontWeight.Bold)
@@ -193,8 +278,29 @@ fun TodayScreen(
                 },
                 actions = {
                     if (isV2) {
-                        val optimalCount = summary.micronutrientStatuses.count { it.status == NutrientStatus.OPTIMAL }
                         val streak = state.streakSummary
+                        val flameTintTarget = when {
+                            flameHotFlash -> v2.flameBlueHot
+                            streak.isMilestone -> v2.optimal
+                            streak.streakDays > 0 -> v2.watch
+                            else -> v2.calmNeutral
+                        }
+                        val flameBgTarget = when {
+                            flameHotFlash -> v2.flameWhiteHot
+                            streak.isMilestone -> v2.optimalBg
+                            streak.streakDays > 0 -> v2.watchBg
+                            else -> v2.calmNeutralBg
+                        }
+                        val animatedFlameTint by animateColorAsState(
+                            targetValue = flameTintTarget,
+                            animationSpec = tween(durationMillis = if (reducedMotion) 1 else 160),
+                            label = "v2_flame_tint"
+                        )
+                        val animatedFlameBg by animateColorAsState(
+                            targetValue = flameBgTarget,
+                            animationSpec = tween(durationMillis = if (reducedMotion) 1 else 160),
+                            label = "v2_flame_bg"
+                        )
                         Row(
                             modifier = Modifier.padding(end = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -202,15 +308,33 @@ fun TodayScreen(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = when {
-                                    streak.isMilestone -> v2.optimalBg
-                                    streak.streakDays > 0 -> v2.watchBg
-                                    else -> v2.calmNeutralBg
-                                },
+                                color = animatedFlameBg,
                                 modifier = Modifier
                                     .v2MinTouchTarget()
+                                    .v2PointerDownScale()
+                                    .graphicsLayer {
+                                        if (!reducedMotion) rotationZ = flameWobble.value
+                                    }
                                     .clip(RoundedCornerShape(999.dp))
-                                    .clickable(onClick = onOpenTrends)
+                                    .clickable {
+                                        if (flameTapCounter.registerTap(System.currentTimeMillis())) {
+                                            scope.launch {
+                                                flameHotFlash = true
+                                                repeat(3) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    delay(65L)
+                                                }
+                                                if (!reducedMotion) {
+                                                    val angles = listOf(-14f, 14f, -10f, 10f, -5f, 0f)
+                                                    for (angle in angles) {
+                                                        flameWobble.animateTo(angle, tween(55))
+                                                    }
+                                                }
+                                                delay(240L)
+                                                flameHotFlash = false
+                                            }
+                                        }
+                                    }
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -220,22 +344,14 @@ fun TodayScreen(
                                     Icon(
                                         imageVector = Icons.Filled.LocalFireDepartment,
                                         contentDescription = tr("Streak", "Serie"),
-                                        tint = when {
-                                            streak.isMilestone -> v2.optimal
-                                            streak.streakDays > 0 -> v2.watch
-                                            else -> v2.calmNeutral
-                                        },
+                                        tint = animatedFlameTint,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Text(
                                         text = "${streak.streakDays}",
                                         style = MaterialTheme.typography.labelMedium.tabularNumbers(),
                                         fontWeight = FontWeight.Bold,
-                                        color = when {
-                                            streak.isMilestone -> v2.optimal
-                                            streak.streakDays > 0 -> v2.watch
-                                            else -> v2.calmNeutral
-                                        }
+                                        color = animatedFlameTint
                                     )
                                     if (streak.freezesUsedThisWeek > 0) {
                                         Icon(
@@ -247,22 +363,52 @@ fun TodayScreen(
                                     }
                                 }
                             }
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (optimalCount > 0) v2.brandForestSoft else v2.calmNeutralBg,
-                                modifier = Modifier
-                                    .v2MinTouchTarget()
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .clickable(onClick = onOpenTrends)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = "$optimalCount/24",
-                                        style = MaterialTheme.typography.labelMedium.tabularNumbers(),
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (optimalCount > 0) v2.brandForest else v2.calmNeutral,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                    )
+
+                            if (all24Optimal) {
+                                val goldBrush = rememberV2GoldFoilBrush()
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = Color.Transparent,
+                                    border = BorderStroke(1.2.dp, v2.goldFoilMid),
+                                    modifier = Modifier
+                                        .v2MinTouchTarget()
+                                        .v2PointerDownScale()
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable(onClick = onOpenTrends)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .background(goldBrush)
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "$optimalCount/24",
+                                            style = MaterialTheme.typography.labelMedium.tabularNumbers(),
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = v2.goldFoilOnBg
+                                        )
+                                    }
+                                }
+                            } else {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (optimalCount > 0) v2.brandForestSoft else v2.calmNeutralBg,
+                                    modifier = Modifier
+                                        .v2MinTouchTarget()
+                                        .v2PointerDownScale()
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable(onClick = onOpenTrends)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = "$optimalCount/24",
+                                            style = MaterialTheme.typography.labelMedium.tabularNumbers(),
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (optimalCount > 0) v2.brandForest else v2.calmNeutral,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -288,8 +434,19 @@ fun TodayScreen(
                 .padding(innerPadding)
         ) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = if (state.pendingMealDelete != null) 88.dp else 28.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (navScrollConnection != null) Modifier.nestedScroll(navScrollConnection) else Modifier
+                    ),
+                contentPadding = PaddingValues(
+                    bottom = when {
+                        isV2 && state.pendingMealDelete != null -> 168.dp
+                        isV2 -> V2FloatingNavBottomClearance
+                        state.pendingMealDelete != null -> 88.dp
+                        else -> 28.dp
+                    }
+                ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
             item(key = "date_strip") {
@@ -412,12 +569,26 @@ fun TodayScreen(
                             )
                         }
                         items(slotEntries, key = { "meal_${it.id}" }) { entry ->
-                            LoggedMealCard(
-                                entry = entry,
-                                onClick = { entryToEdit = entry },
-                                onDelete = { viewModel.deleteMeal(entry.id) },
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
+                            if (isV2) {
+                                V2ElasticSwipeMealCard(
+                                    onEdit = { entryToEdit = entry },
+                                    onDelete = { viewModel.deleteMeal(entry.id) },
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                ) {
+                                    LoggedMealCard(
+                                        entry = entry,
+                                        onClick = { entryToEdit = entry },
+                                        onDelete = { viewModel.deleteMeal(entry.id) }
+                                    )
+                                }
+                            } else {
+                                LoggedMealCard(
+                                    entry = entry,
+                                    onClick = { entryToEdit = entry },
+                                    onDelete = { viewModel.deleteMeal(entry.id) },
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -695,7 +866,12 @@ fun TodayScreen(
                 exit = fadeOut() + slideOutVertically { it / 2 },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 12.dp,
+                        bottom = if (isV2) 96.dp else 12.dp
+                    )
             ) {
                 pendingDelete?.let { pending ->
                     val deletedName = FoodGermanCatalog.localizeFoodName(pending.entry.foodName, lang)
@@ -707,6 +883,11 @@ fun TodayScreen(
                         onUndo = viewModel::undoPendingMealDelete
                     )
                 }
+            }
+
+            if (isV2) {
+                V2DriftingLeavesOverlay(burstTrigger = leafBurstTrigger)
+                V2GoldConfettiBurstOverlay(burstTrigger = exactKcalConfettiTrigger)
             }
         }
     }

@@ -62,7 +62,10 @@ import com.nutrilearn.app.domain.model.LongTermNutritionReport
 import com.nutrilearn.app.domain.model.NutrientTrendReport
 import com.nutrilearn.app.domain.model.NutrientType
 import com.nutrilearn.app.domain.model.TrendWindow
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.nutrilearn.app.ui.components.FadingHorizontalChipRow
+import com.nutrilearn.app.ui.components.LocalV2NavScrollConnection
+import com.nutrilearn.app.ui.components.V2FloatingNavBottomClearance
 import com.nutrilearn.app.ui.components.NutrientFormatters
 import com.nutrilearn.app.ui.components.NutrientTrendSparkline
 import com.nutrilearn.app.ui.components.ProfileCornerButton
@@ -96,6 +99,7 @@ fun TrendsScreen(
     val lang = LocalAppLanguage.current
     val isV2 = LocalExperimentalUiV2.current
     val v2 = LocalNutriV2Colors.current
+    val navScrollConnection = LocalV2NavScrollConnection.current
     val report = state.report
     val filteredReports = remember(report.nutrientReports, state.selectedFilter) {
         report.nutrientReports.filter { filterMatches(state.selectedFilter, it.riskLevel) }
@@ -125,8 +129,16 @@ fun TrendsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
+                .padding(innerPadding)
+                .then(
+                    if (navScrollConnection != null) Modifier.nestedScroll(navScrollConnection) else Modifier
+                ),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 16.dp,
+                bottom = if (isV2) V2FloatingNavBottomClearance else 16.dp
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Window Selector (7d / 14d / 30d)

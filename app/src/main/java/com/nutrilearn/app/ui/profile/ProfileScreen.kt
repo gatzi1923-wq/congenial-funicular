@@ -1018,6 +1018,32 @@ fun ProfileScreen(
                             )
                         }
 
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    tr("Shake for AI Photo", "Schütteln für KI-Foto"),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    tr(
+                                        "Gently shake your phone in the app to open AI Meal Vision directly",
+                                        "Schüttle dein Handy in der App kurz, um direkt die KI-Fotoanalyse zu öffnen"
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = state.profile.shakeForAiVision,
+                                onCheckedChange = viewModel::updateShakeForAiVision
+                            )
+                        }
+
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ThemeMode.entries.forEach { mode ->
                                 FilterChip(

@@ -29,8 +29,8 @@ android {
         applicationId = "com.nutrilearn.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "1.9.1-exp-v2"
+        versionCode = 22
+        versionName = "1.9.2-exp-v2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

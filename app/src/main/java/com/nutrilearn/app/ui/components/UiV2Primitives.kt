@@ -12,8 +12,16 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -222,24 +230,105 @@ fun V2CategoryCodeBadge(
 }
 
 /**
- * Restrained 0.98x spring press-scale feedback for interactive V2 tiles and pills
- * (automatically disabled when OS reduced-motion is enabled).
+ * Global V2 Spring Physics rules:
+ * - Critically damped defaults (dampingFraction ≈ 1.0, ~0.3–0.4s) for menus, toggles, expands.
+ * - Momentum bounce (dampingFraction ≈ 0.80) strictly for physical flicks/drags.
+ * - Interactive drag velocity handoff (dampingFraction ≈ 0.86, snappy stiffness) for direct drags.
+ */
+object V2Springs {
+    val criticallyDampedFloat = spring<Float>(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = 400f
+    )
+    val criticallyDampedSize = spring<IntSize>(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = 380f
+    )
+    val momentumBounceFloat = spring<Float>(
+        dampingRatio = 0.80f,
+        stiffness = 340f
+    )
+    val interactiveDragFloat = spring<Float>(
+        dampingRatio = 0.86f,
+        stiffness = 850f
+    )
+}
+
+/**
+ * Shared nested scroll connection allowing V2 tab lists to report downward finger scrolls
+ * (ignoring fling momentum) to the floating glass bottom navigation bar.
+ */
+val LocalV2NavScrollConnection = compositionLocalOf<NestedScrollConnection?> { null }
+
+/**
+ * Bottom clearance padding for V2 scrolling screens so the final item clears the floating glass nav bar.
+ */
+val V2FloatingNavBottomClearance = 104.dp
+
+/**
+ * Restrained 0.97x pointer-down spring press-scale feedback for interactive V2 cards, tiles, and pills.
+ * Triggers immediately on pointer-down (not touch-up) and disables cleanly under OS reduced-motion.
  */
 fun Modifier.v2PressScale(
     interactionSource: MutableInteractionSource,
     enabled: Boolean = true
 ): Modifier = composed {
     val reducedMotion = rememberReducedMotionEnabled()
-    val pressed by interactionSource.collectIsPressedAsState()
+    val interactionPressed by interactionSource.collectIsPressedAsState()
+    var pointerPressed by remember { mutableStateOf(false) }
+    val isPressed = enabled && (interactionPressed || pointerPressed)
     val scale by animateFloatAsState(
-        targetValue = if (!reducedMotion && enabled && pressed) 0.98f else 1f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy),
+        targetValue = if (!reducedMotion && isPressed) 0.97f else 1f,
+        animationSpec = V2Springs.criticallyDampedFloat,
         label = "v2_press_scale"
     )
-    this.graphicsLayer {
-        scaleX = scale
-        scaleY = scale
-    }
+    this
+        .pointerInput(enabled, reducedMotion) {
+            if (!enabled || reducedMotion) return@pointerInput
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                pointerPressed = true
+                try {
+                    waitForUpOrCancellation()
+                } finally {
+                    pointerPressed = false
+                }
+            }
+        }
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+}
+
+/**
+ * Standalone pointer-down 0.97x press-scale modifier for cards or pills that don't share an interactionSource.
+ */
+fun Modifier.v2PointerDownScale(enabled: Boolean = true): Modifier = composed {
+    val reducedMotion = rememberReducedMotionEnabled()
+    var pointerPressed by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (!reducedMotion && enabled && pointerPressed) 0.97f else 1f,
+        animationSpec = V2Springs.criticallyDampedFloat,
+        label = "v2_pointer_down_scale"
+    )
+    this
+        .pointerInput(enabled, reducedMotion) {
+            if (!enabled || reducedMotion) return@pointerInput
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                pointerPressed = true
+                try {
+                    waitForUpOrCancellation()
+                } finally {
+                    pointerPressed = false
+                }
+            }
+        }
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
 }
 
 /**
@@ -249,8 +338,8 @@ fun Modifier.v2PressScale(
 fun rememberV2ShimmerBrush(): Brush {
     val v2 = LocalNutriV2Colors.current
     val reducedMotion = rememberReducedMotionEnabled()
-    val base = if (v2.isDark) v2.cardSubtleSurface else v2.cardSubtleSurface
-    val highlight = if (v2.isDark) Color(0xFF283A32) else Color(0xFFFFFFFF)
+    val base = v2.cardSubtleSurface
+    val highlight = v2.shimmerHighlight
 
     if (reducedMotion) {
         return Brush.linearGradient(colors = listOf(base, base))
@@ -408,7 +497,7 @@ fun V2UndoToastBanner(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = if (v2.isDark) Color(0xFF1F2D27) else Color(0xFF16241E),
+        color = v2.toastSurface,
         shadowElevation = 6.dp,
         border = BorderStroke(1.dp, v2.brandForest.copy(alpha = 0.35f))
     ) {
@@ -429,7 +518,7 @@ fun V2UndoToastBanner(
                         text = message,
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium,
-                        color = Color(0xFFEFF6F2),
+                        color = v2.toastText,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -437,7 +526,7 @@ fun V2UndoToastBanner(
                     Text(
                         text = "${secondsLeft}s",
                         style = MaterialTheme.typography.labelSmall.tabularNumbers(),
-                        color = Color(0xFF9EB5AA)
+                        color = v2.toastSubtext
                     )
                 }
                 Spacer(modifier = Modifier.width(4.dp))
@@ -449,14 +538,14 @@ fun V2UndoToastBanner(
                         text = undoLabel,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF6FE0B4)
+                        color = v2.toastAccent
                     )
                 }
             }
             LinearProgressIndicator(
                 progress = { progress.coerceIn(0f, 1f) },
-                color = Color(0xFF6FE0B4),
-                trackColor = Color.White.copy(alpha = 0.12f),
+                color = v2.toastAccent,
+                trackColor = v2.toastText.copy(alpha = 0.12f),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(3.dp)

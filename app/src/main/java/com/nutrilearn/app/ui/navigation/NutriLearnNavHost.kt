@@ -8,9 +8,20 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import com.nutrilearn.app.ui.components.LocalV2NavScrollConnection
+import com.nutrilearn.app.ui.components.V2FloatingNavBar
+import com.nutrilearn.app.ui.components.V2FloatingNavItem
+import com.nutrilearn.app.ui.sensors.ShakeToAiVisionEffect
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.MenuBook
@@ -172,75 +183,122 @@ fun NutriLearnAppShell(
         onConsumeWidgetRoute()
     }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            if (showBottomBar) {
-                val lang = LocalAppLanguage.current
-                NavigationBar {
-                    val currentDestination = backStackEntry?.destination
-                    BottomTab.entries.forEach { tab ->
-                        val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
-                        val tabLabel = tab.label(lang)
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
+    val isV2 = LocalExperimentalUiV2.current
+    val reducedMotion = rememberReducedMotionEnabled()
+    var floatingNavMinimized by remember { mutableStateOf(false) }
+
+    // Restore floating nav cleanly whenever switching tabs
+    LaunchedEffect(currentRoute) {
+        floatingNavMinimized = false
+    }
+
+    // Only react to direct finger drag (UserInput), ignoring fling momentum (SideEffect)
+    val navScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput) {
+                    if (available.y < -8f) {
+                        floatingNavMinimized = true
+                    } else if (available.y > 8f) {
+                        floatingNavMinimized = false
+                    }
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
+    // Foreground-only calibrated Shake-to-Open AI Meal Vision (suppressed inside camera/scanner screens)
+    val isCameraOrScannerRoute = currentRoute == Routes.MEAL_VISION || currentRoute == Routes.BARCODE_SCANNER
+    ShakeToAiVisionEffect(
+        enabled = profile?.shakeForAiVision == true && profile?.onboardingCompleted == true,
+        suppressed = isCameraOrScannerRoute,
+        onShakeTriggered = {
+            navController.navigate(Routes.MEAL_VISION) {
+                launchSingleTop = true
+            }
+        }
+    )
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            bottomBar = {
+                if (showBottomBar && !isV2) {
+                    val lang = LocalAppLanguage.current
+                    NavigationBar {
+                        val currentDestination = backStackEntry?.destination
+                        BottomTab.entries.forEach { tab ->
+                            val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                            val tabLabel = tab.label(lang)
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    navController.navigate(tab.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
                                     }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = { Icon(tab.icon, contentDescription = tabLabel) },
-                            label = { Text(tabLabel) }
-                        )
+                                },
+                                icon = { Icon(tab.icon, contentDescription = tabLabel) },
+                                label = { Text(tabLabel) }
+                            )
+                        }
                     }
                 }
             }
-        }
-    ) { innerPadding ->
-        val isV2 = LocalExperimentalUiV2.current
-        val reducedMotion = rememberReducedMotionEnabled()
-        NavHost(
-            navController = navController,
-            startDestination = BottomTab.TODAY.route,
-            enterTransition = {
-                if (isV2 && !reducedMotion) {
-                    fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                        scaleIn(initialScale = 0.97f, animationSpec = tween(200, easing = FastOutSlowInEasing))
-                } else {
-                    EnterTransition.None
-                }
-            },
-            exitTransition = {
-                if (isV2 && !reducedMotion) {
-                    fadeOut(tween(150, easing = FastOutSlowInEasing))
-                } else {
-                    ExitTransition.None
-                }
-            },
-            popEnterTransition = {
-                if (isV2 && !reducedMotion) {
-                    fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                        scaleIn(initialScale = 0.98f, animationSpec = tween(200, easing = FastOutSlowInEasing))
-                } else {
-                    EnterTransition.None
-                }
-            },
-            popExitTransition = {
-                if (isV2 && !reducedMotion) {
-                    fadeOut(tween(160, easing = FastOutSlowInEasing)) +
-                        scaleOut(targetScale = 0.97f, animationSpec = tween(160, easing = FastOutSlowInEasing))
-                } else {
-                    ExitTransition.None
-                }
-            },
-            modifier = Modifier
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-        ) {
+        ) { innerPadding ->
+            CompositionLocalProvider(
+                LocalV2NavScrollConnection provides if (isV2 && showBottomBar) navScrollConnection else null
+            ) {
+                NavHost(
+                    navController = navController,
+                    startDestination = BottomTab.TODAY.route,
+                    enterTransition = {
+                        if (isV2 && !reducedMotion) {
+                            fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                                scaleIn(initialScale = 0.97f, animationSpec = tween(200, easing = FastOutSlowInEasing))
+                        } else if (isV2) {
+                            fadeIn(tween(120))
+                        } else {
+                            EnterTransition.None
+                        }
+                    },
+                    exitTransition = {
+                        if (isV2 && !reducedMotion) {
+                            fadeOut(tween(150, easing = FastOutSlowInEasing))
+                        } else if (isV2) {
+                            fadeOut(tween(100))
+                        } else {
+                            ExitTransition.None
+                        }
+                    },
+                    popEnterTransition = {
+                        if (isV2 && !reducedMotion) {
+                            fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                                scaleIn(initialScale = 0.98f, animationSpec = tween(200, easing = FastOutSlowInEasing))
+                        } else if (isV2) {
+                            fadeIn(tween(120))
+                        } else {
+                            EnterTransition.None
+                        }
+                    },
+                    popExitTransition = {
+                        if (isV2 && !reducedMotion) {
+                            fadeOut(tween(160, easing = FastOutSlowInEasing)) +
+                                scaleOut(targetScale = 0.97f, animationSpec = tween(160, easing = FastOutSlowInEasing))
+                        } else if (isV2) {
+                            fadeOut(tween(100))
+                        } else {
+                            ExitTransition.None
+                        }
+                    },
+                    modifier = Modifier
+                        .padding(innerPadding)
+                        .consumeWindowInsets(innerPadding)
+                ) {
             composable(BottomTab.TODAY.route) {
                 val vm: TodayViewModel = viewModel(
                     factory = TodayViewModel.Factory(
@@ -425,6 +483,41 @@ fun NutriLearnAppShell(
                     onBack = { navController.popBackStack() }
                 )
             }
+        }
+            }
+        }
+
+        if (showBottomBar && isV2) {
+            val lang = LocalAppLanguage.current
+            val currentDestination = backStackEntry?.destination
+            val navItems = remember(lang) {
+                BottomTab.entries.map { tab ->
+                    V2FloatingNavItem(
+                        route = tab.route,
+                        label = tab.label(lang),
+                        icon = tab.icon
+                    )
+                }
+            }
+            val selectedTabIndex = BottomTab.entries.indexOfFirst { tab ->
+                currentDestination?.hierarchy?.any { it.route == tab.route } == true
+            }.coerceAtLeast(0)
+            V2FloatingNavBar(
+                items = navItems,
+                selectedIndex = selectedTabIndex,
+                minimized = floatingNavMinimized,
+                onSelect = { item ->
+                    floatingNavMinimized = false
+                    navController.navigate(item.route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
         }
     }
 

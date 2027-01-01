@@ -3,6 +3,8 @@ package com.nutrilearn.app.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +34,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nutrilearn.app.domain.model.AppLanguage
@@ -38,10 +43,27 @@ import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
 import com.nutrilearn.app.ui.theme.LocalExperimentalUiV2
 import com.nutrilearn.app.ui.theme.LocalNutriV2Colors
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+
+object DateStripMomentum {
+    /**
+     * Projects finger release velocity forward to compute natural magnetic landing offset:
+     * `current + (velocity / 1000) * d / (1 - d)` with `d = 0.998`.
+     */
+    fun projectOffset(
+        currentPx: Float,
+        velocityPxPerSecond: Float,
+        decelerationRate: Float = 0.998f
+    ): Float {
+        val d = decelerationRate.coerceIn(0.90f, 0.9995f)
+        return currentPx + (velocityPxPerSecond / 1000f) * (d / (1f - d))
+    }
+}
 
 @Composable
 fun DateStripSelector(
@@ -53,16 +75,44 @@ fun DateStripSelector(
 ) {
     val isV2 = LocalExperimentalUiV2.current
     val v2 = LocalNutriV2Colors.current
+    val reducedMotion = rememberReducedMotionEnabled()
+    val haptic = LocalHapticFeedback.current
     val today = remember { LocalDate.now() }
     val days = remember(today) { (-10L..3L).map { offset -> today.plusDays(offset) } }
     val selectedDate = LocalDate.ofEpochDay(selectedEpochDay)
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = 7)
+    val snapFlingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
+    val defaultFlingBehavior = ScrollableDefaults.flingBehavior()
 
     LaunchedEffect(selectedEpochDay) {
         val index = days.indexOfFirst { it.toEpochDay() == selectedEpochDay }
         if (index >= 0) {
-            listState.animateScrollToItem((index - 2).coerceAtLeast(0))
+            if (reducedMotion) {
+                listState.scrollToItem((index - 2).coerceAtLeast(0))
+            } else {
+                listState.animateScrollToItem((index - 2).coerceAtLeast(0))
+            }
         }
+    }
+
+    // Subtle detent haptic ticks as date tiles cross center while actively scrolling in V2
+    LaunchedEffect(listState, isV2) {
+        if (!isV2) return@LaunchedEffect
+        snapshotFlow {
+            val layout = listState.layoutInfo
+            val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2
+            val centerItem = layout.visibleItemsInfo.minByOrNull { item ->
+                kotlin.math.abs((item.offset + item.size / 2) - viewportCenter)
+            }
+            (centerItem?.index ?: -1) to listState.isScrollInProgress
+        }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect { (centerIdx, scrolling) ->
+                if (scrolling && centerIdx >= 0) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+            }
     }
 
     val lang = LocalAppLanguage.current
@@ -95,6 +145,7 @@ fun DateStripSelector(
 
         LazyRow(
             state = listState,
+            flingBehavior = if (isV2 && !reducedMotion) snapFlingBehavior else defaultFlingBehavior,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -114,7 +165,12 @@ fun DateStripSelector(
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null,
-                            onClick = { onSelectEpochDay(epochDay) }
+                            onClick = {
+                                if (isV2 && !isSelected) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onSelectEpochDay(epochDay)
+                            }
                         ),
                     shape = RoundedCornerShape(14.dp),
                     color = when {
@@ -141,7 +197,7 @@ fun DateStripSelector(
                         )
                         Text(
                             text = date.dayOfMonth.toString(),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = if (isV2) MaterialTheme.typography.titleMedium.tabularNumbers() else MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = if (isSelected) MaterialTheme.colorScheme.onPrimary
                             else MaterialTheme.colorScheme.onSurface
@@ -153,7 +209,7 @@ fun DateStripSelector(
                                 v2.chartTrack
                             }
                             val ringFill = when {
-                                isFrozen -> if (isSelected) Color.White else v2.mineralsTintFg
+                                isFrozen -> if (isSelected) MaterialTheme.colorScheme.onPrimary else v2.mineralsTintFg
                                 isSelected -> MaterialTheme.colorScheme.onPrimary
                                 completion >= 0.7f -> v2.optimal
                                 completion > 0f -> v2.brandForest
@@ -174,7 +230,6 @@ fun DateStripSelector(
                                     style = Stroke(width = stroke, cap = StrokeCap.Round)
                                 )
                                 if (isFrozen) {
-                                    // Streak Freeze protective frost dot in center
                                     drawCircle(color = ringFill, radius = 2.4.dp.toPx())
                                 } else if (completion > 0.01f) {
                                     drawArc(

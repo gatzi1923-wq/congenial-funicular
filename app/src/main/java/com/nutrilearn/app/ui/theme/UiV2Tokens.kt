@@ -55,7 +55,29 @@ data class NutriV2Colors(
     // Sparkline & chart tokens
     val chartThresholdLine: Color,
     val chartAxisText: Color,
-    val chartTrack: Color
+    val chartTrack: Color,
+    // Commit 3: Floating glass nav, ring overflow, golden foil, micro-animations & toast tokens
+    val glassNavSurface: Color,
+    val glassNavRim: Color,
+    val glassNavPill: Color,
+    val glassNavPillBorder: Color,
+    val ringOverflowStart: Color,
+    val ringOverflowEnd: Color,
+    val ringGlowTip: Color,
+    val goldFoilStart: Color,
+    val goldFoilMid: Color,
+    val goldFoilEnd: Color,
+    val goldFoilOnBg: Color,
+    val flameBlueHot: Color,
+    val flameWhiteHot: Color,
+    val swipeEditBg: Color,
+    val swipeDeleteBg: Color,
+    val shimmerHighlight: Color,
+    val foilSheen: Color,
+    val toastSurface: Color,
+    val toastText: Color,
+    val toastSubtext: Color,
+    val toastAccent: Color
 ) {
     fun categoryTintBg(category: NutrientCategory): Color = when (category) {
         NutrientCategory.VITAMINS -> vitaminsTintBg
@@ -100,7 +122,28 @@ val NutriV2LightColors = NutriV2Colors(
     deficitBg = Color(0xFFFDE9E9),
     chartThresholdLine = Color(0xFF3A5247),
     chartAxisText = Color(0xFF576961),
-    chartTrack = Color(0xFFE4ECE7)
+    chartTrack = Color(0xFFE4ECE7),
+    glassNavSurface = Color(0xECFFFFFF),
+    glassNavRim = Color(0xFFFFFFFF),
+    glassNavPill = Color(0xFFD5EFE2),
+    glassNavPillBorder = Color(0x4D146C4B),
+    ringOverflowStart = Color(0xFFB45309),
+    ringOverflowEnd = Color(0xFFC43232),
+    ringGlowTip = Color(0xFF28B57D),
+    goldFoilStart = Color(0xFFD99A1E),
+    goldFoilMid = Color(0xFFF6D365),
+    goldFoilEnd = Color(0xFFB8760B),
+    goldFoilOnBg = Color(0xFF3A2200),
+    flameBlueHot = Color(0xFF2563EB),
+    flameWhiteHot = Color(0xFFF0F9FF),
+    swipeEditBg = Color(0xFFD8F2E6),
+    swipeDeleteBg = Color(0xFFFDE2E2),
+    shimmerHighlight = Color(0xFFFFFFFF),
+    foilSheen = Color(0x55FFFFFF),
+    toastSurface = Color(0xFF16241E),
+    toastText = Color(0xFFEFF6F2),
+    toastSubtext = Color(0xFF9EB5AA),
+    toastAccent = Color(0xFF6FE0B4)
 )
 
 val NutriV2DarkColors = NutriV2Colors(
@@ -133,7 +176,28 @@ val NutriV2DarkColors = NutriV2Colors(
     deficitBg = Color(0xFF36191A),
     chartThresholdLine = Color(0xFF9CB4A9),
     chartAxisText = Color(0xFF91A69C),
-    chartTrack = Color(0xFF212E28)
+    chartTrack = Color(0xFF212E28),
+    glassNavSurface = Color(0xEA16221D),
+    glassNavRim = Color(0x40A7E3C7),
+    glassNavPill = Color(0xFF1F4234),
+    glassNavPillBorder = Color(0x5963D4A6),
+    ringOverflowStart = Color(0xFFE59A3E),
+    ringOverflowEnd = Color(0xFFE86A5A),
+    ringGlowTip = Color(0xFF7BE3B8),
+    goldFoilStart = Color(0xFFC98C1A),
+    goldFoilMid = Color(0xFFF3CC62),
+    goldFoilEnd = Color(0xFFA66B0A),
+    goldFoilOnBg = Color(0xFF261600),
+    flameBlueHot = Color(0xFF60A5FA),
+    flameWhiteHot = Color(0xFFE0F2FE),
+    swipeEditBg = Color(0xFF143528),
+    swipeDeleteBg = Color(0xFF3B1B1D),
+    shimmerHighlight = Color(0xFF283A32),
+    foilSheen = Color(0x38FFFFFF),
+    toastSurface = Color(0xFF1F2D27),
+    toastText = Color(0xFFEFF6F2),
+    toastSubtext = Color(0xFF9EB5AA),
+    toastAccent = Color(0xFF6FE0B4)
 )
 
 val LocalNutriV2Colors = staticCompositionLocalOf { NutriV2LightColors }

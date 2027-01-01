@@ -2,10 +2,29 @@ package com.nutrilearn.app.ui.today
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.IntOffset
+import com.nutrilearn.app.ui.components.V2Springs
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.sign
+import kotlin.math.tanh
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -136,14 +155,25 @@ fun V2CollapsibleEnergyBalanceBar(
     }
 
     val reducedMotion = rememberReducedMotionEnabled()
+    val morphCorner by animateDpAsState(
+        targetValue = if (expanded) 22.dp else 16.dp,
+        animationSpec = if (reducedMotion) snap() else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 380f),
+        label = "v2_energy_corner_morph"
+    )
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = if (reducedMotion) snap() else V2Springs.criticallyDampedFloat,
+        label = "v2_energy_chevron_rot"
+    )
 
     V2Card(
         modifier = modifier.then(
             if (reducedMotion) Modifier else Modifier.animateContentSize(
-                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+                animationSpec = V2Springs.criticallyDampedSize
             )
         ),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(morphCorner),
+        borderColor = if (expanded) v2.brandForest.copy(alpha = 0.35f) else v2.hairlineBorder
     ) {
         Column(
             modifier = Modifier
@@ -209,10 +239,12 @@ fun V2CollapsibleEnergyBalanceBar(
                         }
                     }
                     Icon(
-                        imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        imageVector = Icons.Filled.ExpandMore,
                         contentDescription = if (expanded) tr("Collapse", "Zuklappen") else tr("Expand", "Aufklappen"),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier
+                            .size(20.dp)
+                            .graphicsLayer { rotationZ = chevronRotation }
                     )
                 }
             }
@@ -900,6 +932,140 @@ private fun V2MicronutrientMiniTile(
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
+        }
+    }
+}
+
+/**
+ * Commit 3 V2 Elastic Rubber-Band Swipe wrapper for Logged Meal Cards:
+ * - Soft edge resistance on sideways drag (smooth tanh rubber-banding).
+ * - Swipe right → forest-green Edit glow; Swipe left → crimson Delete glow (triggers 5s Undo toast).
+ * - Single crisp haptic pop right when crossing the armed threshold.
+ * - Momentum spring bounce-back on release/cancel.
+ */
+@Composable
+fun V2ElasticSwipeMealCard(
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val v2 = LocalNutriV2Colors.current
+    val haptic = LocalHapticFeedback.current
+    val reducedMotion = rememberReducedMotionEnabled()
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+
+    val armThresholdPx = with(density) { 74.dp.toPx() }
+    val maxElasticPx = with(density) { 108.dp.toPx() }
+    val offsetX = remember { Animatable(0f) }
+    var rawDragPx by remember { mutableStateOf(0f) }
+    var armedDirection by remember { mutableStateOf(0) } // -1 delete, +1 edit, 0 neutral
+
+    val progress = (abs(offsetX.value) / armThresholdPx).coerceIn(0f, 1.15f)
+    val isRightEdit = offsetX.value > 0f
+    val isLeftDelete = offsetX.value < 0f
+    val isArmed = abs(offsetX.value) >= armThresholdPx * 0.92f
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+    ) {
+        // Progressive threshold glow backdrop behind the card
+        if (abs(offsetX.value) > 2f) {
+            val bgColor = if (isRightEdit) {
+                v2.swipeEditBg.copy(alpha = (0.35f + progress * 0.65f).coerceIn(0f, 1f))
+            } else {
+                v2.swipeDeleteBg.copy(alpha = (0.35f + progress * 0.65f).coerceIn(0f, 1f))
+            }
+            val iconTint = if (isRightEdit) v2.brandForest else v2.deficit
+            val iconScale = (0.82f + progress * 0.28f).coerceAtMost(1.18f)
+
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(bgColor)
+                    .padding(horizontal = 20.dp),
+                contentAlignment = if (isRightEdit) Alignment.CenterStart else Alignment.CenterEnd
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    }
+                ) {
+                    Icon(
+                        imageVector = if (isRightEdit) Icons.Filled.Edit else Icons.Filled.DeleteOutline,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    if (isArmed) {
+                        Text(
+                            text = if (isRightEdit) tr("Edit", "Bearbeiten") else tr("Remove", "Entfernen"),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = iconTint
+                        )
+                    }
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .pointerInput(reducedMotion) {
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            rawDragPx = offsetX.value
+                            armedDirection = 0
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            rawDragPx += dragAmount
+                            // Elastic rubber-banding curve: tracks 1:1 early, resists gently near maxElasticPx
+                            val elastic = (sign(rawDragPx) * maxElasticPx * tanh((abs(rawDragPx) / (maxElasticPx * 1.15f)).toDouble())).toFloat()
+                            val nextArmed = when {
+                                elastic >= armThresholdPx * 0.92f -> 1
+                                elastic <= -armThresholdPx * 0.92f -> -1
+                                else -> 0
+                            }
+                            if (nextArmed != 0 && nextArmed != armedDirection) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                            armedDirection = nextArmed
+                            scope.launch { offsetX.snapTo(elastic) }
+                        },
+                        onDragCancel = {
+                            rawDragPx = 0f
+                            armedDirection = 0
+                            scope.launch {
+                                if (reducedMotion) offsetX.snapTo(0f)
+                                else offsetX.animateTo(0f, animationSpec = V2Springs.momentumBounceFloat)
+                            }
+                        },
+                        onDragEnd = {
+                            val trigger = armedDirection
+                            rawDragPx = 0f
+                            armedDirection = 0
+                            scope.launch {
+                                if (reducedMotion) offsetX.snapTo(0f)
+                                else offsetX.animateTo(0f, animationSpec = V2Springs.momentumBounceFloat)
+                            }
+                            when (trigger) {
+                                1 -> onEdit()
+                                -1 -> onDelete()
+                            }
+                        }
+                    )
+                }
+        ) {
+            content()
         }
     }
 }

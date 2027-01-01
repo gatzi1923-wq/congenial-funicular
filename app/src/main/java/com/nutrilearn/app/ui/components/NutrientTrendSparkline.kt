@@ -1,5 +1,8 @@
 package com.nutrilearn.app.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -55,6 +60,9 @@ fun DeficiencyRiskLevel.v2Color(): Color {
  * Draws a compact multi-day bar sparkline showing each day's % RDA intake
  * against a 70% adequacy reference line. Skipped/incomplete days render as subtle
  * muted dots at the baseline so they never look like zero-intake alarms.
+ *
+ * In V2, bars cascade upward left-to-right (~25ms stagger, total settle < 400ms)
+ * whenever entering Trends or switching timeframe windows (instant under reduced motion).
  */
 @Composable
 fun NutrientTrendSparkline(
@@ -65,6 +73,7 @@ fun NutrientTrendSparkline(
 ) {
     val isV2 = LocalExperimentalUiV2.current
     val v2 = LocalNutriV2Colors.current
+    val reducedMotion = rememberReducedMotionEnabled()
     val trackColor = if (isV2) v2.chartTrack else MaterialTheme.colorScheme.surfaceVariant
     val referenceLineColor = if (isV2) {
         v2.chartThresholdLine.copy(alpha = 0.72f)
@@ -75,6 +84,19 @@ fun NutrientTrendSparkline(
     val optimalBarColor = if (isV2) v2.optimal else StatusOptimalColor
     val lowBarColor = if (isV2) v2.watch else StatusLowColor
     val deficitBarColor = if (isV2) v2.deficit else StatusHighColor
+
+    val waveProgress = remember(windowDays, points.size) { Animatable(if (isV2 && !reducedMotion) 0f else 1f) }
+    LaunchedEffect(windowDays, points.size, isV2, reducedMotion) {
+        if (!isV2 || reducedMotion) {
+            waveProgress.snapTo(1f)
+        } else {
+            waveProgress.snapTo(0f)
+            waveProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 390, easing = FastOutSlowInEasing)
+            )
+        }
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -91,6 +113,8 @@ fun NutrientTrendSparkline(
                 val totalGap = gap * (barCount - 1).coerceAtLeast(0)
                 val barWidth = ((size.width - totalGap) / barCount).coerceAtLeast(3f)
                 val corner = CornerRadius(barWidth / 2f, barWidth / 2f)
+                val totalWaveMs = 390f
+                val currentWaveMs = waveProgress.value * totalWaveMs
 
                 points.forEachIndexed { idx, point ->
                     val left = idx * (barWidth + gap)
@@ -110,20 +134,33 @@ fun NutrientTrendSparkline(
                             cornerRadius = corner
                         )
 
+                        // Left-to-right staggered cascade (~25ms per bar, capped so total settles < 400ms)
+                        val staggerStepMs = if (barCount <= 1) 0f else (220f / (barCount - 1)).coerceAtMost(25f)
+                        val startMs = idx * staggerStepMs
+                        val barDurationMs = 170f
+                        val barFraction = if (!isV2 || reducedMotion) {
+                            1f
+                        } else {
+                            ((currentWaveMs - startMs) / barDurationMs).coerceIn(0f, 1f)
+                        }
+
                         val clampedPct = point.percentOfRda.coerceIn(0f, maxDisplayPct)
-                        val barHeight = ((clampedPct / maxDisplayPct) * size.height)
+                        val targetBarHeight = ((clampedPct / maxDisplayPct) * size.height)
                             .coerceAtLeast(4.dp.toPx())
+                        val animatedBarHeight = (targetBarHeight * barFraction).coerceAtLeast(2.dp.toPx())
                         val barColor = when {
                             point.percentOfRda >= 70f -> optimalBarColor
                             point.percentOfRda >= 45f -> lowBarColor
                             else -> deficitBarColor
                         }
-                        drawRoundRect(
-                            color = barColor,
-                            topLeft = Offset(left, size.height - barHeight),
-                            size = Size(barWidth, barHeight),
-                            cornerRadius = corner
-                        )
+                        if (barFraction > 0.01f) {
+                            drawRoundRect(
+                                color = barColor,
+                                topLeft = Offset(left, size.height - animatedBarHeight),
+                                size = Size(barWidth, animatedBarHeight),
+                                cornerRadius = corner
+                            )
+                        }
                     }
                 }
 
@@ -141,7 +178,7 @@ fun NutrientTrendSparkline(
             if (isV2 && points.isNotEmpty()) {
                 Text(
                     text = "70%",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp).tabularNumbers(),
                     fontWeight = FontWeight.Bold,
                     color = v2.chartAxisText,
                     modifier = Modifier

@@ -179,6 +179,12 @@ class ProfileViewModel(
         }
     }
 
+    fun updateShakeForAiVision(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.updateShakeForAiVision(enabled)
+        }
+    }
+
     fun saveGeminiApiKey(apiKey: String) {
         viewModelScope.launch {
             val cleaned = apiKey.trim()

@@ -48,7 +48,7 @@ fun MacroProgressBar(
         targetValue = (consumedGrams / safeTarget).toFloat().coerceIn(0f, 1f),
         animationSpec = when {
             isV2 && reducedMotion -> snap()
-            isV2 -> spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow)
+            isV2 -> V2Springs.criticallyDampedFloat
             else -> tween(durationMillis = 550, easing = FastOutSlowInEasing)
         },
         label = "macro_bar_$label"
@@ -73,14 +73,23 @@ fun MacroProgressBar(
                     maxLines = 1,
                     softWrap = false
                 )
-                Text(
-                    text = "${consumedGrams.roundToInt()}g / ${targetGrams.roundToInt()}g ($percent%)",
-                    style = MaterialTheme.typography.labelSmall.tabularNumbers(),
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    softWrap = false
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    V2RollingNumberText(
+                        value = consumedGrams.roundToInt(),
+                        suffix = "g",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = " / ${targetGrams.roundToInt()}g ($percent%)",
+                        style = MaterialTheme.typography.labelSmall.tabularNumbers(),
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         } else {
             Row(
@@ -99,7 +108,7 @@ fun MacroProgressBar(
                 )
                 Text(
                     text = "${consumedGrams.roundToInt()}g / ${targetGrams.roundToInt()}g ($percent%)",
-                    style = MaterialTheme.typography.labelSmall.tabularNumbers(),
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

@@ -51,6 +51,9 @@ class UserPreferencesDataStore(context: Context) {
         val LAST_SEEN_FOOD_FACT_EPOCH_DAY = longPreferencesKey("last_seen_food_fact_epoch_day")
         val CACHED_FOOD_FACT_DEEP_DIVE = stringPreferencesKey("cached_food_fact_deep_dive")
         val EXPERIMENTAL_UI_V2 = booleanPreferencesKey("experimental_ui_v2")
+        val SHAKE_FOR_AI_VISION = booleanPreferencesKey("shake_for_ai_vision")
+        val LABOR_WUNDER_UNLOCKED = booleanPreferencesKey("labor_wunder_unlocked")
+        val LAST_EXACT_KCAL_CONFETTI_EPOCH_DAY = longPreferencesKey("last_exact_kcal_confetti_epoch_day")
         val EVENING_NUDGE_ENABLED = booleanPreferencesKey("evening_nudge_enabled")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
@@ -87,6 +90,9 @@ class UserPreferencesDataStore(context: Context) {
             showDailyFoodFactPopup = prefs[Keys.SHOW_DAILY_FOOD_FACT_POPUP] ?: true,
             lastSeenFoodFactEpochDay = prefs[Keys.LAST_SEEN_FOOD_FACT_EPOCH_DAY],
             experimentalUiV2 = prefs[Keys.EXPERIMENTAL_UI_V2] ?: true,
+            shakeForAiVision = prefs[Keys.SHAKE_FOR_AI_VISION] ?: true,
+            laborWunderUnlocked = prefs[Keys.LABOR_WUNDER_UNLOCKED] ?: false,
+            lastExactKcalConfettiEpochDay = prefs[Keys.LAST_EXACT_KCAL_CONFETTI_EPOCH_DAY],
             eveningNudgeEnabled = prefs[Keys.EVENING_NUDGE_ENABLED] ?: false,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false
         )
@@ -114,6 +120,11 @@ class UserPreferencesDataStore(context: Context) {
                 prefs[Keys.LAST_SEEN_FOOD_FACT_EPOCH_DAY] = profile.lastSeenFoodFactEpochDay
             }
             prefs[Keys.EXPERIMENTAL_UI_V2] = profile.experimentalUiV2
+            prefs[Keys.SHAKE_FOR_AI_VISION] = profile.shakeForAiVision
+            prefs[Keys.LABOR_WUNDER_UNLOCKED] = profile.laborWunderUnlocked
+            if (profile.lastExactKcalConfettiEpochDay != null) {
+                prefs[Keys.LAST_EXACT_KCAL_CONFETTI_EPOCH_DAY] = profile.lastExactKcalConfettiEpochDay
+            }
             prefs[Keys.EVENING_NUDGE_ENABLED] = profile.eveningNudgeEnabled
             prefs[Keys.ONBOARDING_COMPLETED] = profile.onboardingCompleted
         }
@@ -171,6 +182,24 @@ class UserPreferencesDataStore(context: Context) {
     suspend fun updateExperimentalUiV2(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[Keys.EXPERIMENTAL_UI_V2] = enabled
+        }
+    }
+
+    suspend fun updateShakeForAiVision(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.SHAKE_FOR_AI_VISION] = enabled
+        }
+    }
+
+    suspend fun unlockLaborWunder() {
+        dataStore.edit { prefs ->
+            prefs[Keys.LABOR_WUNDER_UNLOCKED] = true
+        }
+    }
+
+    suspend fun markExactKcalConfettiShown(epochDay: Long) {
+        dataStore.edit { prefs ->
+            prefs[Keys.LAST_EXACT_KCAL_CONFETTI_EPOCH_DAY] = epochDay
         }
     }
 

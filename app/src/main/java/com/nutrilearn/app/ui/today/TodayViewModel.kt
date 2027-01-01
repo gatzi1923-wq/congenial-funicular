@@ -72,6 +72,8 @@ data class TodayUiState(
         suggestions = emptyList()
     ),
     val isGeminiConfigured: Boolean = false,
+    val laborWunderUnlocked: Boolean = false,
+    val lastExactKcalConfettiEpochDay: Long? = null,
     val healthConnectConnected: Boolean = false,
     val showHealthCardOnToday: Boolean = true,
     val healthActivity: DailyHealthActivity? = null,
@@ -244,7 +246,9 @@ class TodayViewModel(
             dailyFocusNutrients = focusNutrients,
             previousLoggedDayEntries = bundle.previousLoggedDayEntries,
             mealSuggestionResult = suggestions,
-            isGeminiConfigured = hasGemini
+            isGeminiConfigured = hasGemini,
+            laborWunderUnlocked = profile.laborWunderUnlocked,
+            lastExactKcalConfettiEpochDay = profile.lastExactKcalConfettiEpochDay
         )
     }
 
@@ -531,6 +535,18 @@ class TodayViewModel(
 
     fun consumeSnackbar() {
         snackbarMessage.value = null
+    }
+
+    fun unlockLaborWunder() {
+        viewModelScope.launch {
+            userPreferencesRepository.unlockLaborWunder()
+        }
+    }
+
+    fun markExactKcalConfettiShown(epochDay: Long) {
+        viewModelScope.launch {
+            userPreferencesRepository.markExactKcalConfettiShown(epochDay)
+        }
     }
 
     class Factory(

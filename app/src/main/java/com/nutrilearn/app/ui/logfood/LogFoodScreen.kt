@@ -77,7 +77,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nutrilearn.app.domain.i18n.FoodGermanCatalog
 import com.nutrilearn.app.domain.model.FoodItem
 import com.nutrilearn.app.domain.model.FoodSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.nutrilearn.app.ui.components.FadingHorizontalChipRow
+import com.nutrilearn.app.ui.components.LocalV2NavScrollConnection
 import com.nutrilearn.app.ui.components.ProfileCornerButton
 import com.nutrilearn.app.ui.components.V2Card
 import com.nutrilearn.app.ui.components.tabularNumbers
@@ -103,6 +105,7 @@ fun LogFoodScreen(
     var showCreateCustomSheet by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
+    val navScrollConnection = LocalV2NavScrollConnection.current
     val fabExpanded by remember(listState) {
         derivedStateOf {
             listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 60
@@ -132,6 +135,7 @@ fun LogFoodScreen(
                 ExtendedFloatingActionButton(
                     onClick = { showCreateCustomSheet = true },
                     expanded = fabExpanded,
+                    modifier = Modifier.padding(bottom = 86.dp),
                     icon = {
                         Icon(
                             Icons.Filled.Add,
@@ -343,11 +347,15 @@ fun LogFoodScreen(
 
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (navScrollConnection != null) Modifier.nestedScroll(navScrollConnection) else Modifier
+                    ),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    bottom = if (isV2) 116.dp else 88.dp
+                    bottom = if (isV2) 176.dp else 88.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {

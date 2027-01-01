@@ -19,6 +19,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.nutrilearn.app.ui.components.LocalV2NavScrollConnection
+import com.nutrilearn.app.ui.components.V2FloatingNavBottomClearance
+import com.nutrilearn.app.ui.components.V2LaborWunderStickerBadge
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -77,6 +83,13 @@ fun LearnScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isV2 = LocalExperimentalUiV2.current
     val v2 = LocalNutriV2Colors.current
+    val navScrollConnection = LocalV2NavScrollConnection.current
+    val listState = rememberLazyListState()
+    val foilScrollShift by remember(listState) {
+        derivedStateOf {
+            (listState.firstVisibleItemIndex * 240f + listState.firstVisibleItemScrollOffset).toFloat()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -89,10 +102,14 @@ fun LearnScreen(
         }
     ) { innerPadding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(bottom = 28.dp),
+                .padding(innerPadding)
+                .then(
+                    if (navScrollConnection != null) Modifier.nestedScroll(navScrollConnection) else Modifier
+                ),
+            contentPadding = PaddingValues(bottom = if (isV2) V2FloatingNavBottomClearance else 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Mastery banner
@@ -149,6 +166,9 @@ fun LearnScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (isV2 && state.laborWunderUnlocked) {
+                            V2LaborWunderStickerBadge()
+                        }
                     }
                 }
             }
@@ -169,6 +189,7 @@ fun LearnScreen(
                     isRelatedNutrientMastered = state.currentFactNutrientMastered,
                     onMasterNutrient = viewModel::markFactNutrientMastered,
                     onRequestContextualDeepDive = { angle -> viewModel.requestDeepDive(customAngle = angle) },
+                    foilScrollShift = foilScrollShift,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }

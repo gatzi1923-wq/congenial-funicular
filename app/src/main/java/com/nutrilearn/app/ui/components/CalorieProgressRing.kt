@@ -1,10 +1,8 @@
 package com.nutrilearn.app.ui.components
 
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +27,30 @@ import com.nutrilearn.app.ui.i18n.tr
 import com.nutrilearn.app.ui.theme.LocalExperimentalUiV2
 import com.nutrilearn.app.ui.theme.LocalNutriV2Colors
 import com.nutrilearn.app.ui.theme.StatusHighColor
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
+
+data class CalorieRingLaps(
+    val baseLap: Float,
+    val overflowLap: Float
+)
+
+object CalorieRingGeometry {
+    /**
+     * Splits a consumed/target ratio into the primary 0..100% sweep and a second
+     * 100..200% overflow lap so exceeding the daily calorie target wraps cleanly
+     * instead of clipping flat at full circle.
+     */
+    fun computeLaps(consumedKcal: Double, targetKcal: Double): CalorieRingLaps {
+        val safeTarget = targetKcal.coerceAtLeast(1.0)
+        val raw = (consumedKcal / safeTarget).toFloat().coerceAtLeast(0f)
+        val base = raw.coerceIn(0f, 1f)
+        val overflow = (raw - 1f).coerceIn(0f, 1f)
+        return CalorieRingLaps(baseLap = base, overflowLap = overflow)
+    }
+}
 
 @Composable
 fun CalorieProgressRing(
@@ -44,25 +65,30 @@ fun CalorieProgressRing(
     val v2 = LocalNutriV2Colors.current
     val reducedMotion = rememberReducedMotionEnabled()
     val safeTarget = targetKcal.coerceAtLeast(1.0)
-    val rawRatio = (consumedKcal / safeTarget).toFloat()
+    val rawRatio = (consumedKcal / safeTarget).toFloat().coerceAtLeast(0f)
+    val laps = CalorieRingGeometry.computeLaps(consumedKcal, targetKcal)
+
     val animatedProgress by animateFloatAsState(
-        targetValue = rawRatio.coerceIn(0f, 1f),
+        targetValue = if (isV2) rawRatio.coerceIn(0f, 2f) else laps.baseLap,
         animationSpec = when {
             isV2 && reducedMotion -> snap()
-            isV2 -> spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessLow)
+            isV2 -> V2Springs.criticallyDampedFloat
             else -> tween(durationMillis = 650, easing = FastOutSlowInEasing)
         },
         label = "calorie_ring_progress"
     )
 
+    val baseSweep = (animatedProgress.coerceIn(0f, 1f)) * 360f
+    val overflowSweep = if (isV2) ((animatedProgress - 1f).coerceIn(0f, 1f)) * 360f else 0f
+
     val trackColor = if (isV2) v2.chartTrack else MaterialTheme.colorScheme.surfaceVariant
     val primaryColor = when {
-        rawRatio > 1.08f -> if (isV2) v2.deficit else StatusHighColor
+        !isV2 && rawRatio > 1.08f -> StatusHighColor
         isV2 -> v2.brandForest
         else -> MaterialTheme.colorScheme.primary
     }
     val accentColor = when {
-        rawRatio > 1.08f -> primaryColor.copy(alpha = 0.78f)
+        !isV2 && rawRatio > 1.08f -> primaryColor.copy(alpha = 0.78f)
         isV2 -> v2.proteinAccent
         else -> MaterialTheme.colorScheme.tertiary
     }
@@ -77,6 +103,8 @@ fun CalorieProgressRing(
             val inset = strokePx / 2f
             val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
             val topLeft = Offset(inset, inset)
+            val radius = arcSize.width / 2f
+            val center = Offset(this.size.width / 2f, this.size.height / 2f)
 
             // Background track
             drawArc(
@@ -89,18 +117,62 @@ fun CalorieProgressRing(
                 style = Stroke(width = strokePx, cap = StrokeCap.Round)
             )
 
-            // Foreground progress sweep
-            if (animatedProgress > 0.001f) {
+            // Primary progress sweep (0..100%)
+            if (baseSweep > 0.3f) {
                 drawArc(
                     brush = Brush.sweepGradient(
                         colors = listOf(primaryColor, accentColor, primaryColor)
                     ),
                     startAngle = -90f,
-                    sweepAngle = animatedProgress * 360f,
+                    sweepAngle = baseSweep,
                     useCenter = false,
                     topLeft = topLeft,
                     size = arcSize,
                     style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+
+                // Faint trailing glow dot at arc tip in V2 (when under 100%)
+                if (isV2 && overflowSweep <= 0.3f && baseSweep < 358f) {
+                    val angleRad = ((-90f + baseSweep) * PI / 180.0)
+                    val tipOffset = Offset(
+                        x = center.x + (radius * cos(angleRad)).toFloat(),
+                        y = center.y + (radius * sin(angleRad)).toFloat()
+                    )
+                    drawCircle(
+                        color = v2.ringGlowTip.copy(alpha = 0.28f),
+                        radius = strokePx * 0.78f,
+                        center = tipOffset
+                    )
+                    drawCircle(
+                        color = v2.ringGlowTip,
+                        radius = strokePx * 0.34f,
+                        center = tipOffset
+                    )
+                }
+            }
+
+            // V2 Overflow lap (> 100%): wraps a warmer/darker shade smoothly around the ring
+            if (isV2 && overflowSweep > 0.3f) {
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        colors = listOf(v2.ringOverflowStart, v2.ringOverflowEnd, v2.ringOverflowStart)
+                    ),
+                    startAngle = -90f,
+                    sweepAngle = overflowSweep,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+                val angleRad = ((-90f + overflowSweep) * PI / 180.0)
+                val tipOffset = Offset(
+                    x = center.x + (radius * cos(angleRad)).toFloat(),
+                    y = center.y + (radius * sin(angleRad)).toFloat()
+                )
+                drawCircle(
+                    color = v2.ringOverflowEnd.copy(alpha = 0.32f),
+                    radius = strokePx * 0.74f,
+                    center = tipOffset
                 )
             }
         }
@@ -109,12 +181,21 @@ fun CalorieProgressRing(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text(
-                text = "${consumedKcal.roundToInt()}",
-                style = if (isV2) MaterialTheme.typography.headlineMedium.tabularNumbers() else MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            if (isV2) {
+                V2RollingNumberText(
+                    value = consumedKcal.roundToInt(),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            } else {
+                Text(
+                    text = "${consumedKcal.roundToInt()}",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
             Text(
                 text = "/ ${targetKcal.roundToInt()} kcal",
                 style = if (isV2) MaterialTheme.typography.labelMedium.tabularNumbers() else MaterialTheme.typography.labelMedium,

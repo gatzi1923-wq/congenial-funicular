@@ -56,6 +56,7 @@ data class LearnUiState(
     val currentFact: FoodFact = FoodFactCatalog.factForEpochDay(LocalDate.now().toEpochDay(), AppLanguage.ENGLISH),
     val currentFactNutrientMastered: Boolean = false,
     val isViewingTodaysFact: Boolean = true,
+    val laborWunderUnlocked: Boolean = false,
     val deepDive: FoodFactDeepDive? = null,
     val isDeepDiveLoading: Boolean = false,
     val deepDiveError: String? = null
@@ -163,6 +164,7 @@ class LearnViewModel(
             currentFact = shownFact,
             currentFactNutrientMastered = factMastered,
             isViewingTodaysFact = shownFact.id == todayFact.id,
+            laborWunderUnlocked = profile.laborWunderUnlocked,
             deepDive = validDeepDive,
             isDeepDiveLoading = dd.second,
             deepDiveError = dd.third

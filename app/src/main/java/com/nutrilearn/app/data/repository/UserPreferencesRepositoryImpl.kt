@@ -73,6 +73,18 @@ class UserPreferencesRepositoryImpl(
         dataStore.updateExperimentalUiV2(enabled)
     }
 
+    override suspend fun updateShakeForAiVision(enabled: Boolean) {
+        dataStore.updateShakeForAiVision(enabled)
+    }
+
+    override suspend fun unlockLaborWunder() {
+        dataStore.unlockLaborWunder()
+    }
+
+    override suspend fun markExactKcalConfettiShown(epochDay: Long) {
+        dataStore.markExactKcalConfettiShown(epochDay)
+    }
+
     override suspend fun updateEveningNudgeEnabled(enabled: Boolean) {
         dataStore.updateEveningNudgeEnabled(enabled)
     }
