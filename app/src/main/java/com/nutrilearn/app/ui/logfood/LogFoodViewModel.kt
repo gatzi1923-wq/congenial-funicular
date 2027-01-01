@@ -20,12 +20,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 data class LogFoodUiState(
     val searchQuery: String = "",
     val selectedCategory: String? = null,
     val categories: List<String> = emptyList(),
     val foods: List<FoodItem> = emptyList(),
+    val recentAndFavoriteFoods: List<FoodItem> = emptyList(),
     val snackbarMessage: String? = null
 )
 
@@ -40,12 +42,18 @@ class LogFoodViewModel(
     private val selectedCategory = MutableStateFlow<String?>(null)
     private val snackbarMessage = MutableStateFlow<String?>(null)
 
+    private val recentLogsFlow = mealLogRepository.observeMealsForRange(
+        startEpochDay = LocalDate.now().toEpochDay() - 30L,
+        endEpochDay = LocalDate.now().toEpochDay()
+    )
+
     val uiState: StateFlow<LogFoodUiState> = combine(
         query,
         selectedCategory,
         foodRepository.observeAllFoods(),
+        recentLogsFlow,
         snackbarMessage
-    ) { q, category, allFoods, msg ->
+    ) { q, category, allFoods, recentLogs, msg ->
         val cats = allFoods.map { it.category }.distinct().sorted()
         val matched = if (q.isBlank()) {
             allFoods
@@ -53,11 +61,32 @@ class LogFoodViewModel(
             allFoods.filter { FoodGermanCatalog.matchesQuery(it, q) }
         }
         val filtered = if (category == null) matched else matched.filter { it.category == category }
+
+        // Rank recent & frequent logged foods for 1-tap quick-log strip
+        val foodsById = allFoods.associateBy { it.id }
+        val foodsByName = allFoods.associateBy { it.name.trim().lowercase() }
+        val countsByFoodId = mutableMapOf<Long, Pair<Int, Long>>() // count to latestTimestamp
+        for (log in recentLogs) {
+            val matchedFood = log.foodId?.let { foodsById[it] }
+                ?: foodsByName[log.foodName.trim().lowercase()]
+                ?: continue
+            val prev = countsByFoodId[matchedFood.id]
+            val count = (prev?.first ?: 0) + 1
+            val latest = maxOf(prev?.second ?: 0L, log.loggedAtMillis)
+            countsByFoodId[matchedFood.id] = count to latest
+        }
+        val recentsAndFavorites = countsByFoodId.entries
+            .sortedWith(compareByDescending<Map.Entry<Long, Pair<Int, Long>>> { it.value.first }.thenByDescending { it.value.second })
+            .mapNotNull { foodsById[it.key] }
+            .take(8)
+            .ifEmpty { allFoods.take(6) }
+
         LogFoodUiState(
             searchQuery = q,
             selectedCategory = category,
             categories = cats,
             foods = filtered,
+            recentAndFavoriteFoods = recentsAndFavorites,
             snackbarMessage = msg
         )
     }.stateIn(
@@ -103,6 +132,11 @@ class LogFoodViewModel(
             _selectedFoodForLog.value = null
             snackbarMessage.value = "Logged ${food.name} (${gramsOrMl.toInt()} ${food.per100Unit})"
         }
+    }
+
+    fun quickLogDefaultServing(food: FoodItem) {
+        val grams = food.defaultServingGrams.coerceAtLeast(1.0)
+        logStandardPortion(food, grams, MealSlot.forNow())
     }
 
     fun logCustomMix(

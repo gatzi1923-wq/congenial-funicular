@@ -73,6 +73,7 @@ import com.nutrilearn.app.domain.model.DeficiencyRiskLevel
 import com.nutrilearn.app.domain.model.EnergyBalanceTone
 import com.nutrilearn.app.domain.model.MealLogEntry
 import com.nutrilearn.app.domain.model.MealSlot
+import com.nutrilearn.app.domain.model.MicronutrientIntake
 import com.nutrilearn.app.domain.model.NutrientCategory
 import com.nutrilearn.app.domain.model.NutrientStatus
 import com.nutrilearn.app.domain.model.NutrientType
@@ -107,6 +108,8 @@ fun TodayScreen(
     onSuggestionsTriggerConsumed: () -> Unit = {},
     onNutrientClick: (NutrientType) -> Unit,
     onQuickLogClick: () -> Unit,
+    onOpenBarcodeScanner: () -> Unit = {},
+    onOpenMealVision: () -> Unit = {},
     onOpenProfile: () -> Unit,
     onOpenTrends: () -> Unit = {}
 ) {
@@ -120,6 +123,7 @@ fun TodayScreen(
     }
     var showSuggestionsSheet by remember { mutableStateOf(false) }
     var entryToEdit by remember { mutableStateOf<MealLogEntry?>(null) }
+    var quickSheetNutrient by remember { mutableStateOf<MicronutrientIntake?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(openSuggestionsTrigger) {
@@ -244,16 +248,27 @@ fun TodayScreen(
 
             if (state.healthConnectConnected) {
                 item(key = "health_energy_balance") {
-                    HealthEnergyBalanceCard(
-                        activity = state.healthActivity,
-                        balance = state.energyBalance,
-                        expanded = state.showHealthCardOnToday,
-                        calmEmptyState = isTodayZeroMeals,
-                        isRefreshing = state.isRefreshingHealth,
-                        onRefresh = viewModel::refreshHealthActivity,
-                        onToggleExpanded = viewModel::toggleHealthCardExpanded,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
+                    if (isV2) {
+                        V2CollapsibleEnergyBalanceBar(
+                            activity = state.healthActivity,
+                            balance = state.energyBalance,
+                            calmEmptyState = isTodayZeroMeals,
+                            isRefreshing = state.isRefreshingHealth,
+                            onRefresh = viewModel::refreshHealthActivity,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    } else {
+                        HealthEnergyBalanceCard(
+                            activity = state.healthActivity,
+                            balance = state.energyBalance,
+                            expanded = state.showHealthCardOnToday,
+                            calmEmptyState = isTodayZeroMeals,
+                            isRefreshing = state.isRefreshingHealth,
+                            onRefresh = viewModel::refreshHealthActivity,
+                            onToggleExpanded = viewModel::toggleHealthCardExpanded,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
                 }
             }
 
@@ -279,33 +294,43 @@ fun TodayScreen(
 
             if (summary.entries.isEmpty()) {
                 item(key = "empty_meals") {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    if (isV2) {
+                        V2EmptyMealsQuickStartStrip(
+                            previousDayMealCount = state.previousLoggedDayEntries.size,
+                            onCopyPreviousDay = viewModel::copyPreviousDayMeals,
+                            onOpenBarcodeScanner = onOpenBarcodeScanner,
+                            onOpenMealVision = onOpenMealVision,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    } else {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Restaurant,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(tr("No meals logged yet", "Noch keine Mahlzeiten erfasst"), style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    tr(
-                                        "Search foods, scan a barcode, or snap a meal photo to watch your 24 micronutrients fill up.",
-                                        "Suche Lebensmittel, scanne einen Barcode oder fotografiere dein Essen, um alle 24 Mikronährstoffe zu verfolgen."
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Restaurant,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(tr("No meals logged yet", "Noch keine Mahlzeiten erfasst"), style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        tr(
+                                            "Search foods, scan a barcode, or snap a meal photo to watch your 24 micronutrients fill up.",
+                                            "Suche Lebensmittel, scanne einen Barcode oder fotografiere dein Essen, um alle 24 Mikronährstoffe zu verfolgen."
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
@@ -393,76 +418,86 @@ fun TodayScreen(
 
             item(key = "smart_meal_suggester") {
                 val sug = state.mealSuggestionResult
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f)
+                if (isV2) {
+                    V2SmartMealCarouselSection(
+                        result = sug,
+                        onQuickLogMeal = { suggestion, slot ->
+                            viewModel.logCompleteSuggestedMeal(suggestion, slot)
+                        },
+                        onOpenAllSheet = { showSuggestionsSheet = true }
                     )
-                ) {
-                    Column(
+                } else {
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.AutoAwesome,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = tr("Complete Meal Gap-Filler", "Smarte Mahlzeiten-Vorschläge"),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        val detailText = buildString {
-                            append(
-                                tr(
-                                    "${sug.missingNutrients.size} missing micronutrients today",
-                                    "${sug.missingNutrients.size} fehlende Mikronährstoffe heute"
-                                )
-                            )
-                            if (state.chronicShortfalls.isNotEmpty()) {
-                                append(
-                                    tr(
-                                        " • Boosting ${state.chronicShortfalls.size} chronic 14d gap${if (state.chronicShortfalls.size == 1) "" else "s"}",
-                                        " • Priorisiert ${state.chronicShortfalls.size} chronische 14-Tage-Lücke${if (state.chronicShortfalls.size == 1) "" else "n"}"
-                                    )
-                                )
-                            }
-                            if (sug.avoidedHighNutrients.isNotEmpty()) {
-                                append(
-                                    tr(
-                                        " • Protecting ${sug.avoidedHighNutrients.joinToString(", ") { it.shortCode }}",
-                                        " • Schützt ${sug.avoidedHighNutrients.joinToString(", ") { it.shortCode }}"
-                                    )
-                                )
-                            }
-                        }
-                        Text(
-                            text = detailText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            .padding(horizontal = 16.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f)
                         )
-                        Button(
-                            onClick = { showSuggestionsSheet = true },
-                            enabled = sug.suggestions.isNotEmpty(),
-                            shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                tr(
-                                    "Suggest Complete Meals (${sug.suggestions.size})",
-                                    "Mahlzeiten vorschlagen (${sug.suggestions.size})"
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
+                                Text(
+                                    text = tr("Complete Meal Gap-Filler", "Smarte Mahlzeiten-Vorschläge"),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            val detailText = buildString {
+                                append(
+                                    tr(
+                                        "${sug.missingNutrients.size} missing micronutrients today",
+                                        "${sug.missingNutrients.size} fehlende Mikronährstoffe heute"
+                                    )
+                                )
+                                if (state.chronicShortfalls.isNotEmpty()) {
+                                    append(
+                                        tr(
+                                            " • Boosting ${state.chronicShortfalls.size} chronic 14d gap${if (state.chronicShortfalls.size == 1) "" else "s"}",
+                                            " • Priorisiert ${state.chronicShortfalls.size} chronische 14-Tage-Lücke${if (state.chronicShortfalls.size == 1) "" else "n"}"
+                                        )
+                                    )
+                                }
+                                if (sug.avoidedHighNutrients.isNotEmpty()) {
+                                    append(
+                                        tr(
+                                            " • Protecting ${sug.avoidedHighNutrients.joinToString(", ") { it.shortCode }}",
+                                            " • Schützt ${sug.avoidedHighNutrients.joinToString(", ") { it.shortCode }}"
+                                        )
+                                    )
+                                }
+                            }
+                            Text(
+                                text = detailText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            Button(
+                                onClick = { showSuggestionsSheet = true },
+                                enabled = sug.suggestions.isNotEmpty(),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(
+                                    tr(
+                                        "Suggest Complete Meals (${sug.suggestions.size})",
+                                        "Mahlzeiten vorschlagen (${sug.suggestions.size})"
+                                    )
+                                )
+                            }
                         }
                     }
                 }
@@ -552,16 +587,27 @@ fun TodayScreen(
                         Text(
                             text = category.localizedLabel(lang),
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = if (isV2) v2.categoryTintFg(category) else MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp)
                         )
                     }
-                    items(filtered, key = { "micro_${it.type.name}" }) { intake ->
-                        MicronutrientRow(
-                            intake = intake,
-                            onClick = { onNutrientClick(intake.type) },
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
+                    if (isV2) {
+                        val rows = filtered.chunked(3)
+                        items(rows.size, key = { idx -> "micro_grid_${category.name}_$idx" }) { idx ->
+                            V2MicronutrientGridRow(
+                                rowItems = rows[idx],
+                                onTileClick = { tapped -> quickSheetNutrient = tapped },
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
+                    } else {
+                        items(filtered, key = { "micro_${it.type.name}" }) { intake ->
+                            MicronutrientRow(
+                                intake = intake,
+                                onClick = { onNutrientClick(intake.type) },
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -602,6 +648,19 @@ fun TodayScreen(
             },
             onOpenNutrient = { type ->
                 entryToEdit = null
+                onNutrientClick(type)
+            }
+        )
+    }
+
+    quickSheetNutrient?.let { selectedIntake ->
+        val latestIntake = summary.statusFor(selectedIntake.type) ?: selectedIntake
+        NutrientQuickSheet(
+            intake = latestIntake,
+            dayEntries = summary.entries,
+            onDismiss = { quickSheetNutrient = null },
+            onOpenFullEncyclopedia = { type ->
+                quickSheetNutrient = null
                 onNutrientClick(type)
             }
         )

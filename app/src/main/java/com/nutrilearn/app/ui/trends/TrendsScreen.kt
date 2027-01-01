@@ -1,8 +1,10 @@
 package com.nutrilearn.app.ui.trends
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -300,7 +302,206 @@ private fun TrendsSummaryCard(
     onOpenSmartMeals: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
+    val isV2 = LocalExperimentalUiV2.current
+    val v2 = LocalNutriV2Colors.current
     val atRiskCount = report.highRiskNutrients.size + report.persistentDeficitNutrients.size
+
+    if (isV2) {
+        var showBasisInfo by remember { mutableStateOf(false) }
+        val totalCount = report.nutrientReports.size.coerceAtLeast(1)
+        val stableCount = (totalCount - atRiskCount).coerceAtLeast(0)
+
+        V2Card(shape = RoundedCornerShape(20.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.HealthAndSafety,
+                            contentDescription = null,
+                            tint = if (!report.hasBaseline) v2.calmNeutral else v2.brandForest
+                        )
+                        Text(
+                            text = when {
+                                !report.hasBaseline -> tr(
+                                    "Collecting Baseline (${report.qualifiedDaysCount}/${report.minRequiredDays})",
+                                    "Basis sammeln (${report.qualifiedDaysCount}/${report.minRequiredDays})"
+                                )
+                                else -> tr(
+                                    "$stableCount of $totalCount stable",
+                                    "$stableCount von $totalCount stabil"
+                                )
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+
+                    if (report.hasBaseline && atRiskCount > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = v2.deficitBg
+                        ) {
+                            Text(
+                                text = tr(
+                                    "$atRiskCount deficit${if (atRiskCount == 1) "" else "s"}",
+                                    "$atRiskCount Defizit${if (atRiskCount == 1) "" else "e"}"
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = v2.deficit,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (!report.hasBaseline) {
+                    LinearProgressIndicator(
+                        progress = { (report.qualifiedDaysCount.toFloat() / report.minRequiredDays.toFloat()).coerceIn(0f, 1f) },
+                        color = v2.brandForest,
+                        trackColor = v2.chartTrack,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                    )
+                    Text(
+                        text = tr(
+                            "Log at least ${report.minRequiredDays} full days (>= 40% kcal target) to distinguish real deficits from skipped days.",
+                            "Erfasse mindestens ${report.minRequiredDays} vollständige Tage (≥ 40 % Kalorienziel), um echte Defizite von Pausen zu trennen."
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    // Concise basis line + tappable (i) info tooltip
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.clickable { showBasisInfo = !showBasisInfo }
+                    ) {
+                        Text(
+                            text = tr(
+                                "Basis: ${report.qualifiedDaysCount} full days",
+                                "Basis: ${report.qualifiedDaysCount} vollständige Tage"
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Icon(
+                            imageVector = Icons.Filled.Info,
+                            contentDescription = tr("Basis details", "Details zur Auswertung"),
+                            tint = v2.brandForest,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+
+                    AnimatedVisibility(visible = showBasisInfo) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = v2.cardSubtleSurface,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = tr(
+                                    "${report.qualifiedDaysCount} full tracked days (>= 40% kcal target) analyzed; ${report.skippedIncompleteDays} incomplete or unlogged days ignored so pauses never cause false alarms.",
+                                    "${report.qualifiedDaysCount} vollständige Tage (≥ 40 % Kalorienziel) ausgewertet; ${report.skippedIncompleteDays} unvollständige/fehlende Tage ignoriert, damit Pausen keine Fehlalarme auslösen."
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+
+                    // Mini segmented horizontal health bar (Healthy / Watch / Deficit)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(999.dp)),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        if (report.healthyCount > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(report.healthyCount.toFloat())
+                                    .height(10.dp)
+                                    .background(v2.optimal)
+                            )
+                        }
+                        if (report.watchCount > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(report.watchCount.toFloat())
+                                    .height(10.dp)
+                                    .background(v2.watch)
+                            )
+                        }
+                        if (atRiskCount > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(atRiskCount.toFloat())
+                                    .height(10.dp)
+                                    .background(v2.deficit)
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${tr("Healthy", "Gesund")} ${report.healthyCount}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = v2.optimal
+                        )
+                        Text(
+                            text = "${tr("Watch", "Beobachten")} ${report.watchCount}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = v2.watch
+                        )
+                        Text(
+                            text = "${tr("Deficit", "Defizit")} $atRiskCount",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (atRiskCount > 0) v2.deficit else v2.calmNeutral
+                        )
+                    }
+
+                    if (atRiskCount > 0) {
+                        Button(
+                            onClick = onOpenSmartMeals,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(tr("Suggest Meals for Chronic Gaps", "Mahlzeiten für chronische Lücken"))
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
     val containerColor = when {
         !report.hasBaseline -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
         report.highRiskNutrients.isNotEmpty() -> StatusHighColor.copy(alpha = 0.12f)

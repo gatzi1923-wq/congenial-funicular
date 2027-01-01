@@ -1,0 +1,779 @@
+package com.nutrilearn.app.ui.today
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nutrilearn.app.domain.i18n.localizedName
+import com.nutrilearn.app.domain.model.AppLanguage
+import com.nutrilearn.app.domain.model.CompleteMealSuggestion
+import com.nutrilearn.app.domain.model.DailyEnergyBalance
+import com.nutrilearn.app.domain.model.DailyHealthActivity
+import com.nutrilearn.app.domain.model.EnergyBalanceTone
+import com.nutrilearn.app.domain.model.MealSlot
+import com.nutrilearn.app.domain.model.MealSuggestionResult
+import com.nutrilearn.app.domain.model.MicronutrientIntake
+import com.nutrilearn.app.domain.model.NutrientStatus
+import com.nutrilearn.app.ui.components.V2Card
+import com.nutrilearn.app.ui.components.v2PressScale
+import com.nutrilearn.app.ui.i18n.LocalAppLanguage
+import com.nutrilearn.app.ui.i18n.tr
+import com.nutrilearn.app.ui.theme.LocalNutriV2Colors
+import java.text.NumberFormat
+import java.util.Locale
+import kotlin.math.roundToInt
+
+private fun formatGroupedInt(value: Long, lang: AppLanguage): String {
+    val locale = if (lang == AppLanguage.GERMAN) Locale.GERMANY else Locale.US
+    return NumberFormat.getIntegerInstance(locale).format(value)
+}
+
+/**
+ * Phase 2 V2 Energy Balance bar: collapsed to a sleek 1-line summary by default
+ * (e.g., "7.596 Schritte • 1.366 kcal verbrannt ⌄"); tap expands full Health Connect breakdown.
+ */
+@Composable
+fun V2CollapsibleEnergyBalanceBar(
+    activity: DailyHealthActivity?,
+    balance: DailyEnergyBalance?,
+    calmEmptyState: Boolean,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val lang = LocalAppLanguage.current
+    val v2 = LocalNutriV2Colors.current
+    var expanded by rememberSaveable { mutableStateOf(false) }
+
+    val summaryLine = remember(activity, balance, lang) {
+        val parts = mutableListOf<String>()
+        activity?.steps?.takeIf { it > 0L }?.let { steps ->
+            parts += "${formatGroupedInt(steps, lang)} ${if (lang == AppLanguage.GERMAN) "Schritte" else "steps"}"
+        }
+        balance?.burnedKcal?.takeIf { it > 0.0 }?.let { burned ->
+            val burnedStr = formatGroupedInt(burned.roundToInt().toLong(), lang)
+            parts += if (lang == AppLanguage.GERMAN) "$burnedStr kcal verbrannt" else "$burnedStr kcal burned"
+        }
+        if (parts.isEmpty()) {
+            if (lang == AppLanguage.GERMAN) "Health Connect • Noch keine Daten" else "Health Connect • No activity yet"
+        } else {
+            parts.joinToString(" • ")
+        }
+    }
+
+    V2Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = v2.brandForest,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Text(
+                        text = summaryLine,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (expanded) {
+                        IconButton(
+                            onClick = onRefresh,
+                            enabled = !isRefreshing,
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            if (isRefreshing) {
+                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.Refresh,
+                                    contentDescription = tr("Refresh activity", "Aktivität aktualisieren"),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                    Icon(
+                        imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = if (expanded) tr("Collapse", "Zuklappen") else tr("Expand", "Aufklappen"),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (balance == null || activity?.hasAnyData != true) {
+                        Text(
+                            text = tr(
+                                "No activity recorded yet in Health Connect for this day.",
+                                "Für diesen Tag wurden in Health Connect noch keine Aktivitätsdaten gefunden."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tr("Eaten", "Gegessen"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${formatGroupedInt(balance.eatenKcal.roundToInt().toLong(), lang)} kcal",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (balance.isTotalBurn) tr("Burned", "Verbrannt") else tr("Active Burn", "Aktiv"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = balance.burnedKcal?.let { "${formatGroupedInt(it.roundToInt().toLong(), lang)} kcal" } ?: "—",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                horizontalAlignment = Alignment.End
+                            ) {
+                                Text(
+                                    text = tr("Net", "Bilanz"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (calmEmptyState) {
+                                    Text(
+                                        text = tr("Still open", "Noch offen"),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = v2.calmNeutral
+                                    )
+                                } else {
+                                    val netVal = balance.netBalanceKcal
+                                    val netColor = when (balance.tone) {
+                                        EnergyBalanceTone.ON_TRACK -> v2.optimal
+                                        EnergyBalanceTone.SLIGHT_DRIFT -> v2.watch
+                                        EnergyBalanceTone.OFF_TARGET -> v2.deficit
+                                    }
+                                    if (netVal != null) {
+                                        val rounded = netVal.roundToInt()
+                                        val sign = if (rounded > 0) "+" else ""
+                                        Text(
+                                            text = "$sign${formatGroupedInt(rounded.toLong(), lang)} kcal",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = netColor
+                                        )
+                                    } else {
+                                        Text("—", style = MaterialTheme.typography.titleSmall)
+                                    }
+                                }
+                            }
+                        }
+
+                        val steps = activity.steps?.takeIf { it > 0L }
+                        val workoutMin = activity.exerciseMinutes?.takeIf { it > 0L }
+                        if (steps != null || workoutMin != null) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (steps != null) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.DirectionsWalk,
+                                            contentDescription = null,
+                                            tint = v2.proteinAccent,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Text(
+                                            text = "${formatGroupedInt(steps, lang)} ${tr("steps", "Schritte")}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                if (workoutMin != null) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.FitnessCenter,
+                                            contentDescription = null,
+                                            tint = v2.proteinAccent,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Text(
+                                            text = "$workoutMin ${tr("min workout", "Min. Training")}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Phase 2 V2 3-chip quick-start strip replacing the passive empty-day box.
+ */
+@Composable
+fun V2EmptyMealsQuickStartStrip(
+    previousDayMealCount: Int,
+    onCopyPreviousDay: () -> Unit,
+    onOpenBarcodeScanner: () -> Unit,
+    onOpenMealVision: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val v2 = LocalNutriV2Colors.current
+    V2Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = tr("Quick-start your day", "Schnellstart für heute"),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                QuickStartChipButton(
+                    icon = Icons.Filled.History,
+                    label = if (previousDayMealCount > 0) {
+                        tr("Like yesterday ($previousDayMealCount)", "Wie gestern ($previousDayMealCount)")
+                    } else {
+                        tr("Like yesterday", "Wie gestern")
+                    },
+                    enabled = previousDayMealCount > 0,
+                    onClick = onCopyPreviousDay,
+                    modifier = Modifier.weight(1.15f)
+                )
+                QuickStartChipButton(
+                    icon = Icons.Filled.QrCodeScanner,
+                    label = "Barcode",
+                    enabled = true,
+                    onClick = onOpenBarcodeScanner,
+                    modifier = Modifier.weight(0.95f)
+                )
+                QuickStartChipButton(
+                    icon = Icons.Filled.CameraAlt,
+                    label = tr("Photo", "Foto"),
+                    enabled = true,
+                    onClick = onOpenMealVision,
+                    modifier = Modifier.weight(0.9f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickStartChipButton(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val v2 = LocalNutriV2Colors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    Surface(
+        modifier = modifier
+            .v2PressScale(interactionSource, enabled = enabled)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
+        shape = RoundedCornerShape(14.dp),
+        color = if (enabled) v2.brandForestSoft else v2.calmNeutralBg,
+        border = BorderStroke(1.dp, if (enabled) v2.brandForest.copy(alpha = 0.25f) else v2.hairlineBorder)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (enabled) v2.brandForest else v2.calmNeutral,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (enabled) v2.brandForest else v2.calmNeutral,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+/**
+ * Phase 2 V2 Smart Meal Suggestions preview carousel: shows top recommendation immediately
+ * with gap-closer pills & 1-tap '+' button, plus horizontal swipe for remaining ideas.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun V2SmartMealCarouselSection(
+    result: MealSuggestionResult,
+    onQuickLogMeal: (CompleteMealSuggestion, MealSlot) -> Unit,
+    onOpenAllSheet: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val v2 = LocalNutriV2Colors.current
+    val lang = LocalAppLanguage.current
+    val suggestions = result.suggestions
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.AutoAwesome,
+                    contentDescription = null,
+                    tint = v2.brandForest,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = tr("Smart Meal Suggestions", "Smarte Mahlzeiten-Vorschläge"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            TextButton(
+                onClick = onOpenAllSheet,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = tr("All & AI Chef", "Alle & KI-Koch"),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        if (suggestions.isEmpty()) {
+            V2Card(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = tr("All major micronutrient gaps look covered today!", "Alle wichtigen Mikronährstoff-Lücken sehen heute gut gedeckt aus!"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onOpenAllSheet) {
+                        Text(tr("AI Chef", "KI-Koch"))
+                    }
+                }
+            }
+        } else {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                itemsIndexed(suggestions, key = { _, s -> s.id }) { index, suggestion ->
+                    val isTopPick = index == 0
+                    val cardInteraction = remember { MutableInteractionSource() }
+                    Surface(
+                        modifier = Modifier
+                            .width(288.dp)
+                            .v2PressScale(cardInteraction)
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable(
+                                interactionSource = cardInteraction,
+                                indication = null,
+                                onClick = onOpenAllSheet
+                            ),
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (isTopPick) v2.heroSoftContainer else v2.cardSurface,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (isTopPick) v2.brandForest.copy(alpha = 0.35f) else v2.hairlineBorder
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    if (isTopPick) {
+                                        Text(
+                                            text = tr("TOP RECOMMENDATION", "TOP-EMPFEHLUNG"),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 10.sp,
+                                                letterSpacing = 0.8.sp
+                                            ),
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = v2.brandForest
+                                        )
+                                    }
+                                    Text(
+                                        text = suggestion.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${suggestion.totalNutrients.kcal.roundToInt()} kcal • " +
+                                            "${tr("P", "E")} ${suggestion.totalNutrients.proteinG.roundToInt()}g • " +
+                                            "${tr("C", "KH")} ${suggestion.totalNutrients.carbsG.roundToInt()}g • " +
+                                            "F ${suggestion.totalNutrients.fatG.roundToInt()}g",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.width(8.dp))
+
+                                // Quick 1-tap '+' log button
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.linearGradient(
+                                                colors = listOf(v2.heroGradientStart, v2.heroGradientEnd)
+                                            )
+                                        )
+                                        .clickable { onQuickLogMeal(suggestion, MealSlot.forNow()) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Add,
+                                        contentDescription = tr("Log meal", "Mahlzeit erfassen"),
+                                        tint = androidx.compose.ui.graphics.Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+
+                            // Gap-closer nutrient pills (e.g., "+Vit C", "+Mangan", "+Kalzium")
+                            if (suggestion.coveredMissingNutrients.isNotEmpty()) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    suggestion.coveredMissingNutrients.take(4).forEach { gap ->
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(v2.cardSurface.copy(alpha = if (isTopPick) 0.85f else 1f))
+                                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                        ) {
+                                            Text(
+                                                text = "+${gap.type.localizedName(lang).substringBefore(" (")}",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                fontWeight = FontWeight.Bold,
+                                                color = v2.brandForest,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Phase 2 V2 compact 3-column micronutrient mini-gauge grid row.
+ * Tapping any tile opens the inline NutrientQuickSheet.
+ */
+@Composable
+fun V2MicronutrientGridRow(
+    rowItems: List<MicronutrientIntake>,
+    onTileClick: (MicronutrientIntake) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        rowItems.forEach { intake ->
+            V2MicronutrientMiniTile(
+                intake = intake,
+                onClick = { onTileClick(intake) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        repeat((3 - rowItems.size).coerceAtLeast(0)) {
+            Spacer(modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun V2MicronutrientMiniTile(
+    intake: MicronutrientIntake,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val lang = LocalAppLanguage.current
+    val v2 = LocalNutriV2Colors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pct = intake.percentOfRda.roundToInt()
+    val progress by animateFloatAsState(
+        targetValue = (intake.percentOfRda / 100f).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+        label = "micro_tile_ring_${intake.type.name}"
+    )
+
+    val ringColor = when {
+        intake.consumed <= 0.0 -> v2.categoryTintFg(intake.type.category).copy(alpha = 0.45f)
+        intake.status == NutrientStatus.OPTIMAL -> v2.optimal
+        intake.status == NutrientStatus.HIGH -> v2.deficit
+        else -> v2.watch
+    }
+    val catBg = v2.categoryTintBg(intake.type.category)
+    val catFg = v2.categoryTintFg(intake.type.category)
+
+    Surface(
+        modifier = modifier
+            .v2PressScale(interactionSource)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
+        shape = RoundedCornerShape(16.dp),
+        color = v2.cardSurface,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (intake.status == NutrientStatus.OPTIMAL) v2.optimal.copy(alpha = 0.35f) else v2.hairlineBorder
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            // Subtle category-tinted short code badge
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(catBg)
+                    .padding(horizontal = 7.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = intake.type.shortCode,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = catFg,
+                    maxLines = 1
+                )
+            }
+
+            // Compact mini progress ring with centered %
+            Box(
+                modifier = Modifier.size(46.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                val track = v2.chartTrack
+                Canvas(modifier = Modifier.size(44.dp)) {
+                    val strokePx = 4.5.dp.toPx()
+                    val inset = strokePx / 2f
+                    val arcSize = Size(size.width - strokePx, size.height - strokePx)
+                    val topLeft = Offset(inset, inset)
+                    drawArc(
+                        color = track,
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                    )
+                    if (progress > 0.005f) {
+                        drawArc(
+                            color = ringColor,
+                            startAngle = -90f,
+                            sweepAngle = progress * 360f,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                        )
+                    }
+                }
+                Text(
+                    text = "$pct%",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    fontWeight = FontWeight.Bold,
+                    color = if (intake.consumed <= 0.0) v2.calmNeutral else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+            }
+
+            Text(
+                text = intake.type.localizedName(lang).substringBefore(" ("),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}

@@ -222,6 +222,8 @@ fun NutriLearnAppShell(
                             restoreState = true
                         }
                     },
+                    onOpenBarcodeScanner = { navController.navigate(Routes.BARCODE_SCANNER) },
+                    onOpenMealVision = { navController.navigate(Routes.MEAL_VISION) },
                     onOpenProfile = {
                         navController.navigate(Routes.PROFILE) {
                             launchSingleTop = true

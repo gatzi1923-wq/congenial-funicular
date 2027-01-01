@@ -1,7 +1,11 @@
 package com.nutrilearn.app.ui.logfood
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,17 +15,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BakeryDining
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.filled.Egg
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SetMeal
+import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,13 +64,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nutrilearn.app.domain.i18n.FoodGermanCatalog
 import com.nutrilearn.app.domain.model.FoodItem
+import com.nutrilearn.app.domain.model.FoodSource
 import com.nutrilearn.app.ui.components.FadingHorizontalChipRow
 import com.nutrilearn.app.ui.components.ProfileCornerButton
 import com.nutrilearn.app.ui.components.V2Card
@@ -194,6 +215,84 @@ fun LogFoodScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
             )
+
+            // Phase 2 V2: Slim horizontal "Recent & Favorites" 1-tap '+' quick-log strip
+            if (isV2 && state.searchQuery.isBlank() && state.recentAndFavoriteFoods.isNotEmpty()) {
+                Column(modifier = Modifier.padding(top = 8.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.History,
+                            contentDescription = null,
+                            tint = v2.brandForest,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = tr("Recent & Favorites", "Zuletzt & Favoriten"),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    FadingHorizontalChipRow(
+                        fadeColor = v2.canvas,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(state.recentAndFavoriteFoods, key = { "recent_${it.id}_${it.name}" }) { fav ->
+                            val servingText = cleanServingLabel(fav.defaultServingLabel)
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = v2.cardSurface,
+                                border = BorderStroke(1.dp, v2.hairlineBorder)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .clickable { viewModel.openLogSheet(fav) }
+                                        .padding(start = 11.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = FoodGermanCatalog.localizeFoodName(fav.name, lang),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(end = 2.dp)
+                                    )
+                                    Text(
+                                        text = servingText,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clip(CircleShape)
+                                            .background(v2.brandForestSoft)
+                                            .clickable { viewModel.quickLogDefaultServing(fav) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Add,
+                                            contentDescription = tr("Quick add", "Schnell erfassen"),
+                                            tint = v2.brandForest,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
             // Category filter strip
             if (isV2) {
@@ -337,7 +436,158 @@ private fun FoodListRow(
 ) {
     val lang = LocalAppLanguage.current
     val isV2 = LocalExperimentalUiV2.current
-    val rowContent: @Composable () -> Unit = {
+    val v2 = LocalNutriV2Colors.current
+
+    if (isV2) {
+        val servingKcal = ((food.nutrientsPer100.kcal * food.defaultServingGrams) / 100.0).roundToInt()
+        val pKcal = (food.nutrientsPer100.proteinG * 4.0).coerceAtLeast(0.0)
+        val cKcal = (food.nutrientsPer100.carbsG * 4.0).coerceAtLeast(0.0)
+        val fKcal = (food.nutrientsPer100.fatG * 9.0).coerceAtLeast(0.0)
+        val macroKcalTotal = (pKcal + cKcal + fKcal).coerceAtLeast(0.01)
+        val pShare = (pKcal / macroKcalTotal).toFloat()
+        val cShare = (cKcal / macroKcalTotal).toFloat()
+        val fShare = (fKcal / macroKcalTotal).toFloat()
+
+        val catIcon = categoryIconFor(food)
+        val catBg = when {
+            food.source == FoodSource.OPEN_FOOD_FACTS -> v2.mineralsTintBg
+            food.category.contains("Vegetable", true) || food.category.contains("Fruit", true) -> v2.vitaminsTintBg
+            food.category.contains("Fish", true) || food.category.contains("Meat", true) || food.category.contains("Poultry", true) -> v2.deficitBg
+            food.category.contains("Dairy", true) || food.category.contains("Egg", true) -> v2.mineralsTintBg
+            else -> v2.watchBg
+        }
+        val catFg = when {
+            food.source == FoodSource.OPEN_FOOD_FACTS -> v2.mineralsTintFg
+            food.category.contains("Vegetable", true) || food.category.contains("Fruit", true) -> v2.vitaminsTintFg
+            food.category.contains("Fish", true) || food.category.contains("Meat", true) || food.category.contains("Poultry", true) -> v2.fatAccent
+            food.category.contains("Dairy", true) || food.category.contains("Egg", true) -> v2.mineralsTintFg
+            else -> v2.carbsAccent
+        }
+
+        V2Card(
+            modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = onClick),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Subtle left category icon badge
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(catBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = catIcon,
+                        contentDescription = null,
+                        tint = catFg,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = FoodGermanCatalog.localizeFoodName(food.name, lang),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    // Clear serving vs. per-100g pairing (fixes Honig 10g vs kcal/100g ambiguity)
+                    Text(
+                        text = "${tr("Serving", "Portion")}: ${cleanServingLabel(food.defaultServingLabel)} (~$servingKcal kcal)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    // Razor-thin stacked semantic macro bar
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                    ) {
+                        val r = CornerRadius(size.height / 2f, size.height / 2f)
+                        drawRoundRect(color = v2.chartTrack, size = size, cornerRadius = r)
+                        if (pKcal + cKcal + fKcal > 0.1) {
+                            var x = 0f
+                            val pW = size.width * pShare
+                            val cW = size.width * cShare
+                            val fW = size.width * fShare
+                            if (pW > 0.5f) {
+                                drawRect(color = v2.proteinAccent, topLeft = Offset(x, 0f), size = Size(pW, size.height))
+                                x += pW
+                            }
+                            if (cW > 0.5f) {
+                                drawRect(color = v2.carbsAccent, topLeft = Offset(x, 0f), size = Size(cW, size.height))
+                                x += cW
+                            }
+                            if (fW > 0.5f) {
+                                drawRect(color = v2.fatAccent, topLeft = Offset(x, 0f), size = Size(fW, size.height))
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "${tr("P", "E")} ${food.nutrientsPer100.proteinG.roundToInt()}g",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = v2.proteinAccent
+                        )
+                        Text(
+                            text = "${tr("C", "KH")} ${food.nutrientsPer100.carbsG.roundToInt()}g",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = v2.carbsAccent
+                        )
+                        Text(
+                            text = "F ${food.nutrientsPer100.fatG.roundToInt()}g",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = v2.fatAccent
+                        )
+                    }
+                }
+
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "${food.nutrientsPer100.kcal.roundToInt()}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = v2.brandForest
+                    )
+                    Text(
+                        text = "kcal / 100${food.per100Unit}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        return
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        tonalElevation = 1.dp,
+        color = MaterialTheme.colorScheme.surface
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -379,28 +629,20 @@ private fun FoodListRow(
             }
         }
     }
+}
 
-    if (isV2) {
-        V2Card(
-            modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
-                .clickable(onClick = onClick),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            rowContent()
-        }
-    } else {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .clickable(onClick = onClick),
-            shape = RoundedCornerShape(14.dp),
-            tonalElevation = 1.dp,
-            color = MaterialTheme.colorScheme.surface
-        ) {
-            rowContent()
-        }
+private fun categoryIconFor(food: FoodItem): ImageVector {
+    val c = food.category.lowercase()
+    return when {
+        food.source == FoodSource.OPEN_FOOD_FACTS -> Icons.Filled.QrCode2
+        c.contains("vegetable") || c.contains("green") -> Icons.Filled.Eco
+        c.contains("fruit") || c.contains("berr") -> Icons.Filled.Spa
+        c.contains("fish") || c.contains("seafood") -> Icons.Filled.SetMeal
+        c.contains("egg") -> Icons.Filled.Egg
+        c.contains("drink") || c.contains("beverage") || c.contains("coffee") || c.contains("tea") -> Icons.Filled.LocalCafe
+        c.contains("water") || c.contains("dairy") || c.contains("milk") -> Icons.Filled.WaterDrop
+        c.contains("grain") || c.contains("bread") || c.contains("bakery") || c.contains("legume") -> Icons.Filled.BakeryDining
+        else -> Icons.Filled.Restaurant
     }
 }
 

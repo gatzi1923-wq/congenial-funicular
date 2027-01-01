@@ -50,6 +50,7 @@ data class TodayUiState(
     val statusFilter: NutrientStatus? = null,
     val chronicShortfalls: List<NutrientTrendReport> = emptyList(),
     val activeStreakDays: Int = 0,
+    val previousLoggedDayEntries: List<MealLogEntry> = emptyList(),
     val mealSuggestionResult: MealSuggestionResult = MealSuggestionResult(
         missingNutrients = emptyList(),
         avoidedHighNutrients = emptyList(),
@@ -140,7 +141,19 @@ class TodayViewModel(
                 streak++
                 cursor--
             }
-            (report.highRiskNutrients + report.persistentDeficitNutrients) to streak
+            val prevDay = rangeEntries
+                .filter { it.epochDay < selectedDay }
+                .maxOfOrNull { it.epochDay }
+            val prevDayMeals = if (prevDay != null) {
+                rangeEntries.filter { it.epochDay == prevDay }.sortedBy { it.loggedAtMillis }
+            } else {
+                emptyList()
+            }
+            Triple(
+                report.highRiskNutrients + report.persistentDeficitNutrients,
+                streak,
+                prevDayMeals
+            )
         }
     }
 
@@ -150,8 +163,8 @@ class TodayViewModel(
         statusFilter,
         userPreferencesRepository.observeUserProfile(),
         chronicShortfallsFlow
-    ) { summary, allFoods, filter, profile, chronicAndStreak ->
-        val (chronicShortfalls, activeStreak) = chronicAndStreak
+    ) { summary, allFoods, filter, profile, chronicBundle ->
+        val (chronicShortfalls, activeStreak, prevDayMeals) = chronicBundle
         val suggestions = MealSuggestionEngine.suggestCompleteMeals(
             summary = summary,
             availableFoods = allFoods,
@@ -166,6 +179,7 @@ class TodayViewModel(
             statusFilter = filter,
             chronicShortfalls = chronicShortfalls,
             activeStreakDays = activeStreak,
+            previousLoggedDayEntries = prevDayMeals,
             mealSuggestionResult = suggestions,
             isGeminiConfigured = hasGemini
         )
@@ -287,6 +301,33 @@ class TodayViewModel(
     fun deleteMeal(entryId: Long) {
         viewModelScope.launch {
             mealLogRepository.deleteMeal(entryId)
+        }
+    }
+
+    fun copyPreviousDayMeals() {
+        val sourceEntries = uiState.value.previousLoggedDayEntries
+        if (sourceEntries.isEmpty()) {
+            snackbarMessage.value = currentLanguage.t(
+                "No recent meals found to copy yet",
+                "Noch keine vorherigen Mahlzeiten zum Kopieren gefunden"
+            )
+            return
+        }
+        viewModelScope.launch {
+            val targetDay = selectedDayStore.selectedEpochDay.value
+            val now = System.currentTimeMillis()
+            val cloned = sourceEntries.mapIndexed { idx, entry ->
+                entry.copy(
+                    id = 0L,
+                    epochDay = targetDay,
+                    loggedAtMillis = now + idx
+                )
+            }
+            mealLogRepository.logMeals(cloned)
+            snackbarMessage.value = currentLanguage.t(
+                "Copied ${cloned.size} meal${if (cloned.size == 1) "" else "s"} from your last tracked day",
+                "${cloned.size} Mahlzeit${if (cloned.size == 1) "" else "en"} vom letzten Tag übernommen"
+            )
         }
     }
 
