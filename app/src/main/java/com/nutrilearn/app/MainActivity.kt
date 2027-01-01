@@ -43,9 +43,13 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalAppLanguage provides currentProfile.language) {
                 NutriLearnTheme(
                     themeMode = currentProfile.themeMode,
-                    dynamicColor = currentProfile.useDynamicColor
+                    dynamicColor = currentProfile.useDynamicColor,
+                    experimentalUiV2 = currentProfile.experimentalUiV2
                 ) {
-                    Surface(modifier = Modifier.fillMaxSize()) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.background
+                    ) {
                         if (profile != null) {
                             if (!currentProfile.onboardingCompleted) {
                                 OnboardingScreen(

@@ -2,7 +2,7 @@ name: Build NutriLearn Android APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'exp/**' ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:

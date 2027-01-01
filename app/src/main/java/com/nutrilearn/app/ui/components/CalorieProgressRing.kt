@@ -23,6 +23,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nutrilearn.app.ui.i18n.tr
+import com.nutrilearn.app.ui.theme.LocalExperimentalUiV2
+import com.nutrilearn.app.ui.theme.LocalNutriV2Colors
 import com.nutrilearn.app.ui.theme.StatusHighColor
 import kotlin.math.roundToInt
 
@@ -32,19 +34,30 @@ fun CalorieProgressRing(
     targetKcal: Double,
     modifier: Modifier = Modifier,
     size: Dp = 152.dp,
-    strokeWidth: Dp = 14.dp
+    strokeWidth: Dp = 14.dp,
+    calmEmptyState: Boolean = false
 ) {
+    val isV2 = LocalExperimentalUiV2.current
+    val v2 = LocalNutriV2Colors.current
     val safeTarget = targetKcal.coerceAtLeast(1.0)
     val rawRatio = (consumedKcal / safeTarget).toFloat()
     val animatedProgress by animateFloatAsState(
         targetValue = rawRatio.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = if (isV2) 520 else 650, easing = FastOutSlowInEasing),
         label = "calorie_ring_progress"
     )
 
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
-    val primaryColor = if (rawRatio > 1.08f) StatusHighColor else MaterialTheme.colorScheme.primary
-    val accentColor = if (rawRatio > 1.08f) StatusHighColor.copy(alpha = 0.75f) else MaterialTheme.colorScheme.tertiary
+    val trackColor = if (isV2) v2.chartTrack else MaterialTheme.colorScheme.surfaceVariant
+    val primaryColor = when {
+        rawRatio > 1.08f -> if (isV2) v2.deficit else StatusHighColor
+        isV2 -> v2.brandForest
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val accentColor = when {
+        rawRatio > 1.08f -> primaryColor.copy(alpha = 0.78f)
+        isV2 -> v2.proteinAccent
+        else -> MaterialTheme.colorScheme.tertiary
+    }
     val remaining = (targetKcal - consumedKcal).roundToInt()
 
     Box(
@@ -100,11 +113,18 @@ fun CalorieProgressRing(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = if (remaining >= 0) tr("$remaining left", "$remaining übrig")
-                else tr("${-remaining} over", "${-remaining} drüber"),
+                text = when {
+                    isV2 && calmEmptyState -> tr("Still open", "Noch offen")
+                    remaining >= 0 -> tr("$remaining left", "$remaining übrig")
+                    else -> tr("${-remaining} over", "${-remaining} drüber")
+                },
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = if (remaining >= 0) MaterialTheme.colorScheme.primary else StatusHighColor
+                color = when {
+                    isV2 && calmEmptyState -> v2.calmNeutral
+                    remaining >= 0 -> if (isV2) v2.brandForest else MaterialTheme.colorScheme.primary
+                    else -> if (isV2) v2.deficit else StatusHighColor
+                }
             )
         }
     }

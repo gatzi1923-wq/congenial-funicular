@@ -60,15 +60,22 @@ import com.nutrilearn.app.domain.model.LongTermNutritionReport
 import com.nutrilearn.app.domain.model.NutrientTrendReport
 import com.nutrilearn.app.domain.model.NutrientType
 import com.nutrilearn.app.domain.model.TrendWindow
+import com.nutrilearn.app.ui.components.FadingHorizontalChipRow
 import com.nutrilearn.app.ui.components.NutrientFormatters
 import com.nutrilearn.app.ui.components.NutrientTrendSparkline
 import com.nutrilearn.app.ui.components.ProfileCornerButton
+import com.nutrilearn.app.ui.components.V2Card
+import com.nutrilearn.app.ui.components.V2CategoryCodeBadge
 import com.nutrilearn.app.ui.components.color
+import com.nutrilearn.app.ui.components.v2Color
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
+import com.nutrilearn.app.ui.theme.LocalExperimentalUiV2
+import com.nutrilearn.app.ui.theme.LocalNutriV2Colors
 import com.nutrilearn.app.ui.theme.StatusHighColor
 import com.nutrilearn.app.ui.theme.StatusLowColor
 import com.nutrilearn.app.ui.theme.StatusOptimalColor
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,6 +88,8 @@ fun TrendsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lang = LocalAppLanguage.current
+    val isV2 = LocalExperimentalUiV2.current
+    val v2 = LocalNutriV2Colors.current
     val report = state.report
     val filteredReports = remember(report.nutrientReports, state.selectedFilter) {
         report.nutrientReports.filter { filterMatches(state.selectedFilter, it.riskLevel) }
@@ -143,25 +152,53 @@ fun TrendsScreen(
             if (report.hasBaseline) {
                 item(key = "risk_filters") {
                     val atRiskCount = report.highRiskNutrients.size + report.persistentDeficitNutrients.size
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(TrendRiskFilter.entries) { filter ->
-                            val count = when (filter) {
-                                TrendRiskFilter.ALL -> report.nutrientReports.size
-                                TrendRiskFilter.AT_RISK -> atRiskCount
-                                TrendRiskFilter.WATCH -> report.watchCount
-                                TrendRiskFilter.HEALTHY -> report.healthyCount
+                    if (isV2) {
+                        FadingHorizontalChipRow(
+                            fadeColor = v2.canvas,
+                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(TrendRiskFilter.entries) { filter ->
+                                val count = when (filter) {
+                                    TrendRiskFilter.ALL -> report.nutrientReports.size
+                                    TrendRiskFilter.AT_RISK -> atRiskCount
+                                    TrendRiskFilter.WATCH -> report.watchCount
+                                    TrendRiskFilter.HEALTHY -> report.healthyCount
+                                }
+                                val label = when (filter) {
+                                    TrendRiskFilter.ALL -> tr("All", "Alle")
+                                    TrendRiskFilter.AT_RISK -> tr("At Risk", "Defizit")
+                                    TrendRiskFilter.WATCH -> tr("Watch", "Beobachten")
+                                    TrendRiskFilter.HEALTHY -> tr("Healthy", "Gesund")
+                                }
+                                FilterChip(
+                                    selected = state.selectedFilter == filter,
+                                    onClick = { viewModel.selectFilter(filter) },
+                                    label = { Text("$label ($count)") }
+                                )
                             }
-                            val label = when (filter) {
-                                TrendRiskFilter.ALL -> tr("All", "Alle")
-                                TrendRiskFilter.AT_RISK -> tr("At Risk", "Defizit")
-                                TrendRiskFilter.WATCH -> tr("Watch", "Beobachten")
-                                TrendRiskFilter.HEALTHY -> tr("Healthy", "Gesund")
+                        }
+                    } else {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(TrendRiskFilter.entries) { filter ->
+                                val count = when (filter) {
+                                    TrendRiskFilter.ALL -> report.nutrientReports.size
+                                    TrendRiskFilter.AT_RISK -> atRiskCount
+                                    TrendRiskFilter.WATCH -> report.watchCount
+                                    TrendRiskFilter.HEALTHY -> report.healthyCount
+                                }
+                                val label = when (filter) {
+                                    TrendRiskFilter.ALL -> tr("All", "Alle")
+                                    TrendRiskFilter.AT_RISK -> tr("At Risk", "Defizit")
+                                    TrendRiskFilter.WATCH -> tr("Watch", "Beobachten")
+                                    TrendRiskFilter.HEALTHY -> tr("Healthy", "Gesund")
+                                }
+                                FilterChip(
+                                    selected = state.selectedFilter == filter,
+                                    onClick = { viewModel.selectFilter(filter) },
+                                    label = { Text("$label ($count)") }
+                                )
                             }
-                            FilterChip(
-                                selected = state.selectedFilter == filter,
-                                onClick = { viewModel.selectFilter(filter) },
-                                label = { Text("$label ($count)") }
-                            )
                         }
                     }
                 }
@@ -204,6 +241,8 @@ fun TrendsScreen(
                     val localizedSigns = NutrientEncyclopediaData.get(item.type, lang).deficiencySigns
                     NutrientTrendCard(
                         trend = item,
+                        windowDays = report.window.days,
+                        priorWindowDelta = state.priorWindowDeltaByType[item.type],
                         deficiencySigns = localizedSigns,
                         isExpanded = isExpanded,
                         onToggleExpand = {
@@ -415,6 +454,8 @@ private fun SummaryStatPill(
 @Composable
 private fun NutrientTrendCard(
     trend: NutrientTrendReport,
+    windowDays: Int,
+    priorWindowDelta: Int?,
     deficiencySigns: List<String>,
     isExpanded: Boolean,
     onToggleExpand: () -> Unit,
@@ -422,21 +463,11 @@ private fun NutrientTrendCard(
     onOpenSmartMeals: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    val riskColor = trend.riskLevel.color()
+    val isV2 = LocalExperimentalUiV2.current
+    val v2 = LocalNutriV2Colors.current
+    val riskColor = if (isV2) trend.riskLevel.v2Color() else trend.riskLevel.color()
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onToggleExpand),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (trend.isChronicShortfall) {
-                riskColor.copy(alpha = 0.08f)
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-            }
-        )
-    ) {
+    val cardInner: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -448,21 +479,55 @@ private fun NutrientTrendCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = trend.type.localizedName(lang),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = if (trend.qualifiedDaysCount > 0) {
-                            "${NutrientFormatters.formatNumber(trend.averageConsumed)} / ${NutrientFormatters.formatNumber(trend.targetRda)} ${trend.type.unit.symbol} ${tr("daily avg", "Ø/Tag")}"
-                        } else {
-                            tr("No full days logged yet", "Noch keine vollen Tage erfasst")
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (isV2) {
+                        V2CategoryCodeBadge(
+                            shortCode = trend.type.shortCode,
+                            category = trend.type.category
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = trend.type.localizedName(lang),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = if (trend.qualifiedDaysCount > 0) {
+                                    "${NutrientFormatters.formatNumber(trend.averageConsumed)} / ${NutrientFormatters.formatNumber(trend.targetRda)} ${trend.type.unit.symbol} ${tr("daily avg", "Ø/Tag")}"
+                                } else {
+                                    tr("No full days logged yet", "Noch keine vollen Tage erfasst")
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (isV2 && priorWindowDelta != null && abs(priorWindowDelta) >= 2) {
+                                val positive = priorWindowDelta > 0
+                                val deltaColor = if (positive) v2.optimal else v2.watch
+                                val deltaBg = if (positive) v2.optimalBg else v2.watchBg
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = deltaBg
+                                ) {
+                                    Text(
+                                        text = if (positive) "↑ +$priorWindowDelta%" else "↓ $priorWindowDelta%",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = deltaColor,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
                 Row(
@@ -496,7 +561,8 @@ private fun NutrientTrendCard(
             // Multi-day bar sparkline
             NutrientTrendSparkline(
                 points = trend.dailyPoints,
-                height = 40.dp
+                height = 40.dp,
+                windowDays = windowDays
             )
 
             Text(
@@ -512,7 +578,7 @@ private fun NutrientTrendCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surface
+                        color = if (isV2) v2.cardSubtleSurface else MaterialTheme.colorScheme.surface
                     ) {
                         Column(
                             modifier = Modifier
@@ -587,6 +653,34 @@ private fun NutrientTrendCard(
                     }
                 }
             }
+        }
+    }
+
+    if (isV2) {
+        V2Card(
+            modifier = Modifier
+                .clip(RoundedCornerShape(18.dp))
+                .clickable(onClick = onToggleExpand),
+            shape = RoundedCornerShape(18.dp),
+            borderColor = if (trend.isChronicShortfall) riskColor.copy(alpha = 0.45f) else v2.hairlineBorder
+        ) {
+            cardInner()
+        }
+    } else {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggleExpand),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = if (trend.isChronicShortfall) {
+                    riskColor.copy(alpha = 0.08f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                }
+            )
+        ) {
+            cardInner()
         }
     }
 }

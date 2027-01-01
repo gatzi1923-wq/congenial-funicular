@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -38,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,9 +55,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nutrilearn.app.domain.i18n.FoodGermanCatalog
 import com.nutrilearn.app.domain.model.FoodItem
+import com.nutrilearn.app.ui.components.FadingHorizontalChipRow
 import com.nutrilearn.app.ui.components.ProfileCornerButton
+import com.nutrilearn.app.ui.components.V2Card
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
+import com.nutrilearn.app.ui.theme.LocalExperimentalUiV2
+import com.nutrilearn.app.ui.theme.LocalNutriV2Colors
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,9 +74,17 @@ fun LogFoodScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lang = LocalAppLanguage.current
+    val isV2 = LocalExperimentalUiV2.current
+    val v2 = LocalNutriV2Colors.current
     val selectedFood by viewModel.selectedFoodForLog.collectAsStateWithLifecycle()
     var showCreateCustomSheet by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val listState = rememberLazyListState()
+    val fabExpanded by remember(listState) {
+        derivedStateOf {
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 60
+        }
+    }
 
     LaunchedEffect(state.snackbarMessage) {
         val msg = state.snackbarMessage
@@ -90,8 +105,24 @@ fun LogFoodScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showCreateCustomSheet = true }) {
-                Icon(Icons.Filled.Add, contentDescription = tr("Create Custom Food", "Eigenes Lebensmittel erstellen"))
+            if (isV2) {
+                ExtendedFloatingActionButton(
+                    onClick = { showCreateCustomSheet = true },
+                    expanded = fabExpanded,
+                    icon = {
+                        Icon(
+                            Icons.Filled.Add,
+                            contentDescription = tr("Create Custom Food", "Eigenes Lebensmittel erstellen")
+                        )
+                    },
+                    text = { Text(tr("Custom", "Eigenes")) },
+                    containerColor = v2.brandForest,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            } else {
+                FloatingActionButton(onClick = { showCreateCustomSheet = true }) {
+                    Icon(Icons.Filled.Add, contentDescription = tr("Create Custom Food", "Eigenes Lebensmittel erstellen"))
+                }
             }
         }
     ) { innerPadding ->
@@ -165,29 +196,57 @@ fun LogFoodScreen(
             )
 
             // Category filter strip
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                item {
-                    FilterChip(
-                        selected = state.selectedCategory == null,
-                        onClick = { viewModel.onSelectCategory(null) },
-                        label = { Text(tr("All", "Alle")) }
-                    )
+            if (isV2) {
+                FadingHorizontalChipRow(
+                    fadeColor = v2.canvas,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        FilterChip(
+                            selected = state.selectedCategory == null,
+                            onClick = { viewModel.onSelectCategory(null) },
+                            label = { Text(tr("All", "Alle")) }
+                        )
+                    }
+                    items(state.categories) { category ->
+                        FilterChip(
+                            selected = state.selectedCategory == category,
+                            onClick = { viewModel.onSelectCategory(category) },
+                            label = { Text(FoodGermanCatalog.localizeCategory(category, lang)) }
+                        )
+                    }
                 }
-                items(state.categories) { category ->
-                    FilterChip(
-                        selected = state.selectedCategory == category,
-                        onClick = { viewModel.onSelectCategory(category) },
-                        label = { Text(FoodGermanCatalog.localizeCategory(category, lang)) }
-                    )
+            } else {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        FilterChip(
+                            selected = state.selectedCategory == null,
+                            onClick = { viewModel.onSelectCategory(null) },
+                            label = { Text(tr("All", "Alle")) }
+                        )
+                    }
+                    items(state.categories) { category ->
+                        FilterChip(
+                            selected = state.selectedCategory == category,
+                            onClick = { viewModel.onSelectCategory(category) },
+                            label = { Text(FoodGermanCatalog.localizeCategory(category, lang)) }
+                        )
+                    }
                 }
             }
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    bottom = if (isV2) 116.dp else 88.dp
+                ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(state.foods, key = { "${it.id}_${it.name}" }) { food ->
@@ -277,15 +336,8 @@ private fun FoodListRow(
     onClick: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        tonalElevation = 1.dp,
-        color = MaterialTheme.colorScheme.surface
-    ) {
+    val isV2 = LocalExperimentalUiV2.current
+    val rowContent: @Composable () -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -325,6 +377,29 @@ private fun FoodListRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+    }
+
+    if (isV2) {
+        V2Card(
+            modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = onClick),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            rowContent()
+        }
+    } else {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(onClick = onClick),
+            shape = RoundedCornerShape(14.dp),
+            tonalElevation = 1.dp,
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            rowContent()
         }
     }
 }

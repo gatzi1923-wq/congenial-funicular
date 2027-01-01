@@ -49,6 +49,7 @@ data class TodayUiState(
     val summary: DailyNutritionSummary,
     val statusFilter: NutrientStatus? = null,
     val chronicShortfalls: List<NutrientTrendReport> = emptyList(),
+    val activeStreakDays: Int = 0,
     val mealSuggestionResult: MealSuggestionResult = MealSuggestionResult(
         missingNutrients = emptyList(),
         avoidedHighNutrients = emptyList(),
@@ -131,7 +132,15 @@ class TodayViewModel(
                 entries = rangeEntries,
                 targets = targets
             )
-            report.highRiskNutrients + report.persistentDeficitNutrients
+            val trackedDays = rangeEntries.map { it.epochDay }.toSet()
+            val today = LocalDate.now().toEpochDay()
+            var streak = 0
+            var cursor = if (today in trackedDays) today else today - 1L
+            while (cursor in trackedDays && streak < 365) {
+                streak++
+                cursor--
+            }
+            (report.highRiskNutrients + report.persistentDeficitNutrients) to streak
         }
     }
 
@@ -141,7 +150,8 @@ class TodayViewModel(
         statusFilter,
         userPreferencesRepository.observeUserProfile(),
         chronicShortfallsFlow
-    ) { summary, allFoods, filter, profile, chronicShortfalls ->
+    ) { summary, allFoods, filter, profile, chronicAndStreak ->
+        val (chronicShortfalls, activeStreak) = chronicAndStreak
         val suggestions = MealSuggestionEngine.suggestCompleteMeals(
             summary = summary,
             availableFoods = allFoods,
@@ -155,6 +165,7 @@ class TodayViewModel(
             summary = summary,
             statusFilter = filter,
             chronicShortfalls = chronicShortfalls,
+            activeStreakDays = activeStreak,
             mealSuggestionResult = suggestions,
             isGeminiConfigured = hasGemini
         )

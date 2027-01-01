@@ -989,6 +989,32 @@ fun ProfileScreen(
                     ) {
                         Text(tr("Appearance & AI Vision", "Design & KI-Fotoanalyse"), style = MaterialTheme.typography.titleMedium)
 
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    tr("Experimental Design (V2)", "Experimentelles Design (V2)"),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    tr(
+                                        "Live switch between the new V2 redesign and the classic V1 layout",
+                                        "Sofort zwischen dem neuen V2-Redesign und dem klassischen V1-Design wechseln"
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = state.profile.experimentalUiV2,
+                                onCheckedChange = viewModel::updateExperimentalUiV2
+                            )
+                        }
+
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ThemeMode.entries.forEach { mode ->
                                 FilterChip(

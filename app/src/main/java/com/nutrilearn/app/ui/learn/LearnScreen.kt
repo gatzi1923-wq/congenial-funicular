@@ -48,10 +48,15 @@ import com.nutrilearn.app.domain.i18n.localizedLabel
 import com.nutrilearn.app.domain.i18n.localizedName
 import com.nutrilearn.app.domain.model.NutrientType
 import com.nutrilearn.app.ui.components.DailyFoodFactCard
+import com.nutrilearn.app.ui.components.FadingHorizontalChipRow
 import com.nutrilearn.app.ui.components.ProfileCornerButton
+import com.nutrilearn.app.ui.components.V2Card
+import com.nutrilearn.app.ui.components.V2CategoryCodeBadge
 import com.nutrilearn.app.ui.components.color
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
+import com.nutrilearn.app.ui.theme.LocalExperimentalUiV2
+import com.nutrilearn.app.ui.theme.LocalNutriV2Colors
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -62,6 +67,8 @@ fun LearnScreen(
     onOpenProfile: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val isV2 = LocalExperimentalUiV2.current
+    val v2 = LocalNutriV2Colors.current
 
     Scaffold(
         topBar = {
@@ -177,24 +184,48 @@ fun LearnScreen(
             }
 
             item(key = "filter_chips") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(LearnFilter.entries) { filter ->
-                        val filterLabel = when (filter) {
-                            LearnFilter.ALL -> tr("All", "Alle")
-                            LearnFilter.LOW_TODAY -> tr("Low Today", "Heute niedrig")
-                            LearnFilter.VITAMINS -> tr("Vitamins", "Vitamine")
-                            LearnFilter.MINERALS -> tr("Minerals", "Mineralstoffe")
-                            LearnFilter.TRACE -> tr("Trace Elements", "Spurenelemente")
-                            LearnFilter.UNLEARNED -> tr("Unlearned", "Offen")
+                if (isV2) {
+                    FadingHorizontalChipRow(
+                        fadeColor = v2.canvas,
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(LearnFilter.entries) { filter ->
+                            val filterLabel = when (filter) {
+                                LearnFilter.ALL -> tr("All", "Alle")
+                                LearnFilter.LOW_TODAY -> tr("Low Today", "Heute niedrig")
+                                LearnFilter.VITAMINS -> tr("Vitamins", "Vitamine")
+                                LearnFilter.MINERALS -> tr("Minerals", "Mineralstoffe")
+                                LearnFilter.TRACE -> tr("Trace Elements", "Spurenelemente")
+                                LearnFilter.UNLEARNED -> tr("Unlearned", "Offen")
+                            }
+                            FilterChip(
+                                selected = state.selectedFilter == filter,
+                                onClick = { viewModel.onFilterSelect(filter) },
+                                label = { Text(filterLabel) }
+                            )
                         }
-                        FilterChip(
-                            selected = state.selectedFilter == filter,
-                            onClick = { viewModel.onFilterSelect(filter) },
-                            label = { Text(filterLabel) }
-                        )
+                    }
+                } else {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(LearnFilter.entries) { filter ->
+                            val filterLabel = when (filter) {
+                                LearnFilter.ALL -> tr("All", "Alle")
+                                LearnFilter.LOW_TODAY -> tr("Low Today", "Heute niedrig")
+                                LearnFilter.VITAMINS -> tr("Vitamins", "Vitamine")
+                                LearnFilter.MINERALS -> tr("Minerals", "Mineralstoffe")
+                                LearnFilter.TRACE -> tr("Trace Elements", "Spurenelemente")
+                                LearnFilter.UNLEARNED -> tr("Unlearned", "Offen")
+                            }
+                            FilterChip(
+                                selected = state.selectedFilter == filter,
+                                onClick = { viewModel.onFilterSelect(filter) },
+                                label = { Text(filterLabel) }
+                            )
+                        }
                     }
                 }
             }
@@ -217,16 +248,10 @@ private fun LearnArticleCard(
     modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
+    val isV2 = LocalExperimentalUiV2.current
     val localizedArticle = NutrientEncyclopediaData.get(item.article.type, lang)
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        tonalElevation = 1.dp,
-        color = MaterialTheme.colorScheme.surface
-    ) {
+
+    val cardInner: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -243,18 +268,25 @@ private fun LearnArticleCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.secondaryContainer)
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            text = item.article.type.shortCode,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                    if (isV2) {
+                        V2CategoryCodeBadge(
+                            shortCode = item.article.type.shortCode,
+                            category = item.article.type.category
                         )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.secondaryContainer)
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = item.article.type.shortCode,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
                     }
                     Column {
                         Text(
@@ -305,6 +337,29 @@ private fun LearnArticleCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+
+    if (isV2) {
+        V2Card(
+            modifier = modifier
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = onClick),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            cardInner()
+        }
+    } else {
+        Surface(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = onClick),
+            shape = RoundedCornerShape(16.dp),
+            tonalElevation = 1.dp,
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            cardInner()
         }
     }
 }

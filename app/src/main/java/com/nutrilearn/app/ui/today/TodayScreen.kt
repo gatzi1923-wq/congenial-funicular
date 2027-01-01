@@ -78,18 +78,23 @@ import com.nutrilearn.app.domain.model.NutrientStatus
 import com.nutrilearn.app.domain.model.NutrientType
 import com.nutrilearn.app.ui.components.CalorieProgressRing
 import com.nutrilearn.app.ui.components.DateStripSelector
+import com.nutrilearn.app.ui.components.FadingHorizontalChipRow
 import com.nutrilearn.app.ui.components.MacroProgressBar
 import com.nutrilearn.app.ui.components.MicronutrientRow
 import com.nutrilearn.app.ui.components.NutrientFormatters
 import com.nutrilearn.app.ui.components.ProfileCornerButton
+import com.nutrilearn.app.ui.components.V2Card
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
 import com.nutrilearn.app.ui.theme.CarbsAccent
 import com.nutrilearn.app.ui.theme.FatAccent
+import com.nutrilearn.app.ui.theme.LocalExperimentalUiV2
+import com.nutrilearn.app.ui.theme.LocalNutriV2Colors
 import com.nutrilearn.app.ui.theme.ProteinAccent
 import com.nutrilearn.app.ui.theme.StatusHighColor
 import com.nutrilearn.app.ui.theme.StatusLowColor
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
@@ -107,7 +112,12 @@ fun TodayScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lang = LocalAppLanguage.current
+    val isV2 = LocalExperimentalUiV2.current
+    val v2 = LocalNutriV2Colors.current
     val summary = state.summary
+    val isTodayZeroMeals = remember(state.selectedEpochDay, summary.entries.size) {
+        summary.entries.isEmpty() && state.selectedEpochDay == LocalDate.now().toEpochDay()
+    }
     var showSuggestionsSheet by remember { mutableStateOf(false) }
     var entryToEdit by remember { mutableStateOf<MealLogEntry?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -145,14 +155,65 @@ fun TodayScreen(
                     }
                 },
                 actions = {
-                    FilledTonalButton(
-                        onClick = onQuickLogClick,
-                        modifier = Modifier.padding(end = 12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(tr("Log", "Erfassen"))
+                    if (isV2) {
+                        val optimalCount = summary.micronutrientStatuses.count { it.status == NutrientStatus.OPTIMAL }
+                        Row(
+                            modifier = Modifier.padding(end = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (state.activeStreakDays > 0) v2.watchBg else v2.calmNeutralBg,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable(onClick = onOpenTrends)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.LocalFireDepartment,
+                                        contentDescription = tr("Streak", "Serie"),
+                                        tint = if (state.activeStreakDays > 0) v2.watch else v2.calmNeutral,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = "${state.activeStreakDays}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (state.activeStreakDays > 0) v2.watch else v2.calmNeutral
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (optimalCount > 0) v2.brandForestSoft else v2.calmNeutralBg,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable(onClick = onOpenTrends)
+                            ) {
+                                Text(
+                                    text = "$optimalCount/24",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (optimalCount > 0) v2.brandForest else v2.calmNeutral,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        FilledTonalButton(
+                            onClick = onQuickLogClick,
+                            modifier = Modifier.padding(end = 12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(tr("Log", "Erfassen"))
+                        }
                     }
                 }
             )
@@ -176,6 +237,7 @@ fun TodayScreen(
             item(key = "macro_overview") {
                 MacroOverviewCard(
                     summary = summary,
+                    calmEmptyState = isTodayZeroMeals,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
@@ -186,6 +248,7 @@ fun TodayScreen(
                         activity = state.healthActivity,
                         balance = state.energyBalance,
                         expanded = state.showHealthCardOnToday,
+                        calmEmptyState = isTodayZeroMeals,
                         isRefreshing = state.isRefreshingHealth,
                         onRefresh = viewModel::refreshHealthActivity,
                         onToggleExpanded = viewModel::toggleHealthCardExpanded,
@@ -425,28 +488,56 @@ fun TodayScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
                     )
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        item {
-                            FilterChip(
-                                selected = state.statusFilter == null,
-                                onClick = { viewModel.setStatusFilter(null) },
-                                label = { Text(tr("All (24)", "Alle (24)")) }
-                            )
+                    if (isV2) {
+                        FadingHorizontalChipRow(
+                            fadeColor = v2.canvas,
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            item {
+                                FilterChip(
+                                    selected = state.statusFilter == null,
+                                    onClick = { viewModel.setStatusFilter(null) },
+                                    label = { Text(tr("All (24)", "Alle (24)")) }
+                                )
+                            }
+                            items(NutrientStatus.entries) { status ->
+                                val count = summary.micronutrientStatuses.count { it.status == status }
+                                FilterChip(
+                                    selected = state.statusFilter == status,
+                                    onClick = {
+                                        viewModel.setStatusFilter(
+                                            if (state.statusFilter == status) null else status
+                                        )
+                                    },
+                                    label = { Text("${status.localizedLabel(lang)} ($count)") }
+                                )
+                            }
                         }
-                        items(NutrientStatus.entries) { status ->
-                            val count = summary.micronutrientStatuses.count { it.status == status }
-                            FilterChip(
-                                selected = state.statusFilter == status,
-                                onClick = {
-                                    viewModel.setStatusFilter(
-                                        if (state.statusFilter == status) null else status
-                                    )
-                                },
-                                label = { Text("${status.localizedLabel(lang)} ($count)") }
-                            )
+                    } else {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            item {
+                                FilterChip(
+                                    selected = state.statusFilter == null,
+                                    onClick = { viewModel.setStatusFilter(null) },
+                                    label = { Text(tr("All (24)", "Alle (24)")) }
+                                )
+                            }
+                            items(NutrientStatus.entries) { status ->
+                                val count = summary.micronutrientStatuses.count { it.status == status }
+                                FilterChip(
+                                    selected = state.statusFilter == status,
+                                    onClick = {
+                                        viewModel.setStatusFilter(
+                                            if (state.statusFilter == status) null else status
+                                        )
+                                    },
+                                    label = { Text("${status.localizedLabel(lang)} ($count)") }
+                                )
+                            }
                         }
                     }
                 }
@@ -520,16 +611,16 @@ fun TodayScreen(
 @Composable
 private fun MacroOverviewCard(
     summary: com.nutrilearn.app.domain.model.DailyNutritionSummary,
+    calmEmptyState: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
+    val isV2 = LocalExperimentalUiV2.current
+    val v2 = LocalNutriV2Colors.current
+    val proteinColor = if (isV2) v2.proteinAccent else ProteinAccent
+    val carbsColor = if (isV2) v2.carbsAccent else CarbsAccent
+    val fatColor = if (isV2) v2.fatAccent else FatAccent
+
+    val body: @Composable () -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -541,7 +632,8 @@ private fun MacroOverviewCard(
                 consumedKcal = summary.totals.kcal,
                 targetKcal = summary.targets.kcal,
                 size = 130.dp,
-                strokeWidth = 12.dp
+                strokeWidth = 12.dp,
+                calmEmptyState = calmEmptyState
             )
 
             Column(
@@ -552,21 +644,41 @@ private fun MacroOverviewCard(
                     label = tr("Protein", "Eiweiß"),
                     consumedGrams = summary.totals.proteinG,
                     targetGrams = summary.targets.proteinG,
-                    barColor = ProteinAccent
+                    barColor = proteinColor
                 )
                 MacroProgressBar(
                     label = tr("Carbohydrates", "Kohlenhydrate"),
                     consumedGrams = summary.totals.carbsG,
                     targetGrams = summary.targets.carbsG,
-                    barColor = CarbsAccent
+                    barColor = carbsColor
                 )
                 MacroProgressBar(
                     label = tr("Fats", "Fette"),
                     consumedGrams = summary.totals.fatG,
                     targetGrams = summary.targets.fatG,
-                    barColor = FatAccent
+                    barColor = fatColor
                 )
             }
+        }
+    }
+
+    if (isV2) {
+        V2Card(
+            modifier = modifier,
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            body()
+        }
+    } else {
+        Card(
+            modifier = modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            body()
         }
     }
 }
@@ -708,18 +820,17 @@ private fun HealthEnergyBalanceCard(
     activity: DailyHealthActivity?,
     balance: DailyEnergyBalance?,
     expanded: Boolean,
+    calmEmptyState: Boolean = false,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
     onToggleExpanded: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-        )
-    ) {
+    val isV2 = LocalExperimentalUiV2.current
+    val v2 = LocalNutriV2Colors.current
+    val showCalmZeroState = isV2 && calmEmptyState
+
+    val cardContent: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -741,7 +852,7 @@ private fun HealthEnergyBalanceCard(
                     Icon(
                         imageVector = Icons.Filled.LocalFireDepartment,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = if (isV2) v2.brandForest else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
@@ -754,15 +865,20 @@ private fun HealthEnergyBalanceCard(
                         fontWeight = FontWeight.Bold
                     )
                     if (!expanded) {
-                        val netPreview = balance?.netBalanceKcal?.roundToInt()?.let { net ->
-                            val sign = if (net > 0) "+" else ""
-                            "• $sign$net kcal"
+                        val previewText = when {
+                            showCalmZeroState -> "• ${tr("Still open", "Noch offen")}"
+                            balance?.netBalanceKcal != null -> {
+                                val net = balance.netBalanceKcal.roundToInt()
+                                val sign = if (net > 0) "+" else ""
+                                "• $sign$net kcal"
+                            }
+                            else -> null
                         }
-                        if (netPreview != null) {
+                        if (previewText != null) {
                             Text(
-                                text = netPreview,
+                                text = previewText,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (showCalmZeroState) v2.calmNeutral else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -871,12 +987,24 @@ private fun HealthEnergyBalanceCard(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 val netVal = balance.netBalanceKcal
-                                val netColor = when (balance.tone) {
-                                    EnergyBalanceTone.ON_TRACK -> MaterialTheme.colorScheme.primary
-                                    EnergyBalanceTone.SLIGHT_DRIFT -> StatusLowColor
-                                    EnergyBalanceTone.OFF_TARGET -> StatusHighColor
-                                }
-                                if (netVal != null) {
+                                if (showCalmZeroState) {
+                                    Text(
+                                        text = tr("Still open", "Noch offen"),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = v2.calmNeutral
+                                    )
+                                    Text(
+                                        text = tr("Log 1st meal", "Nach 1. Mahlzeit"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = v2.calmNeutral
+                                    )
+                                } else if (netVal != null) {
+                                    val netColor = when (balance.tone) {
+                                        EnergyBalanceTone.ON_TRACK -> if (isV2) v2.optimal else MaterialTheme.colorScheme.primary
+                                        EnergyBalanceTone.SLIGHT_DRIFT -> if (isV2) v2.watch else StatusLowColor
+                                        EnergyBalanceTone.OFF_TARGET -> if (isV2) v2.deficit else StatusHighColor
+                                    }
                                     val rounded = netVal.roundToInt()
                                     val sign = if (rounded > 0) "+" else ""
                                     Text(
@@ -949,6 +1077,25 @@ private fun HealthEnergyBalanceCard(
                     }
                 }
             }
+        }
+    }
+
+    if (isV2) {
+        V2Card(
+            modifier = modifier,
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            cardContent()
+        }
+    } else {
+        Card(
+            modifier = modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+            )
+        ) {
+            cardContent()
         }
     }
 }

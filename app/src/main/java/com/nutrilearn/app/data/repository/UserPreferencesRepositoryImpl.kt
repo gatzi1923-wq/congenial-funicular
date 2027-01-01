@@ -69,6 +69,10 @@ class UserPreferencesRepositoryImpl(
         dataStore.updateShowDailyFoodFactPopup(show)
     }
 
+    override suspend fun updateExperimentalUiV2(enabled: Boolean) {
+        dataStore.updateExperimentalUiV2(enabled)
+    }
+
     override suspend fun markFoodFactSeenForDay(epochDay: Long) {
         dataStore.markFoodFactSeenForDay(epochDay)
     }

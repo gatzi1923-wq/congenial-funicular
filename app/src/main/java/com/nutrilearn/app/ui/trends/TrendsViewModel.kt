@@ -36,6 +36,7 @@ data class TrendsUiState(
         entries = emptyList(),
         targets = DailyTargets()
     ),
+    val priorWindowDeltaByType: Map<NutrientType, Int> = emptyMap(),
     val deficiencySignsByType: Map<NutrientType, List<String>> = emptyMap()
 )
 
@@ -51,16 +52,16 @@ class TrendsViewModel(
     private val deficiencySignsMap: Map<NutrientType, List<String>> =
         learningRepository.getAllArticles().associate { it.type to it.deficiencySigns }
 
-    private val entriesInWindow = selectedWindow.flatMapLatest { window ->
+    private val entriesInDoubleWindow = selectedWindow.flatMapLatest { window ->
         val endDay = LocalDate.now().toEpochDay()
-        val startDay = endDay - (window.days - 1)
+        val startDay = endDay - (window.days * 2L - 1L)
         mealLogRepository.observeMealsForRange(startDay, endDay)
     }
 
     val uiState: StateFlow<TrendsUiState> = combine(
         selectedWindow,
         selectedFilter,
-        entriesInWindow,
+        entriesInDoubleWindow,
         mealLogRepository.observeDailyTargets()
     ) { window, filter, entries, targets ->
         val endDay = LocalDate.now().toEpochDay()
@@ -70,10 +71,27 @@ class TrendsViewModel(
             entries = entries,
             targets = targets
         )
+        val priorEndDay = endDay - window.days
+        val priorReport = LongTermNutrientAnalyzer.analyze(
+            window = window,
+            endEpochDay = priorEndDay,
+            entries = entries,
+            targets = targets
+        )
+        val deltas = if (report.hasBaseline && priorReport.qualifiedDaysCount >= 3) {
+            report.nutrientReports.mapNotNull { cur ->
+                val prev = priorReport.reportFor(cur.type) ?: return@mapNotNull null
+                val delta = kotlin.math.round(cur.adjustedAveragePercent - prev.adjustedAveragePercent).toInt()
+                cur.type to delta
+            }.toMap()
+        } else {
+            emptyMap()
+        }
         TrendsUiState(
             selectedWindow = window,
             selectedFilter = filter,
             report = report,
+            priorWindowDeltaByType = deltas,
             deficiencySignsByType = deficiencySignsMap
         )
     }.stateIn(

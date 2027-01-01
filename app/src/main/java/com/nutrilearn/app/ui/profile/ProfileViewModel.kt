@@ -155,6 +155,24 @@ class ProfileViewModel(
         }
     }
 
+    fun updateExperimentalUiV2(enabled: Boolean) {
+        viewModelScope.launch {
+            val lang = uiState.value.profile.language
+            userPreferencesRepository.updateExperimentalUiV2(enabled)
+            snackbar.value = if (enabled) {
+                lang.t(
+                    "Switched to Experimental Design (V2)",
+                    "Experimentelles Design (V2) aktiviert"
+                )
+            } else {
+                lang.t(
+                    "Switched back to Classic Design (V1)",
+                    "Zurück zum klassischen Design (V1)"
+                )
+            }
+        }
+    }
+
     fun saveGeminiApiKey(apiKey: String) {
         viewModelScope.launch {
             val cleaned = apiKey.trim()

@@ -73,6 +73,7 @@ data class UserProfile(
     val showHealthCardOnToday: Boolean = true,
     val showDailyFoodFactPopup: Boolean = true,
     val lastSeenFoodFactEpochDay: Long? = null,
+    val experimentalUiV2: Boolean = true,
     val onboardingCompleted: Boolean = false
 )
 
