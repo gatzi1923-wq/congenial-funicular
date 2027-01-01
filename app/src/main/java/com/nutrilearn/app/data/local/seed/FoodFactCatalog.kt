@@ -25,6 +25,7 @@ object FoodFactCatalog {
     ) {
         fun toLocalized(language: AppLanguage): FoodFact = FoodFact(
             id = id,
+            emoji = emojiFor(id, category),
             title = if (language == AppLanguage.GERMAN) titleDe else titleEn,
             body = if (language == AppLanguage.GERMAN) bodyDe else bodyEn,
             category = category,
@@ -33,6 +34,76 @@ object FoodFactCatalog {
             sourceTitle = if (language == AppLanguage.GERMAN) sourceTitleDe else sourceTitleEn,
             sourceUrl = sourceUrl
         )
+    }
+
+    private fun emojiFor(id: String, category: FoodFactCategory): String = when (id) {
+        "vitc_plant_iron" -> "🍋"
+        "garlic_allicin_rest" -> "🧄"
+        "frozen_spinach_vitc" -> "❄️"
+        "turmeric_black_pepper" -> "🌶️"
+        "cooked_tomato_lycopene" -> "🍅"
+        "cooked_eggs_biotin" -> "🥚"
+        "uv_mushrooms_vitd" -> "🍄"
+        "tea_coffee_iron_timing" -> "☕"
+        "cooled_rice_resistant_starch" -> "🍚"
+        "fat_soluble_salad_dressing" -> "🥗"
+        "soaking_oats_phytates" -> "🥣"
+        "sourdough_mineral_unlock" -> "🍞"
+        "fermented_foods_k2" -> "🧀"
+        "vitd_calcium_partner" -> "🦴"
+        "magnesium_activates_vitd" -> "⚡"
+        "kale_vs_spinach_calcium" -> "🥬"
+        "broccoli_chop_wait" -> "🥦"
+        "steaming_beats_boiling_folate" -> "♨️"
+        "brazil_nuts_selenium_limit" -> "🌰"
+        "potassium_sodium_ratio" -> "🍌"
+        "potato_skin_potassium" -> "🥔"
+        "vitc_recycles_vite" -> "🍓"
+        "b12_liver_stores" -> "🔋"
+        "iodized_salt_thyroid" -> "🧂"
+        "zinc_copper_balance" -> "⚖️"
+        "red_bell_pepper_vitc" -> "🫑"
+        "ground_flax_seeds" -> "🌾"
+        "milk_light_riboflavin" -> "🥛"
+        "olive_oil_dark_bottle" -> "🫒"
+        "calcium_iron_separation" -> "⏱️"
+        "bone_in_sardines_calcium" -> "🐟"
+        "preformed_vit_a_liver_ul" -> "🥕"
+        "tryptophan_to_niacin" -> "🍗"
+        "thiamin_carb_metabolism" -> "🔥"
+        "pumpkin_seeds_zinc_mg" -> "🎃"
+        "b6_magnesium_synergy" -> "🧠"
+        "folate_b12_masking" -> "🩸"
+        "plant_vs_additive_phosphorus" -> "🥤"
+        "pantothenic_acid_ubiquitous" -> "🌍"
+        "dark_chocolate_minerals" -> "🍫"
+        "kiwi_skin_fiber_vitc" -> "🥝"
+        "carrots_cooked_beta_carotene" -> "🥕"
+        "avocado_carotenoid_booster" -> "🥑"
+        "zinc_animal_vs_plant" -> "🌱"
+        "winter_sunlight_vitd" -> "☀️"
+        "vitd_with_main_meal" -> "🍽️"
+        "citrus_peel_zest" -> "🍊"
+        "oats_manganese_powerhouse" -> "🥣"
+        "egg_yolk_nutrients" -> "🍳"
+        "sweat_electrolytes_sodium" -> "💧"
+        "fermented_dairy_lactose" -> "🥛"
+        "sunflower_seeds_vite" -> "🌻"
+        "selenium_thyroid_iodine_pair" -> "🦋"
+        "legumes_soak_rinse" -> "🫘"
+        "iron_cast_skillet" -> "🍳"
+        "whole_grains_vs_refined_bvit" -> "🌾"
+        "green_tea_lemon_catechins" -> "🍵"
+        "spinach_light_blanch_oxalate" -> "🥬"
+        "salmon_wild_vs_farmed_vitd" -> "🐟"
+        "berries_freeze_freshness" -> "🫐"
+        else -> when (category) {
+            ABSORPTION -> "🧬"
+            PREPARATION -> "👨‍🍳"
+            STORAGE_FRESHNESS -> "❄️"
+            FOOD_SYNERGY -> "✨"
+            METABOLISM -> "⚡"
+        }
     }
 
     private val rawFacts: List<RawFoodFact> = listOf(

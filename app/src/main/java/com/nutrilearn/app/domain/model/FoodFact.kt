@@ -21,6 +21,7 @@ enum class FoodFactCategory {
 
 data class FoodFact(
     val id: String,
+    val emoji: String,
     val title: String,
     val body: String,
     val category: FoodFactCategory,

@@ -25,6 +25,8 @@ class FoodFactCatalogTest {
 
         enFacts.zip(deFacts).forEach { (en, de) ->
             assertEquals(en.id, de.id)
+            assertEquals(en.emoji, de.emoji)
+            assertTrue("Emoji blank for ${en.id}", en.emoji.isNotBlank())
             assertEquals(en.relatedNutrient, de.relatedNutrient)
             assertEquals(en.sourceUrl, de.sourceUrl)
             assertTrue("EN title blank for ${en.id}", en.title.isNotBlank())
