@@ -1,7 +1,10 @@
 package com.nutrilearn.app.ui.learn
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,10 +19,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
@@ -37,8 +42,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -53,6 +60,7 @@ import com.nutrilearn.app.ui.components.ProfileCornerButton
 import com.nutrilearn.app.ui.components.V2Card
 import com.nutrilearn.app.ui.components.V2CategoryCodeBadge
 import com.nutrilearn.app.ui.components.color
+import com.nutrilearn.app.ui.components.v2PressScale
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
 import com.nutrilearn.app.ui.theme.LocalExperimentalUiV2
@@ -152,14 +160,44 @@ fun LearnScreen(
                     deepDive = state.deepDive,
                     isDeepDiveLoading = state.isDeepDiveLoading,
                     deepDiveError = state.deepDiveError,
-                    onRequestDeepDive = viewModel::requestDeepDive,
+                    onRequestDeepDive = { viewModel.requestDeepDive() },
                     onOpenNutrient = onOpenNutrient,
                     isPopup = false,
                     isViewingTodaysFact = state.isViewingTodaysFact,
                     onNextFact = viewModel::showNextFact,
                     onResetToTodayFact = viewModel::resetToTodaysFact,
+                    isRelatedNutrientMastered = state.currentFactNutrientMastered,
+                    onMasterNutrient = viewModel::markFactNutrientMastered,
+                    onRequestContextualDeepDive = { angle -> viewModel.requestDeepDive(customAngle = angle) },
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
+            }
+
+            if (isV2) {
+                item(key = "collection_header") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = tr("Nutrient Collection", "Nährstoff-Sammlung"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = tr(
+                                "${state.masteredCount} of ${state.totalCount} unlocked",
+                                "${state.masteredCount} von ${state.totalCount} freigeschaltet"
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = v2.brandForest
+                        )
+                    }
+                }
             }
 
             item(key = "search_bar") {
@@ -341,13 +379,127 @@ private fun LearnArticleCard(
     }
 
     if (isV2) {
+        val v2 = LocalNutriV2Colors.current
+        val isUnlocked = item.progress.isMastered
+        val interaction = remember { MutableInteractionSource() }
         V2Card(
             modifier = modifier
+                .v2PressScale(interaction)
                 .clip(RoundedCornerShape(16.dp))
-                .clickable(onClick = onClick),
-            shape = RoundedCornerShape(16.dp)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick
+                ),
+            shape = RoundedCornerShape(16.dp),
+            containerColor = if (isUnlocked) v2.cardSurface else v2.cardSurface.copy(alpha = 0.85f),
+            borderColor = if (isUnlocked) v2.brandForest.copy(alpha = 0.40f) else v2.hairlineBorder
         ) {
-            cardInner()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        if (isUnlocked) {
+                            V2CategoryCodeBadge(
+                                shortCode = item.article.type.shortCode,
+                                category = item.article.type.category
+                            )
+                        } else {
+                            // Visually muted/outlined badge when unread in Nährstoff-Sammlung
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .border(
+                                        width = 1.dp,
+                                        color = v2.categoryTintFg(item.article.type.category).copy(alpha = 0.38f),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                    .padding(horizontal = 9.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    text = item.article.type.shortCode,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = v2.categoryTintFg(item.article.type.category).copy(alpha = 0.72f)
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.alpha(if (isUnlocked) 1f else 0.86f)) {
+                            Text(
+                                text = item.article.type.localizedName(lang),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = item.article.type.category.localizedLabel(lang),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        item.todayIntake?.let { intake ->
+                            val pct = intake.percentOfRda.roundToInt()
+                            val statusColor = when (intake.status) {
+                                com.nutrilearn.app.domain.model.NutrientStatus.OPTIMAL -> v2.optimal
+                                com.nutrilearn.app.domain.model.NutrientStatus.HIGH -> v2.deficit
+                                com.nutrilearn.app.domain.model.NutrientStatus.LOW -> v2.watch
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(statusColor.copy(alpha = 0.14f))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = "$pct%",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = statusColor
+                                )
+                            }
+                        }
+                        if (isUnlocked) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = tr("Unlocked", "Freigeschaltet"),
+                                tint = v2.optimal,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.RadioButtonUnchecked,
+                                contentDescription = tr("Unread", "Ungelesen"),
+                                tint = v2.calmNeutral.copy(alpha = 0.55f),
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = localizedArticle.tagline,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.alpha(if (isUnlocked) 1f else 0.82f)
+                )
+            }
         }
     } else {
         Surface(

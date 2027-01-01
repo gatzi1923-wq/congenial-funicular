@@ -173,6 +173,12 @@ class ProfileViewModel(
         }
     }
 
+    fun updateEveningNudgeEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.updateEveningNudgeEnabled(enabled)
+        }
+    }
+
     fun saveGeminiApiKey(apiKey: String) {
         viewModelScope.launch {
             val cleaned = apiKey.trim()

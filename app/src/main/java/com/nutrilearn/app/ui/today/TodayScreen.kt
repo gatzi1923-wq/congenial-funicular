@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cookie
@@ -60,7 +61,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -125,6 +128,25 @@ fun TodayScreen(
     var entryToEdit by remember { mutableStateOf<MealLogEntry?>(null) }
     var quickSheetNutrient by remember { mutableStateOf<MicronutrientIntake?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val haptic = LocalHapticFeedback.current
+
+    // Phase 3 V2: Detect LOW -> OPTIMAL transitions & full Daily Focus milestone for restrained haptics + emerald glow
+    var prevStatuses by remember(state.selectedEpochDay) { mutableStateOf<Map<NutrientType, NutrientStatus>?>(null) }
+    var newlyOptimalTypes by remember(state.selectedEpochDay) { mutableStateOf<Set<NutrientType>>(emptySet()) }
+    LaunchedEffect(summary.micronutrientStatuses, isV2) {
+        val currentMap = summary.micronutrientStatuses.associate { it.type to it.status }
+        val prior = prevStatuses
+        if (isV2 && prior != null) {
+            val crossed = currentMap.filter { (type, status) ->
+                status == NutrientStatus.OPTIMAL && prior[type] == NutrientStatus.LOW
+            }.keys
+            if (crossed.isNotEmpty()) {
+                newlyOptimalTypes = crossed
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            }
+        }
+        prevStatuses = currentMap
+    }
 
     LaunchedEffect(openSuggestionsTrigger) {
         if (openSuggestionsTrigger > 0) {
@@ -161,6 +183,7 @@ fun TodayScreen(
                 actions = {
                     if (isV2) {
                         val optimalCount = summary.micronutrientStatuses.count { it.status == NutrientStatus.OPTIMAL }
+                        val streak = state.streakSummary
                         Row(
                             modifier = Modifier.padding(end = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -168,7 +191,11 @@ fun TodayScreen(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = if (state.activeStreakDays > 0) v2.watchBg else v2.calmNeutralBg,
+                                color = when {
+                                    streak.isMilestone -> v2.optimalBg
+                                    streak.streakDays > 0 -> v2.watchBg
+                                    else -> v2.calmNeutralBg
+                                },
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
                                     .clickable(onClick = onOpenTrends)
@@ -181,15 +208,31 @@ fun TodayScreen(
                                     Icon(
                                         imageVector = Icons.Filled.LocalFireDepartment,
                                         contentDescription = tr("Streak", "Serie"),
-                                        tint = if (state.activeStreakDays > 0) v2.watch else v2.calmNeutral,
+                                        tint = when {
+                                            streak.isMilestone -> v2.optimal
+                                            streak.streakDays > 0 -> v2.watch
+                                            else -> v2.calmNeutral
+                                        },
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Text(
-                                        text = "${state.activeStreakDays}",
+                                        text = "${streak.streakDays}",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (state.activeStreakDays > 0) v2.watch else v2.calmNeutral
+                                        color = when {
+                                            streak.isMilestone -> v2.optimal
+                                            streak.streakDays > 0 -> v2.watch
+                                            else -> v2.calmNeutral
+                                        }
                                     )
+                                    if (streak.freezesUsedThisWeek > 0) {
+                                        Icon(
+                                            imageVector = Icons.Filled.AcUnit,
+                                            contentDescription = tr("Streak Freeze active", "Streak Freeze aktiv"),
+                                            tint = v2.mineralsTintFg,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                    }
                                 }
                             }
                             Surface(
@@ -234,7 +277,9 @@ fun TodayScreen(
             item(key = "date_strip") {
                 DateStripSelector(
                     selectedEpochDay = state.selectedEpochDay,
-                    onSelectEpochDay = viewModel::selectDay
+                    onSelectEpochDay = viewModel::selectDay,
+                    dayCompletionByEpochDay = state.dayCompletionByEpochDay,
+                    frozenEpochDays = state.streakSummary.frozenEpochDays
                 )
             }
 
@@ -503,6 +548,16 @@ fun TodayScreen(
                 }
             }
 
+            if (isV2 && state.dailyFocusNutrients.isNotEmpty()) {
+                item(key = "daily_focus_quest") {
+                    V2DailyFocusQuestCard(
+                        focusNutrients = state.dailyFocusNutrients,
+                        onTapNutrient = { tapped -> quickSheetNutrient = tapped },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+            }
+
             item(key = "micro_header") {
                 Column(
                     modifier = Modifier
@@ -596,6 +651,7 @@ fun TodayScreen(
                         items(rows.size, key = { idx -> "micro_grid_${category.name}_$idx" }) { idx ->
                             V2MicronutrientGridRow(
                                 rowItems = rows[idx],
+                                highlightedOptimalTypes = newlyOptimalTypes,
                                 onTileClick = { tapped -> quickSheetNutrient = tapped },
                                 modifier = Modifier.padding(horizontal = 16.dp)
                             )

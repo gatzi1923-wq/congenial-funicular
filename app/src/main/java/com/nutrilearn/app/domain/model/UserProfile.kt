@@ -74,6 +74,7 @@ data class UserProfile(
     val showDailyFoodFactPopup: Boolean = true,
     val lastSeenFoodFactEpochDay: Long? = null,
     val experimentalUiV2: Boolean = true,
+    val eveningNudgeEnabled: Boolean = false,
     val onboardingCompleted: Boolean = false
 )
 

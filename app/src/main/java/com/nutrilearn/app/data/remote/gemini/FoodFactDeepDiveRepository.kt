@@ -31,15 +31,20 @@ class FoodFactDeepDiveRepository(
 
     suspend fun generateDeepDive(
         fact: FoodFact,
-        language: AppLanguage
+        language: AppLanguage,
+        customAngle: String? = null,
+        todayMealsContext: String? = null
     ): Result<FoodFactDeepDive> = runCatching {
-        userPreferencesRepository.getCachedFoodFactDeepDive(fact.id, language)?.let { return@runCatching it }
+        val trimmedAngle = customAngle?.trim()?.takeIf { it.isNotBlank() }
+        if (trimmedAngle == null) {
+            userPreferencesRepository.getCachedFoodFactDeepDive(fact.id, language)?.let { return@runCatching it }
+        }
 
         val profile = userPreferencesRepository.observeUserProfile().first()
         val apiKey = profile.geminiApiKey.trim().ifBlank { buildConfigApiKey.trim() }
 
         if (profile.forceDemoVision || apiKey.isBlank()) {
-            val fallback = buildOfflineFallback(fact, language, missingKey = apiKey.isBlank())
+            val fallback = buildOfflineFallback(fact, language, missingKey = apiKey.isBlank(), customAngle = trimmedAngle)
             return@runCatching fallback
         }
 
@@ -54,7 +59,7 @@ class FoodFactDeepDiveRepository(
                     content = listOf(
                         InteractionContentBlock(
                             type = "text",
-                            text = buildUserPrompt(fact, language)
+                            text = buildUserPrompt(fact, language, trimmedAngle, todayMealsContext)
                         )
                     )
                 )
@@ -74,7 +79,9 @@ class FoodFactDeepDiveRepository(
                 else "Gemini returned an empty response."
             )
         val parsed = parseDeepDiveJson(raw, fact.id, language)
-        userPreferencesRepository.saveCachedFoodFactDeepDive(parsed)
+        if (trimmedAngle == null) {
+            userPreferencesRepository.saveCachedFoodFactDeepDive(parsed)
+        }
         parsed
     }
 
@@ -103,7 +110,12 @@ Never invent fake URLs or medical claims. Output JSON only with no markdown fenc
             })
         }
 
-        fun buildUserPrompt(fact: FoodFact, language: AppLanguage): String {
+        fun buildUserPrompt(
+            fact: FoodFact,
+            language: AppLanguage,
+            customAngle: String? = null,
+            todayMealsContext: String? = null
+        ): String {
             val langInstruction = if (language == AppLanguage.GERMAN) {
                 "Respond entirely in natural, idiomatic German (Deutsch)."
             } else {
@@ -115,7 +127,14 @@ Never invent fake URLs or medical claims. Output JSON only with no markdown fenc
                 appendLine("Summary: ${fact.body}")
                 appendLine("Related nutrient: ${fact.relatedNutrient.displayName}")
                 appendLine("Reference authority: ${fact.sourceOrganization} — ${fact.sourceTitle}")
-                append("Explain why this works biologically/chemically and how to apply it in everyday meals today.")
+                if (!todayMealsContext.isNullOrBlank()) {
+                    appendLine("User's logged meals today: $todayMealsContext")
+                }
+                if (!customAngle.isNullOrBlank()) {
+                    append("Specific user focus request: $customAngle")
+                } else {
+                    append("Explain why this works biologically/chemically and how to apply it in everyday meals today.")
+                }
             }
         }
 
@@ -145,13 +164,15 @@ Never invent fake URLs or medical claims. Output JSON only with no markdown fenc
         fun buildOfflineFallback(
             fact: FoodFact,
             language: AppLanguage,
-            missingKey: Boolean
+            missingKey: Boolean,
+            customAngle: String? = null
         ): FoodFactDeepDive {
+            val anglePrefix = customAngle?.takeIf { it.isNotBlank() }?.let { "[$it] " } ?: ""
             return if (language == AppLanguage.GERMAN) {
                 FoodFactDeepDive(
                     factId = fact.id,
                     languageCode = language.code,
-                    whyItWorks = fact.body,
+                    whyItWorks = "$anglePrefix${fact.body}",
                     howToApply = listOf(
                         "Nutze diesen Effekt gezielt bei deiner nächsten Mahlzeit rund um ${fact.relatedNutrient.displayName}.",
                         "Tippe auf die wissenschaftliche Quelle oben (${fact.sourceOrganization}), um die Originaldetails nachzulesen."
@@ -166,7 +187,7 @@ Never invent fake URLs or medical claims. Output JSON only with no markdown fenc
                 FoodFactDeepDive(
                     factId = fact.id,
                     languageCode = language.code,
-                    whyItWorks = fact.body,
+                    whyItWorks = "$anglePrefix${fact.body}",
                     howToApply = listOf(
                         "Apply this pairing or prep step in your next meal targeting ${fact.relatedNutrient.displayName}.",
                         "Tap the scientific source above (${fact.sourceOrganization}) to read the primary reference."

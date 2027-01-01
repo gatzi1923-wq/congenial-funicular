@@ -1,7 +1,10 @@
 package com.nutrilearn.app.ui.components
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -39,11 +42,16 @@ fun CalorieProgressRing(
 ) {
     val isV2 = LocalExperimentalUiV2.current
     val v2 = LocalNutriV2Colors.current
+    val reducedMotion = rememberReducedMotionEnabled()
     val safeTarget = targetKcal.coerceAtLeast(1.0)
     val rawRatio = (consumedKcal / safeTarget).toFloat()
     val animatedProgress by animateFloatAsState(
         targetValue = rawRatio.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = if (isV2) 520 else 650, easing = FastOutSlowInEasing),
+        animationSpec = when {
+            isV2 && reducedMotion -> snap()
+            isV2 -> spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessLow)
+            else -> tween(durationMillis = 650, easing = FastOutSlowInEasing)
+        },
         label = "calorie_ring_progress"
     )
 

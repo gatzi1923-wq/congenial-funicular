@@ -51,6 +51,7 @@ class UserPreferencesDataStore(context: Context) {
         val LAST_SEEN_FOOD_FACT_EPOCH_DAY = longPreferencesKey("last_seen_food_fact_epoch_day")
         val CACHED_FOOD_FACT_DEEP_DIVE = stringPreferencesKey("cached_food_fact_deep_dive")
         val EXPERIMENTAL_UI_V2 = booleanPreferencesKey("experimental_ui_v2")
+        val EVENING_NUDGE_ENABLED = booleanPreferencesKey("evening_nudge_enabled")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
@@ -86,6 +87,7 @@ class UserPreferencesDataStore(context: Context) {
             showDailyFoodFactPopup = prefs[Keys.SHOW_DAILY_FOOD_FACT_POPUP] ?: true,
             lastSeenFoodFactEpochDay = prefs[Keys.LAST_SEEN_FOOD_FACT_EPOCH_DAY],
             experimentalUiV2 = prefs[Keys.EXPERIMENTAL_UI_V2] ?: true,
+            eveningNudgeEnabled = prefs[Keys.EVENING_NUDGE_ENABLED] ?: false,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false
         )
     }
@@ -112,6 +114,7 @@ class UserPreferencesDataStore(context: Context) {
                 prefs[Keys.LAST_SEEN_FOOD_FACT_EPOCH_DAY] = profile.lastSeenFoodFactEpochDay
             }
             prefs[Keys.EXPERIMENTAL_UI_V2] = profile.experimentalUiV2
+            prefs[Keys.EVENING_NUDGE_ENABLED] = profile.eveningNudgeEnabled
             prefs[Keys.ONBOARDING_COMPLETED] = profile.onboardingCompleted
         }
     }
@@ -168,6 +171,12 @@ class UserPreferencesDataStore(context: Context) {
     suspend fun updateExperimentalUiV2(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[Keys.EXPERIMENTAL_UI_V2] = enabled
+        }
+    }
+
+    suspend fun updateEveningNudgeEnabled(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.EVENING_NUDGE_ENABLED] = enabled
         }
     }
 

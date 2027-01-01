@@ -51,8 +51,10 @@ data class LearnUiState(
     val selectedFilter: LearnFilter = LearnFilter.ALL,
     val masteredCount: Int = 0,
     val totalCount: Int = NutrientType.entries.size,
+    val masteredTypes: Set<NutrientType> = emptySet(),
     val items: List<LearnCardItem> = emptyList(),
     val currentFact: FoodFact = FoodFactCatalog.factForEpochDay(LocalDate.now().toEpochDay(), AppLanguage.ENGLISH),
+    val currentFactNutrientMastered: Boolean = false,
     val isViewingTodaysFact: Boolean = true,
     val deepDive: FoodFactDeepDive? = null,
     val isDeepDiveLoading: Boolean = false,
@@ -73,6 +75,7 @@ class LearnViewModel(
     private val customFactId = MutableStateFlow<String?>(null)
     private val deepDiveState = MutableStateFlow<Triple<FoodFactDeepDive?, Boolean, String?>>(Triple(null, false, null))
     private var activeLanguage: AppLanguage = AppLanguage.ENGLISH
+    private var latestLoggedFoodNames: List<String> = emptyList()
 
     private val entriesForDay = selectedDayStore.selectedEpochDay.flatMapLatest { day ->
         mealLogRepository.observeMealsForDay(day)
@@ -86,6 +89,7 @@ class LearnViewModel(
         mealLogRepository.observeDailyTargets()
     ) { q, activeFilter, progressMap, entries, targets ->
         val summary = NutritionCalculator.aggregateDay(0L, entries, targets)
+        latestLoggedFoodNames = entries.map { it.foodName }.distinct().take(6)
         val allArticles = learningRepository.getAllArticles()
         val combined = allArticles.map { article ->
             LearnCardItem(
@@ -94,7 +98,8 @@ class LearnViewModel(
                 todayIntake = summary.statusFor(article.type)
             )
         }
-        val masteredCount = combined.count { it.progress.isMastered }
+        val masteredTypes = combined.filter { it.progress.isMastered }.map { it.article.type }.toSet()
+        val masteredCount = masteredTypes.size
         val filtered = combined.filter { item ->
             val deArticle = NutrientEncyclopediaData.get(item.article.type, AppLanguage.GERMAN)
             val matchesQuery = q.isBlank() ||
@@ -119,6 +124,7 @@ class LearnViewModel(
             selectedFilter = activeFilter,
             masteredCount = masteredCount,
             totalCount = allArticles.size,
+            masteredTypes = masteredTypes,
             items = filtered
         )
     }
@@ -134,8 +140,10 @@ class LearnViewModel(
         val todayFact = FoodFactCatalog.factForEpochDay(LocalDate.now().toEpochDay(), lang)
         val shownFact = overrideFactId?.let { FoodFactCatalog.getById(it, lang) } ?: todayFact
         val validDeepDive = dd.first?.takeIf { it.factId == shownFact.id && it.languageCode == lang.code }
+        val factMastered = shownFact.relatedNutrient in base.masteredTypes
         base.copy(
             currentFact = shownFact,
+            currentFactNutrientMastered = factMastered,
             isViewingTodaysFact = shownFact.id == todayFact.id,
             deepDive = validDeepDive,
             isDeepDiveLoading = dd.second,
@@ -173,13 +181,19 @@ class LearnViewModel(
         loadCachedDeepDiveForCurrentFact()
     }
 
-    fun requestDeepDive() {
+    fun requestDeepDive(customAngle: String? = null) {
         val fact = uiState.value.currentFact
         val lang = activeLanguage
         if (deepDiveState.value.second) return
         deepDiveState.value = Triple(null, true, null)
+        val mealsCtx = latestLoggedFoodNames.takeIf { it.isNotEmpty() }?.joinToString(", ")
         viewModelScope.launch {
-            foodFactDeepDiveRepository.generateDeepDive(fact, lang).fold(
+            foodFactDeepDiveRepository.generateDeepDive(
+                fact = fact,
+                language = lang,
+                customAngle = customAngle,
+                todayMealsContext = mealsCtx
+            ).fold(
                 onSuccess = { dd ->
                     deepDiveState.value = Triple(dd, false, null)
                 },
@@ -192,6 +206,12 @@ class LearnViewModel(
                     deepDiveState.value = Triple(null, false, fallbackMsg)
                 }
             )
+        }
+    }
+
+    fun markFactNutrientMastered(type: NutrientType) {
+        viewModelScope.launch {
+            learningRepository.markMastered(type, true)
         }
     }
 

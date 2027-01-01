@@ -73,6 +73,10 @@ class UserPreferencesRepositoryImpl(
         dataStore.updateExperimentalUiV2(enabled)
     }
 
+    override suspend fun updateEveningNudgeEnabled(enabled: Boolean) {
+        dataStore.updateEveningNudgeEnabled(enabled)
+    }
+
     override suspend fun markFoodFactSeenForDay(epochDay: Long) {
         dataStore.markFoodFactSeenForDay(epochDay)
     }

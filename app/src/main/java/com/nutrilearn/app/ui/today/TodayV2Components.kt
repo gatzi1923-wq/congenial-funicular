@@ -31,9 +31,12 @@ import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -41,6 +44,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -634,12 +638,160 @@ fun V2SmartMealCarouselSection(
 }
 
 /**
+ * Phase 3 V2 "Tages-Fokus (2 Nährstoffe)" mini quest right above the micronutrient grid.
+ * Automatically surfaces the 2 most chronically low / achievable gaps and celebrates cleanly
+ * when both reach Optimal (>= 70% RDA).
+ */
+@Composable
+fun V2DailyFocusQuestCard(
+    focusNutrients: List<MicronutrientIntake>,
+    onTapNutrient: (MicronutrientIntake) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (focusNutrients.isEmpty()) return
+    val lang = LocalAppLanguage.current
+    val v2 = LocalNutriV2Colors.current
+    val completedCount = focusNutrients.count { it.status == NutrientStatus.OPTIMAL }
+    val allDone = completedCount == focusNutrients.size
+
+    V2Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        containerColor = if (allDone) v2.heroSoftContainer else v2.cardSurface,
+        borderColor = if (allDone) v2.optimal.copy(alpha = 0.45f) else v2.hairlineBorder
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Icon(
+                        imageVector = if (allDone) Icons.Filled.EmojiEvents else Icons.Filled.GpsFixed,
+                        contentDescription = null,
+                        tint = if (allDone) v2.optimal else v2.brandForest,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = tr(
+                            "Daily Focus (${focusNutrients.size} Nutrients)",
+                            "Tages-Fokus (${focusNutrients.size} Nährstoffe)"
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (allDone) v2.optimalBg else v2.brandForestSoft
+                ) {
+                    Text(
+                        text = if (allDone) {
+                            tr("Completed! ✨", "Geschafft! ✨")
+                        } else {
+                            "$completedCount / ${focusNutrients.size}"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (allDone) v2.optimal else v2.brandForest,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                focusNutrients.forEach { intake ->
+                    val done = intake.status == NutrientStatus.OPTIMAL
+                    val pct = intake.percentOfRda.roundToInt()
+                    val interaction = remember { MutableInteractionSource() }
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .v2PressScale(interaction)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = null,
+                                onClick = { onTapNutrient(intake) }
+                            ),
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (done) v2.optimalBg else v2.cardSubtleSurface,
+                        border = BorderStroke(
+                            1.dp,
+                            if (done) v2.optimal.copy(alpha = 0.4f) else v2.hairlineBorder
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = intake.type.localizedName(lang).substringBefore(" ("),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (done) {
+                                    Icon(
+                                        imageVector = Icons.Filled.CheckCircle,
+                                        contentDescription = null,
+                                        tint = v2.optimal,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                } else {
+                                    Text(
+                                        text = "$pct%",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = v2.watch
+                                    )
+                                }
+                            }
+                            LinearProgressIndicator(
+                                progress = { (intake.percentOfRda / 100f).coerceIn(0f, 1f) },
+                                color = if (done) v2.optimal else v2.brandForest,
+                                trackColor = v2.chartTrack,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
  * Phase 2 V2 compact 3-column micronutrient mini-gauge grid row.
  * Tapping any tile opens the inline NutrientQuickSheet.
  */
 @Composable
 fun V2MicronutrientGridRow(
     rowItems: List<MicronutrientIntake>,
+    highlightedOptimalTypes: Set<com.nutrilearn.app.domain.model.NutrientType> = emptySet(),
     onTileClick: (MicronutrientIntake) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -650,6 +802,7 @@ fun V2MicronutrientGridRow(
         rowItems.forEach { intake ->
             V2MicronutrientMiniTile(
                 intake = intake,
+                recentlyReachedOptimal = intake.type in highlightedOptimalTypes,
                 onClick = { onTileClick(intake) },
                 modifier = Modifier.weight(1f)
             )
@@ -663,6 +816,7 @@ fun V2MicronutrientGridRow(
 @Composable
 private fun V2MicronutrientMiniTile(
     intake: MicronutrientIntake,
+    recentlyReachedOptimal: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -695,10 +849,14 @@ private fun V2MicronutrientMiniTile(
                 onClick = onClick
             ),
         shape = RoundedCornerShape(16.dp),
-        color = v2.cardSurface,
+        color = if (recentlyReachedOptimal) v2.optimalBg else v2.cardSurface,
         border = BorderStroke(
-            width = 1.dp,
-            color = if (intake.status == NutrientStatus.OPTIMAL) v2.optimal.copy(alpha = 0.35f) else v2.hairlineBorder
+            width = if (recentlyReachedOptimal) 1.75.dp else 1.dp,
+            color = when {
+                recentlyReachedOptimal -> v2.optimal
+                intake.status == NutrientStatus.OPTIMAL -> v2.optimal.copy(alpha = 0.35f)
+                else -> v2.hairlineBorder
+            }
         )
     ) {
         Column(

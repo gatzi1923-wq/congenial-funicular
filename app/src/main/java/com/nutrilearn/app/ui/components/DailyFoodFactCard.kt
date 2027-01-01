@@ -36,12 +36,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -66,6 +73,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.nutrilearn.app.data.local.seed.NutrientEncyclopediaData
 import com.nutrilearn.app.domain.i18n.localizedName
 import com.nutrilearn.app.domain.model.FoodFact
 import com.nutrilearn.app.domain.model.FoodFactCategory
@@ -80,44 +91,64 @@ import com.nutrilearn.app.domain.model.FoodFactDeepDive
 import com.nutrilearn.app.domain.model.NutrientType
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
+import com.nutrilearn.app.ui.theme.LocalExperimentalUiV2
+import com.nutrilearn.app.ui.theme.LocalNutriV2Colors
 
 private data class FactVisualPalette(
     val gradientStart: Color,
     val gradientEnd: Color,
+    val darkGradientStart: Color,
+    val darkGradientEnd: Color,
     val accentLight: Color,
-    val accentDark: Color
+    val accentDark: Color,
+    val motifIcon: ImageVector
 )
 
 private fun paletteFor(category: FoodFactCategory): FactVisualPalette = when (category) {
     FoodFactCategory.FOOD_SYNERGY -> FactVisualPalette(
         gradientStart = Color(0xFF0E6B4A),
         gradientEnd = Color(0xFF1FA474),
+        darkGradientStart = Color(0xFF0A4A33),
+        darkGradientEnd = Color(0xFF146E4E),
         accentLight = Color(0xFF0E6B4A),
-        accentDark = Color(0xFF6FE0B4)
+        accentDark = Color(0xFF6FE0B4),
+        motifIcon = Icons.Filled.Eco
     )
     FoodFactCategory.PREPARATION -> FactVisualPalette(
         gradientStart = Color(0xFFB45309),
         gradientEnd = Color(0xFFEA7A1E),
+        darkGradientStart = Color(0xFF6E3507),
+        darkGradientEnd = Color(0xFF9C5114),
         accentLight = Color(0xFFB45309),
-        accentDark = Color(0xFFFBBF77)
+        accentDark = Color(0xFFFBBF77),
+        motifIcon = Icons.Filled.LocalFireDepartment
     )
     FoodFactCategory.ABSORPTION -> FactVisualPalette(
         gradientStart = Color(0xFF1D4ED8),
         gradientEnd = Color(0xFF3B82F6),
+        darkGradientStart = Color(0xFF15347F),
+        darkGradientEnd = Color(0xFF2352A8),
         accentLight = Color(0xFF1D4ED8),
-        accentDark = Color(0xFF93C5FD)
+        accentDark = Color(0xFF93C5FD),
+        motifIcon = Icons.Filled.WaterDrop
     )
     FoodFactCategory.STORAGE_FRESHNESS -> FactVisualPalette(
         gradientStart = Color(0xFF0F766E),
         gradientEnd = Color(0xFF14B8A6),
+        darkGradientStart = Color(0xFF0B4E49),
+        darkGradientEnd = Color(0xFF12756D),
         accentLight = Color(0xFF0F766E),
-        accentDark = Color(0xFF5EEAD4)
+        accentDark = Color(0xFF5EEAD4),
+        motifIcon = Icons.Filled.AcUnit
     )
     FoodFactCategory.METABOLISM -> FactVisualPalette(
         gradientStart = Color(0xFF6D28D9),
         gradientEnd = Color(0xFF9333EA),
+        darkGradientStart = Color(0xFF451C87),
+        darkGradientEnd = Color(0xFF6428A8),
         accentLight = Color(0xFF6D28D9),
-        accentDark = Color(0xFFD8B4FE)
+        accentDark = Color(0xFFD8B4FE),
+        motifIcon = Icons.Filled.Bolt
     )
 }
 
@@ -135,14 +166,22 @@ fun DailyFoodFactCard(
     onDismissPopup: (() -> Unit)? = null,
     onNextFact: (() -> Unit)? = null,
     onResetToTodayFact: (() -> Unit)? = null,
+    isRelatedNutrientMastered: Boolean = false,
+    onMasterNutrient: ((NutrientType) -> Unit)? = null,
+    onRequestContextualDeepDive: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
+    val isV2 = LocalExperimentalUiV2.current
+    val v2 = LocalNutriV2Colors.current
+    val haptic = LocalHapticFeedback.current
     val uriHandler = LocalUriHandler.current
     val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f || isSystemInDarkTheme() && MaterialTheme.colorScheme.background.luminance() < 0.5f
     val palette = paletteFor(fact.category)
     val accentColor = if (isDarkSurface) palette.accentDark else palette.accentLight
     var showSourceDetails by remember(fact.id) { mutableStateOf(false) }
+    var showMicroQuiz by remember(fact.id) { mutableStateOf(false) }
+    var selectedQuizOption by remember(fact.id) { mutableStateOf<Int?>(null) }
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -176,13 +215,15 @@ fun DailyFoodFactCard(
             val currentAccent = if (isDarkSurface) currentPalette.accentDark else currentPalette.accentLight
 
             Column(modifier = Modifier.fillMaxWidth()) {
-                // Category-colored Gradient Hero Banner with Food/Science Medallion
+                // Category-colored Gradient Hero Banner with Food/Science Medallion & V2 Botanical Motif
+                val bannerStart = if (isV2 && isDarkSurface) currentPalette.darkGradientStart else currentPalette.gradientStart
+                val bannerEnd = if (isV2 && isDarkSurface) currentPalette.darkGradientEnd else currentPalette.gradientEnd
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
                             brush = Brush.linearGradient(
-                                colors = listOf(currentPalette.gradientStart, currentPalette.gradientEnd)
+                                colors = listOf(bannerStart, bannerEnd)
                             )
                         )
                         .padding(
@@ -190,7 +231,7 @@ fun DailyFoodFactCard(
                             vertical = if (isPopup) 18.dp else 14.dp
                         )
                 ) {
-                    // Subtle decorative glow orb in the corner for visual depth
+                    // Subtle decorative glow orb + topic vector motif in the corner
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
@@ -199,6 +240,17 @@ fun DailyFoodFactCard(
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.12f))
                     )
+                    if (isV2) {
+                        Icon(
+                            imageVector = currentPalette.motifIcon,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.16f),
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .offset(x = (-4).dp)
+                                .size(54.dp)
+                        )
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -531,6 +583,172 @@ fun DailyFoodFactCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error
                         )
+                    }
+
+                    // Phase 3 V2: Contextual Gemini prompt chips (tailored angles passed to Gemini)
+                    if (isV2 && !isPopup && onRequestContextualDeepDive != null) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val pairLabel = tr("Pair with my menu", "Mit meinem Menü kombinieren")
+                            val recipeLabel = tr("Quick recipe idea", "Schnelles Rezept dazu")
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = v2.cardSubtleSurface,
+                                border = BorderStroke(1.dp, v2.hairlineBorder),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable(enabled = !isDeepDiveLoading) {
+                                        onRequestContextualDeepDive(pairLabel)
+                                    }
+                            ) {
+                                Text(
+                                    text = "✨ $pairLabel",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = currentAccent,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = v2.cardSubtleSurface,
+                                border = BorderStroke(1.dp, v2.hairlineBorder),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable(enabled = !isDeepDiveLoading) {
+                                        onRequestContextualDeepDive(recipeLabel)
+                                    }
+                            ) {
+                                Text(
+                                    text = "🍳 $recipeLabel",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = currentAccent,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Phase 3 V2: Inline 1-question daily micro-quiz tied to the Fact's nutrient (credits X / 24 mastery!)
+                    if (isV2 && !isPopup && onMasterNutrient != null) {
+                        val linkedArticle = remember(currentFact.relatedNutrient, lang) {
+                            NutrientEncyclopediaData.get(currentFact.relatedNutrient, lang)
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isRelatedNutrientMastered) v2.optimalBg else v2.cardSubtleSurface,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isRelatedNutrientMastered) v2.optimal.copy(alpha = 0.4f) else v2.hairlineBorder
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { showMicroQuiz = !showMicroQuiz },
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isRelatedNutrientMastered) Icons.Filled.CheckCircle else Icons.Filled.Quiz,
+                                            contentDescription = null,
+                                            tint = if (isRelatedNutrientMastered) v2.optimal else currentAccent,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                        Text(
+                                            text = if (isRelatedNutrientMastered) {
+                                                tr("Daily Micro-Quiz • Mastered ✓", "Tages-Quiz • Gemeistert ✓")
+                                            } else {
+                                                tr("Daily Micro-Quiz • +1 Mastery", "Tages-Quiz • +1 Wissen")
+                                            },
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isRelatedNutrientMastered) v2.optimal else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = if (showMicroQuiz) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+
+                                AnimatedVisibility(visible = showMicroQuiz) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(
+                                            text = linkedArticle.quizQuestion,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        linkedArticle.quizOptions.forEachIndexed { idx, option ->
+                                            val isSelected = selectedQuizOption == idx
+                                            val isCorrect = idx == linkedArticle.correctOptionIndex
+                                            val answered = selectedQuizOption != null
+                                            val optionBg = when {
+                                                !answered -> v2.cardSurface
+                                                isCorrect -> v2.optimalBg
+                                                isSelected -> v2.watchBg
+                                                else -> v2.cardSurface
+                                            }
+                                            val optionBorder = when {
+                                                !answered -> v2.hairlineBorder
+                                                isCorrect -> v2.optimal
+                                                isSelected -> v2.watch
+                                                else -> v2.hairlineBorder
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = optionBg,
+                                                border = BorderStroke(1.dp, optionBorder),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .clickable {
+                                                        selectedQuizOption = idx
+                                                        if (isCorrect) {
+                                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                            onMasterNutrient(currentFact.relatedNutrient)
+                                                        }
+                                                    }
+                                            ) {
+                                                Text(
+                                                    text = option,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = if (isSelected || (answered && isCorrect)) FontWeight.Bold else FontWeight.Normal,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                                                )
+                                            }
+                                        }
+                                        if (selectedQuizOption != null) {
+                                            val gotRight = selectedQuizOption == linkedArticle.correctOptionIndex
+                                            Text(
+                                                text = (if (gotRight) tr("Spot on! ", "Genau richtig! ") else tr("Close — ", "Fast — ")) +
+                                                    linkedArticle.quizExplanation,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (gotRight) v2.optimal else v2.watch
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     // Footer: High-contrast Primary CTA in Popup, or sleek Shuffle row in Learn

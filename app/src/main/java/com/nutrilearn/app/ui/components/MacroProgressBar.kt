@@ -1,7 +1,10 @@
 package com.nutrilearn.app.ui.components
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +24,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nutrilearn.app.ui.theme.LocalExperimentalUiV2
+import com.nutrilearn.app.ui.theme.LocalNutriV2Colors
 import kotlin.math.roundToInt
 
 @Composable
@@ -31,14 +36,21 @@ fun MacroProgressBar(
     barColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val isV2 = LocalExperimentalUiV2.current
+    val v2 = LocalNutriV2Colors.current
+    val reducedMotion = rememberReducedMotionEnabled()
     val safeTarget = targetGrams.coerceAtLeast(1.0)
     val percent = ((consumedGrams / safeTarget) * 100.0).roundToInt()
     val animatedFill by animateFloatAsState(
         targetValue = (consumedGrams / safeTarget).toFloat().coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
+        animationSpec = when {
+            isV2 && reducedMotion -> snap()
+            isV2 -> spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow)
+            else -> tween(durationMillis = 550, easing = FastOutSlowInEasing)
+        },
         label = "macro_bar_$label"
     )
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val trackColor = if (isV2) v2.chartTrack else MaterialTheme.colorScheme.surfaceVariant
 
     Column(
         modifier = modifier.fillMaxWidth(),

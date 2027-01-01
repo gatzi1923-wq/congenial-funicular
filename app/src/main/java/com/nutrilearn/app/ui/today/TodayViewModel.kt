@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.nutrilearn.app.data.remote.gemini.GeminiVisionParser
+import com.nutrilearn.app.domain.calculator.HabitStreakCalculator
 import com.nutrilearn.app.domain.calculator.LongTermNutrientAnalyzer
 import com.nutrilearn.app.domain.calculator.MealSuggestionEngine
 import com.nutrilearn.app.domain.calculator.NutritionCalculator
+import com.nutrilearn.app.domain.calculator.StreakSummary
 import com.nutrilearn.app.domain.model.CompleteMealSuggestion
 import com.nutrilearn.app.domain.model.DailyEnergyBalance
 import com.nutrilearn.app.domain.model.DailyHealthActivity
@@ -16,6 +18,7 @@ import com.nutrilearn.app.domain.model.HealthBalanceCalculator
 import com.nutrilearn.app.domain.model.MealLogEntry
 import com.nutrilearn.app.domain.model.MealSlot
 import com.nutrilearn.app.domain.model.MealSuggestionResult
+import com.nutrilearn.app.domain.model.MicronutrientIntake
 import com.nutrilearn.app.domain.model.NutrientStatus
 import com.nutrilearn.app.domain.model.NutrientTrendReport
 import com.nutrilearn.app.domain.model.TrendWindow
@@ -49,7 +52,9 @@ data class TodayUiState(
     val summary: DailyNutritionSummary,
     val statusFilter: NutrientStatus? = null,
     val chronicShortfalls: List<NutrientTrendReport> = emptyList(),
-    val activeStreakDays: Int = 0,
+    val streakSummary: StreakSummary = StreakSummary(),
+    val dayCompletionByEpochDay: Map<Long, Float> = emptyMap(),
+    val dailyFocusNutrients: List<MicronutrientIntake> = emptyList(),
     val previousLoggedDayEntries: List<MealLogEntry> = emptyList(),
     val mealSuggestionResult: MealSuggestionResult = MealSuggestionResult(
         missingNutrients = emptyList(),
@@ -120,9 +125,17 @@ class TodayViewModel(
         NutritionCalculator.aggregateDay(epochDay, entries, targets)
     }
 
+    private data class HabitTrendBundle(
+        val chronicShortfalls: List<NutrientTrendReport>,
+        val streakSummary: StreakSummary,
+        val dayCompletionByEpochDay: Map<Long, Float>,
+        val previousLoggedDayEntries: List<MealLogEntry>
+    )
+
     private val chronicShortfallsFlow = selectedDayStore.selectedEpochDay.flatMapLatest { selectedDay ->
-        val endDay = maxOf(selectedDay, LocalDate.now().toEpochDay())
-        val startDay = endDay - (TrendWindow.DAYS_14.days - 1)
+        val today = LocalDate.now().toEpochDay()
+        val endDay = maxOf(selectedDay, today)
+        val startDay = endDay - 29L // 30-day window covers Trends 14d + Streak Freeze + DateStrip rings
         combine(
             mealLogRepository.observeMealsForRange(startDay, endDay),
             mealLogRepository.observeDailyTargets()
@@ -133,13 +146,17 @@ class TodayViewModel(
                 entries = rangeEntries,
                 targets = targets
             )
-            val trackedDays = rangeEntries.map { it.epochDay }.toSet()
-            val today = LocalDate.now().toEpochDay()
-            var streak = 0
-            var cursor = if (today in trackedDays) today else today - 1L
-            while (cursor in trackedDays && streak < 365) {
-                streak++
-                cursor--
+            val entriesByDay = rangeEntries.groupBy { it.epochDay }
+            val trackedDays = entriesByDay.keys
+            val streakSummary = HabitStreakCalculator.calculateStreak(
+                trackedEpochDays = trackedDays,
+                todayEpochDay = today,
+                freezesPerRollingWeek = 1
+            )
+            val safeTargetKcal = targets.kcal.coerceAtLeast(1.0)
+            val completionMap = entriesByDay.mapValues { (_, dayMeals) ->
+                val dayKcal = dayMeals.sumOf { it.nutrients.kcal }
+                (dayKcal / safeTargetKcal).toFloat().coerceIn(0f, 1f)
             }
             val prevDay = rangeEntries
                 .filter { it.epochDay < selectedDay }
@@ -149,10 +166,11 @@ class TodayViewModel(
             } else {
                 emptyList()
             }
-            Triple(
-                report.highRiskNutrients + report.persistentDeficitNutrients,
-                streak,
-                prevDayMeals
+            HabitTrendBundle(
+                chronicShortfalls = report.highRiskNutrients + report.persistentDeficitNutrients,
+                streakSummary = streakSummary,
+                dayCompletionByEpochDay = completionMap,
+                previousLoggedDayEntries = prevDayMeals
             )
         }
     }
@@ -163,23 +181,29 @@ class TodayViewModel(
         statusFilter,
         userPreferencesRepository.observeUserProfile(),
         chronicShortfallsFlow
-    ) { summary, allFoods, filter, profile, chronicBundle ->
-        val (chronicShortfalls, activeStreak, prevDayMeals) = chronicBundle
+    ) { summary, allFoods, filter, profile, bundle ->
         val suggestions = MealSuggestionEngine.suggestCompleteMeals(
             summary = summary,
             availableFoods = allFoods,
             maxResults = 4,
-            chronicDeficitNutrients = chronicShortfalls.map { it.type }.toSet(),
+            chronicDeficitNutrients = bundle.chronicShortfalls.map { it.type }.toSet(),
             language = profile.language
+        )
+        val focusNutrients = HabitStreakCalculator.selectDailyFocusNutrients(
+            summary = summary,
+            chronicShortfalls = bundle.chronicShortfalls,
+            count = 2
         )
         val hasGemini = profile.geminiApiKey.isNotBlank() || mealVisionRepository.isBuildApiConfigured()
         TodayUiState(
             selectedEpochDay = summary.epochDay,
             summary = summary,
             statusFilter = filter,
-            chronicShortfalls = chronicShortfalls,
-            activeStreakDays = activeStreak,
-            previousLoggedDayEntries = prevDayMeals,
+            chronicShortfalls = bundle.chronicShortfalls,
+            streakSummary = bundle.streakSummary,
+            dayCompletionByEpochDay = bundle.dayCompletionByEpochDay,
+            dailyFocusNutrients = focusNutrients,
+            previousLoggedDayEntries = bundle.previousLoggedDayEntries,
             mealSuggestionResult = suggestions,
             isGeminiConfigured = hasGemini
         )

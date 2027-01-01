@@ -1,13 +1,16 @@
 package com.nutrilearn.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -23,11 +26,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
+import com.nutrilearn.app.ui.theme.LocalExperimentalUiV2
+import com.nutrilearn.app.ui.theme.LocalNutriV2Colors
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -37,8 +47,12 @@ import java.util.Locale
 fun DateStripSelector(
     selectedEpochDay: Long,
     onSelectEpochDay: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    dayCompletionByEpochDay: Map<Long, Float> = emptyMap(),
+    frozenEpochDays: Set<Long> = emptySet()
 ) {
+    val isV2 = LocalExperimentalUiV2.current
+    val v2 = LocalNutriV2Colors.current
     val today = remember { LocalDate.now() }
     val days = remember(today) { (-10L..3L).map { offset -> today.plusDays(offset) } }
     val selectedDate = LocalDate.ofEpochDay(selectedEpochDay)
@@ -85,27 +99,39 @@ fun DateStripSelector(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(days, key = { it.toEpochDay() }) { date ->
-                val isSelected = date.toEpochDay() == selectedEpochDay
+                val epochDay = date.toEpochDay()
+                val isSelected = epochDay == selectedEpochDay
                 val isToday = date == today
+                val completion = dayCompletionByEpochDay[epochDay] ?: 0f
+                val isFrozen = epochDay in frozenEpochDays
+                val interactionSource = remember { MutableInteractionSource() }
 
                 Surface(
                     modifier = Modifier
                         .width(54.dp)
+                        .then(if (isV2) Modifier.v2PressScale(interactionSource) else Modifier)
                         .clip(RoundedCornerShape(14.dp))
-                        .clickable { onSelectEpochDay(date.toEpochDay()) },
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onClick = { onSelectEpochDay(epochDay) }
+                        ),
                     shape = RoundedCornerShape(14.dp),
                     color = when {
                         isSelected -> MaterialTheme.colorScheme.primary
+                        isV2 -> v2.cardSurface
                         else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                     },
-                    border = if (isToday && !isSelected) {
-                        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-                    } else null
+                    border = when {
+                        isToday && !isSelected -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                        isV2 && !isSelected -> BorderStroke(1.dp, v2.hairlineBorder)
+                        else -> null
+                    }
                 ) {
                     Column(
                         modifier = Modifier.padding(vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Text(
                             text = date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale),
@@ -120,6 +146,49 @@ fun DateStripSelector(
                             color = if (isSelected) MaterialTheme.colorScheme.onPrimary
                             else MaterialTheme.colorScheme.onSurface
                         )
+                        if (isV2) {
+                            val ringTrack = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.25f)
+                            } else {
+                                v2.chartTrack
+                            }
+                            val ringFill = when {
+                                isFrozen -> if (isSelected) Color.White else v2.mineralsTintFg
+                                isSelected -> MaterialTheme.colorScheme.onPrimary
+                                completion >= 0.7f -> v2.optimal
+                                completion > 0f -> v2.brandForest
+                                else -> Color.Transparent
+                            }
+                            Canvas(modifier = Modifier.size(11.dp)) {
+                                val stroke = 2.dp.toPx()
+                                val inset = stroke / 2f
+                                val arcSize = Size(size.width - stroke, size.height - stroke)
+                                val topLeft = Offset(inset, inset)
+                                drawArc(
+                                    color = ringTrack,
+                                    startAngle = -90f,
+                                    sweepAngle = 360f,
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                                )
+                                if (isFrozen) {
+                                    // Streak Freeze protective frost dot in center
+                                    drawCircle(color = ringFill, radius = 2.4.dp.toPx())
+                                } else if (completion > 0.01f) {
+                                    drawArc(
+                                        color = ringFill,
+                                        startAngle = -90f,
+                                        sweepAngle = completion.coerceIn(0.12f, 1f) * 360f,
+                                        useCenter = false,
+                                        topLeft = topLeft,
+                                        size = arcSize,
+                                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

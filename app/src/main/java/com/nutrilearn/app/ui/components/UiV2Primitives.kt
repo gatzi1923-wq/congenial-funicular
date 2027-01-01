@@ -1,5 +1,6 @@
 package com.nutrilearn.app.ui.components
 
+import android.provider.Settings
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -35,11 +36,30 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nutrilearn.app.domain.model.NutrientCategory
 import com.nutrilearn.app.ui.theme.LocalNutriV2Colors
+
+/**
+ * Checks Android's system reduced-motion setting (`ANIMATOR_DURATION_SCALE == 0f`)
+ * so all V2 spring animations and micro-interactions stay respectful of accessibility settings.
+ */
+@Composable
+fun rememberReducedMotionEnabled(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) == 0f
+        }.getOrDefault(false)
+    }
+}
 
 /**
  * Horizontal LazyRow with theme-matched edge gradient fades so filter chips never hard-clip mid-word
@@ -152,15 +172,17 @@ fun V2CategoryCodeBadge(
 }
 
 /**
- * Restrained 0.98x spring press-scale feedback for interactive V2 tiles and pills.
+ * Restrained 0.98x spring press-scale feedback for interactive V2 tiles and pills
+ * (automatically disabled when OS reduced-motion is enabled).
  */
 fun Modifier.v2PressScale(
     interactionSource: MutableInteractionSource,
     enabled: Boolean = true
 ): Modifier = composed {
+    val reducedMotion = rememberReducedMotionEnabled()
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (enabled && pressed) 0.98f else 1f,
+        targetValue = if (!reducedMotion && enabled && pressed) 0.98f else 1f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy),
         label = "v2_press_scale"
     )

@@ -20,6 +20,7 @@ interface UserPreferencesRepository {
     suspend fun updateShowHealthCardOnToday(show: Boolean)
     suspend fun updateShowDailyFoodFactPopup(show: Boolean)
     suspend fun updateExperimentalUiV2(enabled: Boolean)
+    suspend fun updateEveningNudgeEnabled(enabled: Boolean)
     suspend fun markFoodFactSeenForDay(epochDay: Long)
     suspend fun getCachedFoodFactDeepDive(factId: String, language: AppLanguage): FoodFactDeepDive?
     suspend fun saveCachedFoodFactDeepDive(deepDive: FoodFactDeepDive)

@@ -72,6 +72,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nutrilearn.app.domain.calculator.GentleNudgeTemplate
 import com.nutrilearn.app.domain.i18n.localizedLabel
 import com.nutrilearn.app.domain.i18n.t
 import com.nutrilearn.app.domain.model.ActivityLevel
@@ -79,10 +80,12 @@ import com.nutrilearn.app.domain.model.AiSpeedMode
 import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.BiologicalSex
 import com.nutrilearn.app.domain.model.HealthConnectAvailability
+import com.nutrilearn.app.domain.model.NutrientType
 import com.nutrilearn.app.domain.model.NutritionGoal
 import com.nutrilearn.app.domain.model.ThemeMode
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
 import com.nutrilearn.app.ui.i18n.tr
+import com.nutrilearn.app.ui.theme.LocalExperimentalUiV2
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -1098,6 +1101,36 @@ fun ProfileScreen(
                                 checked = state.profile.showDailyFoodFactPopup,
                                 onCheckedChange = viewModel::updateShowDailyFoodFactPopup
                             )
+                        }
+
+                        if (LocalExperimentalUiV2.current) {
+                            val nudgePreview = remember(lang) {
+                                GentleNudgeTemplate.buildEveningReminder(
+                                    focusNutrients = listOf(NutrientType.VITAMIN_D, NutrientType.MAGNESIUM),
+                                    language = lang
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        tr("Gentle evening focus nudge (opt-in)", "Sanfter Abend-Impuls (Opt-in)"),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        text = "\"$nudgePreview\"",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = state.profile.eveningNudgeEnabled,
+                                    onCheckedChange = viewModel::updateEveningNudgeEnabled
+                                )
+                            }
                         }
                     }
                 }
