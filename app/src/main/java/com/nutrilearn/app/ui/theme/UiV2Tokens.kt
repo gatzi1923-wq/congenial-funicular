@@ -72,10 +72,10 @@ data class NutriV2Colors(
 
 val NutriV2LightColors = NutriV2Colors(
     isDark = false,
-    canvas = Color(0xFFF3F7F4),
+    canvas = Color(0xFFF0F5F2),
     cardSurface = Color(0xFFFFFFFF),
-    cardSubtleSurface = Color(0xFFECF2EE),
-    hairlineBorder = Color(0xFFD9E4DD),
+    cardSubtleSurface = Color(0xFFE9F0EC),
+    hairlineBorder = Color(0xFFCDE0D5),
     heroGradientStart = Color(0xFF0E6B4A),
     heroGradientEnd = Color(0xFF1D9468),
     heroSoftContainer = Color(0xFFE4F4EC),

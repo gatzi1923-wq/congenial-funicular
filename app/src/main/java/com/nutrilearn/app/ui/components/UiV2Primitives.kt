@@ -139,7 +139,7 @@ fun V2Card(
         colors = CardDefaults.cardColors(containerColor = containerColor),
         border = BorderStroke(1.dp, borderColor),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = if (v2.isDark) 0.dp else 1.dp
+            defaultElevation = if (v2.isDark) 0.dp else 1.5.dp
         ),
         content = content
     )

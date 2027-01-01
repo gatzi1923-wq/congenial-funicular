@@ -65,6 +65,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
@@ -464,12 +465,12 @@ fun TodayScreen(
             item(key = "smart_meal_suggester") {
                 val sug = state.mealSuggestionResult
                 if (isV2) {
-                    V2SmartMealCarouselSection(
+                    V2SmartMealHeroCard(
                         result = sug,
-                        onQuickLogMeal = { suggestion, slot ->
-                            viewModel.logCompleteSuggestedMeal(suggestion, slot)
-                        },
-                        onOpenAllSheet = { showSuggestionsSheet = true }
+                        chronicShortfallTypes = state.chronicShortfalls.map { it.type },
+                        isGeneratingAi = state.aiMealState.isLoading,
+                        onOpenSuggestionsSheet = { showSuggestionsSheet = true },
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 } else {
                     Card(
@@ -739,15 +740,15 @@ private fun MacroOverviewCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = if (isV2) 14.dp else 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (isV2) 12.dp else 14.dp)
         ) {
             CalorieProgressRing(
                 consumedKcal = summary.totals.kcal,
                 targetKcal = summary.targets.kcal,
-                size = 130.dp,
-                strokeWidth = 12.dp,
+                size = if (isV2) 118.dp else 130.dp,
+                strokeWidth = if (isV2) 11.dp else 12.dp,
                 calmEmptyState = calmEmptyState
             )
 
@@ -842,6 +843,8 @@ private fun LoggedMealCard(
     modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
+    val isV2 = LocalExperimentalUiV2.current
+    val v2 = LocalNutriV2Colors.current
     val displayFoodName = FoodGermanCatalog.localizeFoodName(entry.foodName, lang)
     val loggedTimeText = remember(entry.loggedAtMillis) {
         runCatching {
@@ -850,19 +853,21 @@ private fun LoggedMealCard(
                 .format(mealTimeFormatter)
         }.getOrNull()
     }
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        tonalElevation = 1.dp,
-        color = MaterialTheme.colorScheme.surface
-    ) {
+    val compactMixChip = remember(entry.mixSummary, lang) {
+        val raw = entry.mixSummary?.trim()?.takeIf { it.isNotBlank() } ?: return@remember null
+        val shortLabel = raw
+            .replace("Smart Meal: Individueller Lückenschließer:", "Smart Meal ·")
+            .replace("Smart Meal: Custom Gap-Filler:", "Smart Meal ·")
+            .replace("Gemini AI Meal:", if (lang == com.nutrilearn.app.domain.model.AppLanguage.GERMAN) "KI-Rezept ·" else "AI Meal ·")
+            .replace("Smart Meal:", "Smart Meal ·")
+        shortLabel
+    }
+
+    val rowInner: @Composable () -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -877,10 +882,16 @@ private fun LoggedMealCard(
                 )
             }
 
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 Text(
                     text = displayFoodName,
-                    style = MaterialTheme.typography.titleSmall
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (isV2) FontWeight.Bold else FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = buildString {
@@ -893,14 +904,30 @@ private fun LoggedMealCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (!entry.mixSummary.isNullOrBlank()) {
+                if (isV2 && compactMixChip != null) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = v2.brandForestSoft,
+                        modifier = Modifier.padding(top = 1.dp)
+                    ) {
+                        Text(
+                            text = compactMixChip,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = v2.brandForest,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                } else if (!isV2 && !entry.mixSummary.isNullOrBlank()) {
                     Text(
                         text = entry.mixSummary,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.secondary
                     )
                 }
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(1.dp))
                 Text(
                     text = "${entry.nutrients.kcal.roundToInt()} kcal  •  " +
                         "${tr("P", "E")} ${entry.nutrients.proteinG.roundToInt()}g  " +
@@ -915,7 +942,7 @@ private fun LoggedMealCard(
                 Icon(
                     imageVector = Icons.Filled.Edit,
                     contentDescription = tr("Edit meal & view nutrients", "Mahlzeit bearbeiten & Nährstoffe ansehen"),
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = if (isV2) v2.brandForest else MaterialTheme.colorScheme.primary
                 )
             }
 
@@ -926,6 +953,29 @@ private fun LoggedMealCard(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+    }
+
+    if (isV2) {
+        V2Card(
+            modifier = modifier
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = onClick),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            rowInner()
+        }
+    } else {
+        Surface(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(onClick = onClick),
+            shape = RoundedCornerShape(14.dp),
+            tonalElevation = 1.dp,
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            rowInner()
         }
     }
 }

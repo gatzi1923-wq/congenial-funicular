@@ -41,6 +41,8 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -437,200 +439,141 @@ private fun QuickStartChipButton(
 }
 
 /**
- * Phase 2 V2 Smart Meal Suggestions preview carousel: shows top recommendation immediately
- * with gap-closer pills & 1-tap '+' button, plus horizontal swipe for remaining ideas.
+ * Commit 1 V2 Smart Meal Suggestions botanical hero-accent card:
+ * Restores the clean on-demand AI recipe generation button ("KI-Rezept vorschlagen")
+ * with concise gap count and 2–3 compact read-only priority gap chips, plus smooth loading state.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun V2SmartMealCarouselSection(
+fun V2SmartMealHeroCard(
     result: MealSuggestionResult,
-    onQuickLogMeal: (CompleteMealSuggestion, MealSlot) -> Unit,
-    onOpenAllSheet: () -> Unit,
+    chronicShortfallTypes: List<com.nutrilearn.app.domain.model.NutrientType>,
+    isGeneratingAi: Boolean,
+    onOpenSuggestionsSheet: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val v2 = LocalNutriV2Colors.current
     val lang = LocalAppLanguage.current
-    val suggestions = result.suggestions
+    val priorityGaps = remember(result.missingNutrients, chronicShortfallTypes) {
+        (chronicShortfallTypes + result.missingNutrients).distinct().take(3)
+    }
 
-    Column(
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        shape = RoundedCornerShape(20.dp),
+        color = v2.heroSoftContainer,
+        border = BorderStroke(1.dp, v2.brandForest.copy(alpha = if (v2.isDark) 0.42f else 0.28f)),
+        shadowElevation = if (v2.isDark) 0.dp else 1.5.dp
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Filled.AutoAwesome,
-                    contentDescription = null,
-                    tint = v2.brandForest,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = tr("Smart Meal Suggestions", "Smarte Mahlzeiten-Vorschläge"),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            TextButton(
-                onClick = onOpenAllSheet,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = tr("All & AI Chef", "Alle & KI-Koch"),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-
-        if (suggestions.isEmpty()) {
-            V2Card(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Row(
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(v2.heroGradientStart, v2.heroGradientEnd)
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = tr("All major micronutrient gaps look covered today!", "Alle wichtigen Mikronährstoff-Lücken sehen heute gut gedeckt aus!"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f)
+                    Icon(
+                        imageVector = Icons.Filled.AutoAwesome,
+                        contentDescription = null,
+                        tint = androidx.compose.ui.graphics.Color.White,
+                        modifier = Modifier.size(18.dp)
                     )
-                    TextButton(onClick = onOpenAllSheet) {
-                        Text(tr("AI Chef", "KI-Koch"))
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = tr("Smart Meal Suggestions", "Smarte Mahlzeiten-Vorschläge"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = if (result.missingNutrients.isEmpty()) {
+                            tr("All key micronutrients look covered today", "Alle wichtigen Mikronährstoffe heute gut gedeckt")
+                        } else {
+                            tr(
+                                "${result.missingNutrients.size} missing micronutrients today",
+                                "${result.missingNutrients.size} fehlende Mikronährstoffe heute"
+                            )
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (priorityGaps.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    priorityGaps.forEach { gapType ->
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = v2.cardSurface.copy(alpha = if (v2.isDark) 0.72f else 0.92f),
+                            border = BorderStroke(1.dp, v2.hairlineBorder)
+                        ) {
+                            Text(
+                                text = gapType.localizedName(lang).substringBefore(" ("),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = v2.brandForest,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
             }
-        } else {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+
+            Button(
+                onClick = onOpenSuggestionsSheet,
+                enabled = !isGeneratingAi,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = v2.brandForest,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
             ) {
-                itemsIndexed(suggestions, key = { _, s -> s.id }) { index, suggestion ->
-                    val isTopPick = index == 0
-                    val cardInteraction = remember { MutableInteractionSource() }
-                    Surface(
-                        modifier = Modifier
-                            .width(288.dp)
-                            .v2PressScale(cardInteraction)
-                            .clip(RoundedCornerShape(20.dp))
-                            .clickable(
-                                interactionSource = cardInteraction,
-                                indication = null,
-                                onClick = onOpenAllSheet
-                            ),
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (isTopPick) v2.heroSoftContainer else v2.cardSurface,
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = if (isTopPick) v2.brandForest.copy(alpha = 0.35f) else v2.hairlineBorder
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    if (isTopPick) {
-                                        Text(
-                                            text = tr("TOP RECOMMENDATION", "TOP-EMPFEHLUNG"),
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 10.sp,
-                                                letterSpacing = 0.8.sp
-                                            ),
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = v2.brandForest
-                                        )
-                                    }
-                                    Text(
-                                        text = suggestion.title,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "${suggestion.totalNutrients.kcal.roundToInt()} kcal • " +
-                                            "${tr("P", "E")} ${suggestion.totalNutrients.proteinG.roundToInt()}g • " +
-                                            "${tr("C", "KH")} ${suggestion.totalNutrients.carbsG.roundToInt()}g • " +
-                                            "F ${suggestion.totalNutrients.fatG.roundToInt()}g",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.width(8.dp))
-
-                                // Quick 1-tap '+' log button
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            Brush.linearGradient(
-                                                colors = listOf(v2.heroGradientStart, v2.heroGradientEnd)
-                                            )
-                                        )
-                                        .clickable { onQuickLogMeal(suggestion, MealSlot.forNow()) },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Add,
-                                        contentDescription = tr("Log meal", "Mahlzeit erfassen"),
-                                        tint = androidx.compose.ui.graphics.Color.White,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-
-                            // Gap-closer nutrient pills (e.g., "+Vit C", "+Mangan", "+Kalzium")
-                            if (suggestion.coveredMissingNutrients.isNotEmpty()) {
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    suggestion.coveredMissingNutrients.take(4).forEach { gap ->
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(999.dp))
-                                                .background(v2.cardSurface.copy(alpha = if (isTopPick) 0.85f else 1f))
-                                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                                        ) {
-                                            Text(
-                                                text = "+${gap.type.localizedName(lang).substringBefore(" (")}",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                                fontWeight = FontWeight.Bold,
-                                                color = v2.brandForest,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                if (isGeneratingAi) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(17.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = tr("Crafting AI Recipe…", "KI-Rezept wird erstellt…"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Filled.AutoAwesome,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(7.dp))
+                    Text(
+                        text = tr("Suggest AI Recipe", "KI-Rezept vorschlagen"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
