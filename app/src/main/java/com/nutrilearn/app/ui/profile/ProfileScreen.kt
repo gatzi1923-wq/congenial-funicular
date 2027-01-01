@@ -1048,6 +1048,31 @@ fun ProfileScreen(
                                 onCheckedChange = viewModel::updateForceDemoVision
                             )
                         }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    tr("Daily Food Fact popup", "Täglicher Food-Fact beim Öffnen"),
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Text(
+                                    tr(
+                                        "Shows once per new day when opening the app (always available in Learn)",
+                                        "Erscheint einmal täglich beim Öffnen (danach immer unter Lernen verfügbar)"
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = state.profile.showDailyFoodFactPopup,
+                                onCheckedChange = viewModel::updateShowDailyFoodFactPopup
+                            )
+                        }
                     }
                 }
             }

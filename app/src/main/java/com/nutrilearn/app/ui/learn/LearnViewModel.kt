@@ -3,10 +3,14 @@ package com.nutrilearn.app.ui.learn
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.nutrilearn.app.data.local.seed.FoodFactCatalog
 import com.nutrilearn.app.data.local.seed.NutrientEncyclopediaData
+import com.nutrilearn.app.data.remote.gemini.FoodFactDeepDiveRepository
 import com.nutrilearn.app.domain.calculator.NutritionCalculator
 import com.nutrilearn.app.domain.i18n.localizedName
 import com.nutrilearn.app.domain.model.AppLanguage
+import com.nutrilearn.app.domain.model.FoodFact
+import com.nutrilearn.app.domain.model.FoodFactDeepDive
 import com.nutrilearn.app.domain.model.MicronutrientIntake
 import com.nutrilearn.app.domain.model.NutrientArticle
 import com.nutrilearn.app.domain.model.NutrientCategory
@@ -15,6 +19,7 @@ import com.nutrilearn.app.domain.model.NutrientStatus
 import com.nutrilearn.app.domain.model.NutrientType
 import com.nutrilearn.app.domain.repository.LearningRepository
 import com.nutrilearn.app.domain.repository.MealLogRepository
+import com.nutrilearn.app.domain.repository.UserPreferencesRepository
 import com.nutrilearn.app.ui.state.SelectedDayStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +28,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 enum class LearnFilter(val label: String) {
     ALL("All"),
@@ -44,24 +51,34 @@ data class LearnUiState(
     val selectedFilter: LearnFilter = LearnFilter.ALL,
     val masteredCount: Int = 0,
     val totalCount: Int = NutrientType.entries.size,
-    val items: List<LearnCardItem> = emptyList()
+    val items: List<LearnCardItem> = emptyList(),
+    val currentFact: FoodFact = FoodFactCatalog.factForEpochDay(LocalDate.now().toEpochDay(), AppLanguage.ENGLISH),
+    val isViewingTodaysFact: Boolean = true,
+    val deepDive: FoodFactDeepDive? = null,
+    val isDeepDiveLoading: Boolean = false,
+    val deepDiveError: String? = null
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LearnViewModel(
     private val learningRepository: LearningRepository,
     private val mealLogRepository: MealLogRepository,
+    private val userPreferencesRepository: UserPreferencesRepository,
+    private val foodFactDeepDiveRepository: FoodFactDeepDiveRepository,
     selectedDayStore: SelectedDayStore
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
     private val filter = MutableStateFlow(LearnFilter.ALL)
+    private val customFactId = MutableStateFlow<String?>(null)
+    private val deepDiveState = MutableStateFlow<Triple<FoodFactDeepDive?, Boolean, String?>>(Triple(null, false, null))
+    private var activeLanguage: AppLanguage = AppLanguage.ENGLISH
 
     private val entriesForDay = selectedDayStore.selectedEpochDay.flatMapLatest { day ->
         mealLogRepository.observeMealsForDay(day)
     }
 
-    val uiState: StateFlow<LearnUiState> = combine(
+    private val articlesFlow = combine(
         query,
         filter,
         learningRepository.observeProgress(),
@@ -104,11 +121,35 @@ class LearnViewModel(
             totalCount = allArticles.size,
             items = filtered
         )
+    }
+
+    val uiState: StateFlow<LearnUiState> = combine(
+        articlesFlow,
+        userPreferencesRepository.observeUserProfile(),
+        customFactId,
+        deepDiveState
+    ) { base, profile, overrideFactId, dd ->
+        val lang = profile.language
+        activeLanguage = lang
+        val todayFact = FoodFactCatalog.factForEpochDay(LocalDate.now().toEpochDay(), lang)
+        val shownFact = overrideFactId?.let { FoodFactCatalog.getById(it, lang) } ?: todayFact
+        val validDeepDive = dd.first?.takeIf { it.factId == shownFact.id && it.languageCode == lang.code }
+        base.copy(
+            currentFact = shownFact,
+            isViewingTodaysFact = shownFact.id == todayFact.id,
+            deepDive = validDeepDive,
+            isDeepDiveLoading = dd.second,
+            deepDiveError = dd.third
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = LearnUiState()
     )
+
+    init {
+        loadCachedDeepDiveForCurrentFact()
+    }
 
     fun onQueryChange(newQuery: String) {
         query.value = newQuery
@@ -118,13 +159,71 @@ class LearnViewModel(
         filter.value = newFilter
     }
 
+    fun showNextFact() {
+        val currentId = uiState.value.currentFact.id
+        val next = FoodFactCatalog.nextAfter(currentId, activeLanguage)
+        customFactId.value = next.id
+        deepDiveState.value = Triple(null, false, null)
+        loadCachedDeepDiveFor(next.id)
+    }
+
+    fun resetToTodaysFact() {
+        customFactId.value = null
+        deepDiveState.value = Triple(null, false, null)
+        loadCachedDeepDiveForCurrentFact()
+    }
+
+    fun requestDeepDive() {
+        val fact = uiState.value.currentFact
+        val lang = activeLanguage
+        if (deepDiveState.value.second) return
+        deepDiveState.value = Triple(null, true, null)
+        viewModelScope.launch {
+            foodFactDeepDiveRepository.generateDeepDive(fact, lang).fold(
+                onSuccess = { dd ->
+                    deepDiveState.value = Triple(dd, false, null)
+                },
+                onFailure = { err ->
+                    val fallbackMsg = if (lang == AppLanguage.GERMAN) {
+                        "Vertiefung konnte nicht geladen werden: ${err.localizedMessage ?: "Netzwerkfehler"}"
+                    } else {
+                        "Could not load deep-dive: ${err.localizedMessage ?: "network error"}"
+                    }
+                    deepDiveState.value = Triple(null, false, fallbackMsg)
+                }
+            )
+        }
+    }
+
+    private fun loadCachedDeepDiveForCurrentFact() {
+        val todayId = FoodFactCatalog.factForEpochDay(LocalDate.now().toEpochDay(), activeLanguage).id
+        loadCachedDeepDiveFor(customFactId.value ?: todayId)
+    }
+
+    private fun loadCachedDeepDiveFor(factId: String) {
+        viewModelScope.launch {
+            val cached = foodFactDeepDiveRepository.getCached(factId, activeLanguage)
+            if (cached != null) {
+                deepDiveState.value = Triple(cached, false, null)
+            }
+        }
+    }
+
     class Factory(
         private val learningRepository: LearningRepository,
         private val mealLogRepository: MealLogRepository,
+        private val userPreferencesRepository: UserPreferencesRepository,
+        private val foodFactDeepDiveRepository: FoodFactDeepDiveRepository,
         private val selectedDayStore: SelectedDayStore
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            LearnViewModel(learningRepository, mealLogRepository, selectedDayStore) as T
+            LearnViewModel(
+                learningRepository = learningRepository,
+                mealLogRepository = mealLogRepository,
+                userPreferencesRepository = userPreferencesRepository,
+                foodFactDeepDiveRepository = foodFactDeepDiveRepository,
+                selectedDayStore = selectedDayStore
+            ) as T
     }
 }

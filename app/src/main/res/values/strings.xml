@@ -11,6 +11,6 @@
     <string name="widget_name_quick_log">Quick Log (Search, Scan &amp; Photo)</string>
     <string name="widget_desc_quick_log">Three large one-tap tiles for Food Search, Barcode Scanner, and AI Meal Vision.</string>
 
-    <string name="widget_name_daily_tip">Daily Absorption Tip</string>
-    <string name="widget_desc_daily_tip">Clean daily nutrient synergy tip tuned to your current gaps.</string>
+    <string name="widget_name_daily_tip">Daily Food Fact</string>
+    <string name="widget_desc_daily_tip">Science-backed daily food fact with linked nutrient and study source.</string>
 </resources>

@@ -1,7 +1,9 @@
 package com.nutrilearn.app.ui.widget
 
+import com.nutrilearn.app.data.local.seed.FoodFactCatalog
 import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.DailyNutritionSummary
+import com.nutrilearn.app.domain.model.FoodFact
 import com.nutrilearn.app.domain.model.MicronutrientIntake
 import com.nutrilearn.app.domain.model.NutrientArticle
 import com.nutrilearn.app.domain.model.NutrientProgress
@@ -35,6 +37,7 @@ data class WidgetDashboardSnapshot(
     val spotlightMicros: List<MicronutrientIntake>,
     val dailyTipArticle: NutrientArticle,
     val dailyTipIntake: MicronutrientIntake?,
+    val dailyFoodFact: FoodFact,
     val masteredCount: Int,
     val mealsLoggedCount: Int,
     val language: AppLanguage = AppLanguage.ENGLISH
@@ -104,6 +107,7 @@ object WidgetSnapshotBuilder {
         val selectedTipType = tipCandidates.getOrNull(dayIndex) ?: NutrientType.VITAMIN_C
         val dailyTipArticle = articleByType[selectedTipType] ?: articles.first()
         val dailyTipIntake = summary.statusFor(dailyTipArticle.type)
+        val dailyFoodFact = FoodFactCatalog.factForEpochDay(epochDay, language)
         val masteredCount = progressMap.values.count { it.isMastered }
 
         return WidgetDashboardSnapshot(
@@ -130,6 +134,7 @@ object WidgetSnapshotBuilder {
             spotlightMicros = spotlight,
             dailyTipArticle = dailyTipArticle,
             dailyTipIntake = dailyTipIntake,
+            dailyFoodFact = dailyFoodFact,
             masteredCount = masteredCount,
             mealsLoggedCount = summary.entries.size,
             language = language

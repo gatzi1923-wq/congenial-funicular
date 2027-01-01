@@ -4,6 +4,7 @@ import com.nutrilearn.app.data.local.datastore.UserPreferencesDataStore
 import com.nutrilearn.app.domain.calculator.NutritionCalculator
 import com.nutrilearn.app.domain.model.AiSpeedMode
 import com.nutrilearn.app.domain.model.AppLanguage
+import com.nutrilearn.app.domain.model.FoodFactDeepDive
 import com.nutrilearn.app.domain.model.ThemeMode
 import com.nutrilearn.app.domain.model.UserProfile
 import com.nutrilearn.app.domain.repository.MealLogRepository
@@ -62,5 +63,20 @@ class UserPreferencesRepositoryImpl(
 
     override suspend fun updateShowHealthCardOnToday(show: Boolean) {
         dataStore.updateShowHealthCardOnToday(show)
+    }
+
+    override suspend fun updateShowDailyFoodFactPopup(show: Boolean) {
+        dataStore.updateShowDailyFoodFactPopup(show)
+    }
+
+    override suspend fun markFoodFactSeenForDay(epochDay: Long) {
+        dataStore.markFoodFactSeenForDay(epochDay)
+    }
+
+    override suspend fun getCachedFoodFactDeepDive(factId: String, language: AppLanguage): FoodFactDeepDive? =
+        dataStore.getCachedFoodFactDeepDive(factId, language)
+
+    override suspend fun saveCachedFoodFactDeepDive(deepDive: FoodFactDeepDive) {
+        dataStore.saveCachedFoodFactDeepDive(deepDive)
     }
 }

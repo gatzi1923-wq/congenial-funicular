@@ -47,6 +47,7 @@ import com.nutrilearn.app.data.local.seed.NutrientEncyclopediaData
 import com.nutrilearn.app.domain.i18n.localizedLabel
 import com.nutrilearn.app.domain.i18n.localizedName
 import com.nutrilearn.app.domain.model.NutrientType
+import com.nutrilearn.app.ui.components.DailyFoodFactCard
 import com.nutrilearn.app.ui.components.ProfileCornerButton
 import com.nutrilearn.app.ui.components.color
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
@@ -72,120 +73,138 @@ fun LearnScreen(
             )
         }
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(innerPadding),
+            contentPadding = PaddingValues(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Mastery banner
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                )
-            ) {
-                Column(
+            item(key = "mastery_banner") {
+                Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                    )
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Filled.School, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text(tr("Micronutrient Mastery", "Mikronährstoff-Wissen"), style = MaterialTheme.typography.titleMedium)
-                        }
-                        Text(
-                            text = "${state.masteredCount} / ${state.totalCount}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    LinearProgressIndicator(
-                        progress = {
-                            if (state.totalCount > 0) state.masteredCount.toFloat() / state.totalCount.toFloat()
-                            else 0f
-                        },
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                    )
-                    Text(
-                        text = tr(
-                            "Explore what each vitamin, mineral, and trace element does—and unlock synergy tips to maximize absorption.",
-                            "Entdecke, wie jedes Vitamin, Mineral und Spurenelement wirkt – und nutze Synergie-Tipps für optimale Aufnahme."
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            OutlinedTextField(
-                value = state.searchQuery,
-                onValueChange = viewModel::onQueryChange,
-                placeholder = { Text(tr("Search vitamin, mineral, or synergy...", "Vitamin, Mineral oder Tipp suchen...")) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (state.searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.onQueryChange("") }) {
-                            Icon(Icons.Filled.Close, contentDescription = tr("Clear", "Leeren"))
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Filled.School, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Text(tr("Micronutrient Mastery", "Mikronährstoff-Wissen"), style = MaterialTheme.typography.titleMedium)
+                            }
+                            Text(
+                                text = "${state.masteredCount} / ${state.totalCount}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                         }
+                        LinearProgressIndicator(
+                            progress = {
+                                if (state.totalCount > 0) state.masteredCount.toFloat() / state.totalCount.toFloat()
+                                else 0f
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                        )
+                        Text(
+                            text = tr(
+                                "Explore what each vitamin, mineral, and trace element does—and unlock synergy tips to maximize absorption.",
+                                "Entdecke, wie jedes Vitamin, Mineral und Spurenelement wirkt – und nutze Synergie-Tipps für optimale Aufnahme."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-            )
-
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(LearnFilter.entries) { filter ->
-                    val filterLabel = when (filter) {
-                        LearnFilter.ALL -> tr("All", "Alle")
-                        LearnFilter.LOW_TODAY -> tr("Low Today", "Heute niedrig")
-                        LearnFilter.VITAMINS -> tr("Vitamins", "Vitamine")
-                        LearnFilter.MINERALS -> tr("Minerals", "Mineralstoffe")
-                        LearnFilter.TRACE -> tr("Trace Elements", "Spurenelemente")
-                        LearnFilter.UNLEARNED -> tr("Unlearned", "Offen")
-                    }
-                    FilterChip(
-                        selected = state.selectedFilter == filter,
-                        onClick = { viewModel.onFilterSelect(filter) },
-                        label = { Text(filterLabel) }
-                    )
                 }
             }
 
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(state.items, key = { it.article.type.name }) { item ->
-                    LearnArticleCard(
-                        item = item,
-                        onClick = { onOpenNutrient(item.article.type) }
-                    )
+            // Daily Food Fact featured card
+            item(key = "daily_food_fact") {
+                DailyFoodFactCard(
+                    fact = state.currentFact,
+                    deepDive = state.deepDive,
+                    isDeepDiveLoading = state.isDeepDiveLoading,
+                    deepDiveError = state.deepDiveError,
+                    onRequestDeepDive = viewModel::requestDeepDive,
+                    onOpenNutrient = onOpenNutrient,
+                    isPopup = false,
+                    isViewingTodaysFact = state.isViewingTodaysFact,
+                    onNextFact = viewModel::showNextFact,
+                    onResetToTodayFact = viewModel::resetToTodaysFact,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+
+            item(key = "search_bar") {
+                OutlinedTextField(
+                    value = state.searchQuery,
+                    onValueChange = viewModel::onQueryChange,
+                    placeholder = { Text(tr("Search vitamin, mineral, or synergy...", "Vitamin, Mineral oder Tipp suchen...")) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (state.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.onQueryChange("") }) {
+                                Icon(Icons.Filled.Close, contentDescription = tr("Clear", "Leeren"))
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                )
+            }
+
+            item(key = "filter_chips") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(LearnFilter.entries) { filter ->
+                        val filterLabel = when (filter) {
+                            LearnFilter.ALL -> tr("All", "Alle")
+                            LearnFilter.LOW_TODAY -> tr("Low Today", "Heute niedrig")
+                            LearnFilter.VITAMINS -> tr("Vitamins", "Vitamine")
+                            LearnFilter.MINERALS -> tr("Minerals", "Mineralstoffe")
+                            LearnFilter.TRACE -> tr("Trace Elements", "Spurenelemente")
+                            LearnFilter.UNLEARNED -> tr("Unlearned", "Offen")
+                        }
+                        FilterChip(
+                            selected = state.selectedFilter == filter,
+                            onClick = { viewModel.onFilterSelect(filter) },
+                            label = { Text(filterLabel) }
+                        )
+                    }
                 }
+            }
+
+            items(state.items, key = { it.article.type.name }) { item ->
+                LearnArticleCard(
+                    item = item,
+                    onClick = { onOpenNutrient(item.article.type) },
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
             }
         }
     }
@@ -194,12 +213,13 @@ fun LearnScreen(
 @Composable
 private fun LearnArticleCard(
     item: LearnCardItem,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
     val localizedArticle = NutrientEncyclopediaData.get(item.article.type, lang)
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),

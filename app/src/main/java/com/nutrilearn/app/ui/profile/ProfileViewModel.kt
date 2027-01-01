@@ -149,6 +149,12 @@ class ProfileViewModel(
         }
     }
 
+    fun updateShowDailyFoodFactPopup(show: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.updateShowDailyFoodFactPopup(show)
+        }
+    }
+
     fun saveGeminiApiKey(apiKey: String) {
         viewModelScope.launch {
             val cleaned = apiKey.trim()

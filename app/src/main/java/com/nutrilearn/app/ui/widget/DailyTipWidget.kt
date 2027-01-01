@@ -24,9 +24,8 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import com.nutrilearn.app.domain.i18n.localizedLabel
 import com.nutrilearn.app.domain.i18n.localizedName
-import kotlin.math.roundToInt
+import com.nutrilearn.app.domain.model.AppLanguage
 
 class DailyTipWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -53,57 +52,66 @@ private fun DailyTipContent(
     snapshot: WidgetDashboardSnapshot
 ) {
     val lang = snapshot.language
-    val article = snapshot.dailyTipArticle
-    val intake = snapshot.dailyTipIntake
-    val route = WidgetIntents.routeNutrientDetail(article.type)
+    val fact = snapshot.dailyFoodFact
+    val route = WidgetIntents.ROUTE_LEARN
+    val headerLabel = if (lang == AppLanguage.GERMAN) "Täglicher Food-Fact" else "Daily Food Fact"
 
     WidgetCardContainer(context = context, route = route, contentPadding = 16.dp) {
         Column(modifier = GlanceModifier.fillMaxSize()) {
-            // Clean Header: Big Nutrient Name + Single Status Pill
+            // Header: Daily Food Fact label + Linked Nutrient Pill
             Row(
                 modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = article.type.localizedName(lang),
+                    text = headerLabel,
                     style = TextStyle(
                         color = GlanceTheme.colors.primary,
-                        fontSize = 18.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     modifier = GlanceModifier.defaultWeight(),
                     maxLines = 1
                 )
-                if (intake != null) {
-                    Spacer(GlanceModifier.width(8.dp))
-                    Row(
-                        modifier = GlanceModifier
-                            .cornerRadius(12.dp)
-                            .background(WidgetSemanticColors.bgForStatus(intake.status))
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "${intake.percentOfRda.roundToInt()}% ${intake.status.localizedLabel(lang)}",
-                            style = TextStyle(
-                                color = WidgetSemanticColors.forStatus(intake.status),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            maxLines = 1
-                        )
-                    }
+                Spacer(GlanceModifier.width(8.dp))
+                Row(
+                    modifier = GlanceModifier
+                        .cornerRadius(12.dp)
+                        .background(GlanceTheme.colors.primaryContainer)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = fact.relatedNutrient.localizedName(lang),
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onPrimaryContainer,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        maxLines = 1
+                    )
                 }
             }
 
-            Spacer(GlanceModifier.height(10.dp))
+            Spacer(GlanceModifier.height(6.dp))
 
-            // Large, uncluttered absorption tip text
             Text(
-                text = article.absorptionTip,
+                text = fact.title,
                 style = TextStyle(
                     color = GlanceTheme.colors.onSurface,
-                    fontSize = 14.sp
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                maxLines = 2
+            )
+
+            Spacer(GlanceModifier.height(6.dp))
+
+            Text(
+                text = fact.body,
+                style = TextStyle(
+                    color = GlanceTheme.colors.onSurfaceVariant,
+                    fontSize = 13.sp
                 ),
                 modifier = GlanceModifier.defaultWeight(),
                 maxLines = 4

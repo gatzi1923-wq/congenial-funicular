@@ -5,6 +5,7 @@ import com.nutrilearn.app.BuildConfig
 import com.nutrilearn.app.data.local.NutriLearnDatabase
 import com.nutrilearn.app.data.local.datastore.CloudSyncDataStore
 import com.nutrilearn.app.data.local.datastore.UserPreferencesDataStore
+import com.nutrilearn.app.data.remote.gemini.FoodFactDeepDiveRepository
 import com.nutrilearn.app.data.remote.gemini.GeminiInteractionsApi
 import com.nutrilearn.app.data.remote.gemini.GeminiMicroEstimator
 import com.nutrilearn.app.data.remote.gemini.ImageCompressor
@@ -195,6 +196,13 @@ class AppContainer(context: Context) {
 
     val aiMealSuggestionRepository: AiMealSuggestionRepository by lazy {
         AiMealSuggestionRepositoryImpl(
+            geminiApi = geminiApi,
+            userPreferencesRepository = userPreferencesRepository
+        )
+    }
+
+    val foodFactDeepDiveRepository: FoodFactDeepDiveRepository by lazy {
+        FoodFactDeepDiveRepository(
             geminiApi = geminiApi,
             userPreferencesRepository = userPreferencesRepository
         )

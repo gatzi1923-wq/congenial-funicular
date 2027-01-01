@@ -17,10 +17,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -30,10 +33,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.nutrilearn.app.data.local.seed.FoodFactCatalog
 import com.nutrilearn.app.di.AppContainer
 import com.nutrilearn.app.domain.model.AppLanguage
+import com.nutrilearn.app.domain.model.FoodFactDeepDive
 import com.nutrilearn.app.domain.model.NutrientType
+import com.nutrilearn.app.ui.components.DailyFoodFactDialog
 import com.nutrilearn.app.ui.i18n.LocalAppLanguage
+import kotlinx.coroutines.launch
 import com.nutrilearn.app.ui.learn.LearnScreen
 import com.nutrilearn.app.ui.learn.LearnViewModel
 import com.nutrilearn.app.ui.learn.NutrientDetailScreen
@@ -87,15 +94,35 @@ fun NutriLearnAppShell(
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = BottomTab.entries.any { it.route == currentRoute }
     var openSuggestionsTrigger by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    val profile by appContainer.userPreferencesRepository
+        .observeUserProfile()
+        .collectAsStateWithLifecycle(initialValue = null)
+    val todayEpochDay = remember { LocalDate.now().toEpochDay() }
+    var popupDismissedLocally by remember(todayEpochDay) { mutableStateOf(false) }
+    var launchedViaQuickShortcut by remember { mutableStateOf(false) }
+    var popupDeepDive by remember(todayEpochDay) { mutableStateOf<FoodFactDeepDive?>(null) }
+    var popupDeepDiveLoading by remember(todayEpochDay) { mutableStateOf(false) }
+    var popupDeepDiveError by remember(todayEpochDay) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(pendingWidgetRoute) {
         val target = pendingWidgetRoute ?: return@LaunchedEffect
+        if (target != WidgetIntents.ROUTE_TODAY) {
+            launchedViaQuickShortcut = true
+        }
         appContainer.selectedDayStore.selectDay(LocalDate.now().toEpochDay())
         when {
             target == WidgetIntents.ROUTE_TODAY -> {
                 navController.navigate(BottomTab.TODAY.route) {
                     popUpTo(navController.graph.findStartDestination().id) { inclusive = false }
                     launchSingleTop = true
+                }
+            }
+            target == WidgetIntents.ROUTE_LEARN -> {
+                navController.navigate(BottomTab.LEARN.route) {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
                 }
             }
             target == WidgetIntents.ROUTE_TODAY_SUGGESTIONS -> {
@@ -295,9 +322,11 @@ fun NutriLearnAppShell(
             composable(BottomTab.LEARN.route) {
                 val vm: LearnViewModel = viewModel(
                     factory = LearnViewModel.Factory(
-                        appContainer.learningRepository,
-                        appContainer.mealLogRepository,
-                        appContainer.selectedDayStore
+                        learningRepository = appContainer.learningRepository,
+                        mealLogRepository = appContainer.mealLogRepository,
+                        userPreferencesRepository = appContainer.userPreferencesRepository,
+                        foodFactDeepDiveRepository = appContainer.foodFactDeepDiveRepository,
+                        selectedDayStore = appContainer.selectedDayStore
                     )
                 )
                 LearnScreen(
@@ -352,5 +381,64 @@ fun NutriLearnAppShell(
                 )
             }
         }
+    }
+
+    // Once-per-day Daily Food Fact popup on normal app open (never interrupts onboarding or quick-action widget shortcuts)
+    val loadedProfile = profile
+    val shouldShowDailyFactPopup = loadedProfile != null &&
+        loadedProfile.onboardingCompleted &&
+        loadedProfile.showDailyFoodFactPopup &&
+        loadedProfile.lastSeenFoodFactEpochDay != todayEpochDay &&
+        !popupDismissedLocally &&
+        !launchedViaQuickShortcut &&
+        pendingWidgetRoute == null &&
+        currentRoute == BottomTab.TODAY.route
+
+    if (shouldShowDailyFactPopup && loadedProfile != null) {
+        val factLang = loadedProfile.language
+        val todaysFact = remember(todayEpochDay, factLang) {
+            FoodFactCatalog.factForEpochDay(todayEpochDay, factLang)
+        }
+        LaunchedEffect(todaysFact.id, factLang) {
+            popupDeepDive = appContainer.foodFactDeepDiveRepository.getCached(todaysFact.id, factLang)
+        }
+        DailyFoodFactDialog(
+            fact = todaysFact,
+            deepDive = popupDeepDive?.takeIf { it.factId == todaysFact.id && it.languageCode == factLang.code },
+            isDeepDiveLoading = popupDeepDiveLoading,
+            deepDiveError = popupDeepDiveError,
+            onRequestDeepDive = {
+                if (popupDeepDiveLoading) return@DailyFoodFactDialog
+                popupDeepDiveLoading = true
+                popupDeepDiveError = null
+                scope.launch {
+                    appContainer.foodFactDeepDiveRepository.generateDeepDive(todaysFact, factLang).fold(
+                        onSuccess = { dd ->
+                            popupDeepDive = dd
+                            popupDeepDiveLoading = false
+                        },
+                        onFailure = { err ->
+                            popupDeepDiveLoading = false
+                            popupDeepDiveError = if (factLang == AppLanguage.GERMAN) {
+                                "Vertiefung fehlgeschlagen: ${err.localizedMessage ?: "Netzwerkfehler"}"
+                            } else {
+                                "Deep-dive failed: ${err.localizedMessage ?: "network error"}"
+                            }
+                        }
+                    )
+                }
+            },
+            onOpenNutrient = { type ->
+                navController.navigate(Routes.nutrientDetail(type)) {
+                    launchSingleTop = true
+                }
+            },
+            onDismiss = {
+                popupDismissedLocally = true
+                scope.launch {
+                    appContainer.userPreferencesRepository.markFoodFactSeenForDay(todayEpochDay)
+                }
+            }
+        )
     }
 }

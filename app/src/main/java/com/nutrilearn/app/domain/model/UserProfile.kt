@@ -71,6 +71,8 @@ data class UserProfile(
     val language: AppLanguage = AppLanguage.ENGLISH,
     val addActiveBurnToTarget: Boolean = false,
     val showHealthCardOnToday: Boolean = true,
+    val showDailyFoodFactPopup: Boolean = true,
+    val lastSeenFoodFactEpochDay: Long? = null,
     val onboardingCompleted: Boolean = false
 )
 

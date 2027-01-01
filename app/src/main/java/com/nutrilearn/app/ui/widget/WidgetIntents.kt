@@ -13,6 +13,7 @@ object WidgetIntents {
     const val ROUTE_TODAY = "today"
     const val ROUTE_TODAY_SUGGESTIONS = "today_suggestions"
     const val ROUTE_LOG_FOOD = "log_food"
+    const val ROUTE_LEARN = "learn"
     const val ROUTE_BARCODE_SCANNER = "barcode_scanner"
     const val ROUTE_MEAL_VISION = "meal_vision"
     const val ROUTE_NUTRIENT_PREFIX = "nutrient_detail/"

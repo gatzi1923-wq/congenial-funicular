@@ -2,6 +2,7 @@ package com.nutrilearn.app.domain.repository
 
 import com.nutrilearn.app.domain.model.AiSpeedMode
 import com.nutrilearn.app.domain.model.AppLanguage
+import com.nutrilearn.app.domain.model.FoodFactDeepDive
 import com.nutrilearn.app.domain.model.ThemeMode
 import com.nutrilearn.app.domain.model.UserProfile
 import kotlinx.coroutines.flow.Flow
@@ -17,4 +18,8 @@ interface UserPreferencesRepository {
     suspend fun updateLanguage(language: AppLanguage)
     suspend fun updateAddActiveBurnToTarget(enabled: Boolean)
     suspend fun updateShowHealthCardOnToday(show: Boolean)
+    suspend fun updateShowDailyFoodFactPopup(show: Boolean)
+    suspend fun markFoodFactSeenForDay(epochDay: Long)
+    suspend fun getCachedFoodFactDeepDive(factId: String, language: AppLanguage): FoodFactDeepDive?
+    suspend fun saveCachedFoodFactDeepDive(deepDive: FoodFactDeepDive)
 }

@@ -7,17 +7,22 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.nutrilearn.app.domain.model.ActivityLevel
 import com.nutrilearn.app.domain.model.AiSpeedMode
 import com.nutrilearn.app.domain.model.AppLanguage
 import com.nutrilearn.app.domain.model.BiologicalSex
+import com.nutrilearn.app.domain.model.FoodFactDeepDive
 import com.nutrilearn.app.domain.model.NutritionGoal
 import com.nutrilearn.app.domain.model.ThemeMode
 import com.nutrilearn.app.domain.model.UserProfile
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 private val Context.userPrefsDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "nutrilearn_user_prefs"
@@ -42,6 +47,9 @@ class UserPreferencesDataStore(context: Context) {
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val ADD_ACTIVE_BURN_TO_TARGET = booleanPreferencesKey("add_active_burn_to_target")
         val SHOW_HEALTH_CARD_ON_TODAY = booleanPreferencesKey("show_health_card_on_today")
+        val SHOW_DAILY_FOOD_FACT_POPUP = booleanPreferencesKey("show_daily_food_fact_popup")
+        val LAST_SEEN_FOOD_FACT_EPOCH_DAY = longPreferencesKey("last_seen_food_fact_epoch_day")
+        val CACHED_FOOD_FACT_DEEP_DIVE = stringPreferencesKey("cached_food_fact_deep_dive")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
@@ -74,6 +82,8 @@ class UserPreferencesDataStore(context: Context) {
                 ?: AppLanguage.ENGLISH,
             addActiveBurnToTarget = prefs[Keys.ADD_ACTIVE_BURN_TO_TARGET] ?: false,
             showHealthCardOnToday = prefs[Keys.SHOW_HEALTH_CARD_ON_TODAY] ?: true,
+            showDailyFoodFactPopup = prefs[Keys.SHOW_DAILY_FOOD_FACT_POPUP] ?: true,
+            lastSeenFoodFactEpochDay = prefs[Keys.LAST_SEEN_FOOD_FACT_EPOCH_DAY],
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false
         )
     }
@@ -95,6 +105,10 @@ class UserPreferencesDataStore(context: Context) {
             prefs[Keys.APP_LANGUAGE] = profile.language.name
             prefs[Keys.ADD_ACTIVE_BURN_TO_TARGET] = profile.addActiveBurnToTarget
             prefs[Keys.SHOW_HEALTH_CARD_ON_TODAY] = profile.showHealthCardOnToday
+            prefs[Keys.SHOW_DAILY_FOOD_FACT_POPUP] = profile.showDailyFoodFactPopup
+            if (profile.lastSeenFoodFactEpochDay != null) {
+                prefs[Keys.LAST_SEEN_FOOD_FACT_EPOCH_DAY] = profile.lastSeenFoodFactEpochDay
+            }
             prefs[Keys.ONBOARDING_COMPLETED] = profile.onboardingCompleted
         }
     }
@@ -140,5 +154,33 @@ class UserPreferencesDataStore(context: Context) {
         dataStore.edit { prefs ->
             prefs[Keys.APP_LANGUAGE] = language.name
         }
+    }
+
+    suspend fun updateShowDailyFoodFactPopup(show: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.SHOW_DAILY_FOOD_FACT_POPUP] = show
+        }
+    }
+
+    suspend fun markFoodFactSeenForDay(epochDay: Long) {
+        dataStore.edit { prefs ->
+            prefs[Keys.LAST_SEEN_FOOD_FACT_EPOCH_DAY] = epochDay
+        }
+    }
+
+    suspend fun getCachedFoodFactDeepDive(factId: String, language: AppLanguage): FoodFactDeepDive? {
+        val raw = dataStore.data.first()[Keys.CACHED_FOOD_FACT_DEEP_DIVE] ?: return null
+        val cached = runCatching { deepDiveJson.decodeFromString<FoodFactDeepDive>(raw) }.getOrNull()
+        return cached?.takeIf { it.factId == factId && it.languageCode == language.code }
+    }
+
+    suspend fun saveCachedFoodFactDeepDive(deepDive: FoodFactDeepDive) {
+        dataStore.edit { prefs ->
+            prefs[Keys.CACHED_FOOD_FACT_DEEP_DIVE] = deepDiveJson.encodeToString(deepDive)
+        }
+    }
+
+    companion object {
+        private val deepDiveJson = Json { ignoreUnknownKeys = true; isLenient = true }
     }
 }
